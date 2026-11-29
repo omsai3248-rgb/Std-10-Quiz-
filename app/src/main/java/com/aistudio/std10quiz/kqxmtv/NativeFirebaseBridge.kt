@@ -2103,12 +2103,16 @@ class NativeFirebaseBridge(
             }
 
             val bookStockCache = runCatching {
-                localDb.collection("book_stock").document("inventory")
+                localDb.collection("book_stock")
                     .get(Source.CACHE)
                     .awaitResult()
             }.getOrNull()
-            if (bookStockCache != null && bookStockCache.exists()) {
-                emitToJs("window.__onNativeBookStock", serializeBookStock(bookStockCache).toString())
+            if (bookStockCache != null && !bookStockCache.isEmpty) {
+                val mapObj = JSONObject()
+                bookStockCache.documents.forEach { d ->
+                    mapObj.put(d.id, serializeBookStock(d))
+                }
+                emitToJs("window.__onNativeBookStocksMap", mapObj.toString())
             }
         }
     }
@@ -2387,17 +2391,17 @@ class NativeFirebaseBridge(
                 }
             adminListeners.add(bookOrdersReg)
 
-            val bookStockReg = localDb.collection("book_stock").document("inventory")
+            val bookStockReg = localDb.collection("book_stock")
                 .addSnapshotListener { snap, error ->
                     if (error != null) {
-                        handleFirestoreError(error, OperationType.GET, "book_stock/inventory")
+                        handleFirestoreError(error, OperationType.LIST, "book_stock")
                         return@addSnapshotListener
                     }
-                    if (snap != null && snap.exists()) {
-                        emitToJs("window.__onNativeBookStock", serializeBookStock(snap).toString())
-                    } else {
-                        emitToJs("window.__onNativeBookStock", "null")
+                    val mapObj = JSONObject()
+                    snap?.documents?.forEach { d ->
+                        mapObj.put(d.id, serializeBookStock(d))
                     }
+                    emitToJs("window.__onNativeBookStocksMap", mapObj.toString())
                 }
             adminListeners.add(bookStockReg)
         }
@@ -2409,7 +2413,8 @@ class NativeFirebaseBridge(
             resolveCallError(callId, "Firebase Firestore is not initialized.")
             return
         }
-        val uid = auth?.currentUser?.uid
+        val currentUser = auth?.currentUser
+        val uid = currentUser?.uid
         if (uid.isNullOrBlank() || !isCurrentUserAdmin()) {
             resolveCallError(callId, "Admin authentication required.")
             return
@@ -2424,6 +2429,12 @@ class NativeFirebaseBridge(
                 val quantity = obj.optInt("quantity", 1).coerceIn(1, 10000)
                 val totalAmount = unitPrice * quantity
                 val paymentStatus = if (obj.optString("paymentStatus").trim() == "done") "done" else "pending"
+                val creatorEmail = currentUser.email.orEmpty().trim().take(120)
+                val creatorName = obj.optString("createdByName").trim()
+                    .ifEmpty { currentUser.displayName.orEmpty().trim() }
+                    .ifEmpty { creatorEmail.substringBefore('@') }
+                    .ifEmpty { "Admin" }
+                    .take(80)
 
                 if (customerName.isEmpty()) {
                     resolveCallError(callId, "ગ્રાહકનું નામ દાખલ કરો.")
@@ -2463,6 +2474,8 @@ class NativeFirebaseBridge(
                             "totalAmount" to totalAmount,
                             "paymentStatus" to paymentStatus,
                             "createdByUid" to uid,
+                            "createdByName" to creatorName,
+                            "createdByEmail" to creatorEmail,
                             "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp()
                         )
@@ -2551,10 +2564,14 @@ class NativeFirebaseBridge(
         activity.lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val obj = JSONObject(payloadJson)
+                val ownerUidRaw = obj.optString("ownerUid").trim()
+                val targetStockId = ownerUidRaw
+                    .ifEmpty { uid }
+                    .replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
                 val maths = obj.optInt("maths", 350).coerceIn(0, 1000000)
                 val science = obj.optInt("science", 350).coerceIn(0, 1000000)
                 val socialScience = obj.optInt("social_science", 300).coerceIn(0, 1000000)
-                localDb.collection("book_stock").document("inventory")
+                localDb.collection("book_stock").document(targetStockId)
                     .set(
                         mapOf(
                             "maths" to maths,
@@ -2567,7 +2584,7 @@ class NativeFirebaseBridge(
                     .awaitResult()
                 resolveCallSuccess(callId, "true")
             } catch (e: Exception) {
-                handleFirestoreError(e, OperationType.WRITE, "book_stock/inventory")
+                handleFirestoreError(e, OperationType.WRITE, "book_stock")
                 resolveCallError(callId, e.localizedMessage ?: "સ્ટોક અપડેટ કરવામાં ભૂલ આવી.")
             }
         }
@@ -4791,6 +4808,8 @@ class NativeFirebaseBridge(
         put("totalAmount", (doc.getLong("totalAmount") ?: 0L).toInt())
         put("paymentStatus", doc.getString("paymentStatus") ?: "pending")
         put("createdByUid", doc.getString("createdByUid").orEmpty())
+        put("createdByName", doc.getString("createdByName").orEmpty())
+        put("createdByEmail", doc.getString("createdByEmail").orEmpty())
         put("createdAt", serializeTimestamp(doc.getTimestamp("createdAt")))
         put("updatedAt", serializeTimestamp(doc.getTimestamp("updatedAt")))
     }

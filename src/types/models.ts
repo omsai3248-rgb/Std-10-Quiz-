@@ -706,6 +706,8 @@ export interface BookOrder {
   totalAmount: number;
   paymentStatus: BookOrderPaymentStatus;
   createdByUid: string;
+  createdByName?: string;
+  createdByEmail?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -718,6 +720,8 @@ export interface BookStockInventory {
   updatedAt?: Timestamp | null;
 }
 
+export type BookStockMap = Record<string, BookStockInventory>;
+
 export interface SaveBookOrderInput {
   id?: string;
   customerName: string;
@@ -725,6 +729,7 @@ export interface SaveBookOrderInput {
   unitPrice: number;
   quantity: number;
   paymentStatus: BookOrderPaymentStatus;
+  createdByName?: string;
 }
 
 export const DEFAULT_BOOK_STOCK: BookStockInventory = {

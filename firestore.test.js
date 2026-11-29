@@ -1601,6 +1601,71 @@ test("Book Order Management (/book_orders and /book_stock) is strictly Admin-onl
   );
   await assertFails(aliceDb.collection("book_orders").doc("ord_1").get());
   await assertFails(aliceDb.collection("book_orders").doc("ord_1").delete());
+
+  // Multi-Admin Accounting Isolation: invite Admin 2 and verify separate ownership & cross-admin protection
+  const ADMIN_2_UID = "admin_second_uid";
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("admin_invites").doc("admin2@gmail.com").set({
+      email: "admin2@gmail.com",
+      displayName: "Second Admin",
+      addedByUid: ADMIN_UID,
+      createdAt: now,
+    });
+  });
+  const admin2Db = testEnv.authenticatedContext(ADMIN_2_UID, {
+    email: "admin2@gmail.com",
+    email_verified: true,
+  }).firestore();
+
+  // Admin 2 can create their own order with createdByName/createdByEmail and manage their own per-admin stock doc
+  await assertSucceeds(
+    admin2Db.collection("book_orders").doc("ord_admin2_1").set({
+      ...validOrder,
+      customerName: "Bhuj Vidyalaya",
+      createdByUid: ADMIN_2_UID,
+      createdByName: "Second Admin",
+      createdByEmail: "admin2@gmail.com",
+    })
+  );
+  await assertSucceeds(
+    admin2Db.collection("book_stock").doc(ADMIN_2_UID).set({
+      ...validStock,
+      maths: 200,
+      updatedByUid: ADMIN_2_UID,
+    })
+  );
+
+  // Admin 2 CANNOT spoof Admin 1's createdByUid, CANNOT edit/delete Admin 1's order, and CANNOT overwrite Admin 1's stock
+  await assertFails(
+    admin2Db.collection("book_orders").doc("ord_spoof").set({
+      ...validOrder,
+      createdByUid: ADMIN_UID,
+    })
+  );
+  await assertFails(
+    admin2Db.collection("book_orders").doc("ord_1").update({
+      paymentStatus: "done",
+      updatedAt: now,
+    })
+  );
+  await assertFails(admin2Db.collection("book_orders").doc("ord_1").delete());
+  await assertFails(
+    admin2Db.collection("book_stock").doc(ADMIN_UID).set({
+      ...validStock,
+      updatedByUid: ADMIN_2_UID,
+    })
+  );
+
+  // Admin 2 CAN update & delete their OWN order
+  await assertSucceeds(
+    admin2Db.collection("book_orders").doc("ord_admin2_1").update({
+      paymentStatus: "pending",
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(admin2Db.collection("book_orders").doc("ord_admin2_1").delete());
+
+  // Super Admin can delete Admin 1's order
   await assertSucceeds(adminDb.collection("book_orders").doc("ord_1").delete());
 });
 

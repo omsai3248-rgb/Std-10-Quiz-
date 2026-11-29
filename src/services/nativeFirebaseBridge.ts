@@ -13,6 +13,7 @@ import type {
   BookOrder,
   BookOrderPaymentStatus,
   BookStockInventory,
+  BookStockMap,
   InspectedApkMetadata,
   InstalledAppInfo,
   PaymentRequest,
@@ -145,6 +146,7 @@ declare global {
     __onNativeAdminChatMessages?: (list: AdminChatMessage[]) => void;
     __onNativeBookOrders?: (list: BookOrder[]) => void;
     __onNativeBookStock?: (stock: BookStockInventory | null) => void;
+    __onNativeBookStocksMap?: (stocks: BookStockMap) => void;
   }
 }
 
@@ -228,6 +230,7 @@ const notifPermissionListeners = new Set<(status: 'granted' | 'denied') => void>
 const adminDeepLinkListeners = new Set<(payload: AdminDeepLinkPayload) => void>();
 const bookOrdersListeners = new Set<(list: BookOrder[]) => void>();
 const bookStockListeners = new Set<(stock: BookStockInventory | null) => void>();
+const bookStocksMapListeners = new Set<(stocks: BookStockMap) => void>();
 
 let latestAuthUser: AppAuthUser | null | undefined;
 let latestReleaseConfig: AppReleaseConfig | null | undefined;
@@ -248,6 +251,7 @@ let latestAdminChats: AdminChatThread[] | undefined;
 let latestAdminChatMessages: AdminChatMessage[] | undefined;
 let latestBookOrders: BookOrder[] | undefined;
 let latestBookStock: BookStockInventory | null | undefined;
+let latestBookStocksMap: BookStockMap | undefined;
 
 if (typeof window !== 'undefined') {
   window.__resolveNativeFirebaseCall = (callId, ok, payload) => {
@@ -271,6 +275,7 @@ if (typeof window !== 'undefined') {
       latestAdminChatMessages = undefined;
       latestBookOrders = undefined;
       latestBookStock = undefined;
+      latestBookStocksMap = undefined;
     }
     authListeners.forEach((cb) => cb(latestAuthUser ?? null));
   };
@@ -414,6 +419,15 @@ if (typeof window !== 'undefined') {
     latestBookStock = stock && typeof stock === 'object' ? stock : null;
     bookStockListeners.forEach((cb) => cb(latestBookStock ?? null));
   };
+
+  window.__onNativeBookStocksMap = (stocks) => {
+    latestBookStocksMap = stocks && typeof stocks === 'object' ? stocks : {};
+    bookStocksMapListeners.forEach((cb) => cb(latestBookStocksMap!));
+    if (latestBookStocksMap.inventory) {
+      latestBookStock = latestBookStocksMap.inventory;
+      bookStockListeners.forEach((cb) => cb(latestBookStock ?? null));
+    }
+  };
 }
 
 export function invokeNativeBridgeCall<T>(
@@ -512,7 +526,8 @@ function maybeStopNativeAdminListeners(): void {
     allCodeListeners.size === 0 &&
     allStudentListeners.size === 0 &&
     bookOrdersListeners.size === 0 &&
-    bookStockListeners.size === 0
+    bookStockListeners.size === 0 &&
+    bookStocksMapListeners.size === 0
   ) {
     adminListenersStarted = false;
     setLiveSyncState('paused');
@@ -1066,6 +1081,21 @@ export function subscribeNativeBookStock(
   };
 }
 
+export function subscribeNativeBookStocksMap(
+  cb: (stocks: BookStockMap) => void,
+  onError?: (err: Error) => void
+): () => void {
+  bookStocksMapListeners.add(cb);
+  if (onError) adminErrorListeners.add(onError);
+  if (latestBookStocksMap !== undefined) cb(latestBookStocksMap);
+  ensureNativeAdminListenersStarted();
+  return () => {
+    bookStocksMapListeners.delete(cb);
+    if (onError) adminErrorListeners.delete(onError);
+    maybeStopNativeAdminListeners();
+  };
+}
+
 export async function saveNativeBookOrder(input: SaveBookOrderInput): Promise<{ id: string }> {
   return invokeNativeBridgeCall<{ id: string }>((callId) => {
     window.AndroidFirebaseBridge?.saveBookOrder?.(callId, JSON.stringify(input));
@@ -1094,6 +1124,7 @@ export async function updateNativeBookStock(stock: {
   maths: number;
   science: number;
   social_science: number;
+  ownerUid?: string;
 }): Promise<void> {
   await invokeNativeBridgeCall((callId) => {
     window.AndroidFirebaseBridge?.updateBookStock?.(callId, JSON.stringify(stock));

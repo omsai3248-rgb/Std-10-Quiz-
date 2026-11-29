@@ -76,7 +76,7 @@ import {
   observeAllStudents,
   observeAppAuthState,
   observeBookOrders,
-  observeBookStock,
+  observeBookStocksMap,
   observeMyPaymentRequests,
   observeMyQuizAttempts,
   observePaymentRequestsByIds,
@@ -141,7 +141,6 @@ import {
 } from './services/webSwUpdateService';
 import {
   ALL_SUBJECT_IDS,
-  DEFAULT_BOOK_STOCK,
   getSubjectDisplayName,
   isValidIndianMobile10,
   normalizeIndianMobile10,
@@ -151,7 +150,7 @@ import {
   type AdminChatMessage,
   type AdminChatThread,
   type BookOrder,
-  type BookStockInventory,
+  type BookStockMap,
   type AdminDeepLinkPayload,
   type AdminFocusedTarget,
   type AdminInvite,
@@ -377,7 +376,7 @@ const AppContent: React.FC = () => {
   const [allCodes, setAllCodes] = useState<AccessCode[]>([]);
   const [allStudents, setAllStudents] = useState<StudentProfile[]>([]);
   const [bookOrders, setBookOrders] = useState<BookOrder[]>([]);
-  const [bookStock, setBookStock] = useState<BookStockInventory>({ ...DEFAULT_BOOK_STOCK });
+  const [bookStocksMap, setBookStocksMap] = useState<BookStockMap>({});
   const [releaseConfig, setReleaseConfig] = useState<AppReleaseConfig | null>(null);
 
   const [hasMorePayments, setHasMorePayments] = useState(false);
@@ -1256,8 +1255,8 @@ const AppContent: React.FC = () => {
         setBookOrders(orders);
       }, onAdminListenerError),
 
-      observeBookStock((nextStock) => {
-        setBookStock(nextStock);
+      observeBookStocksMap((nextStocksMap) => {
+        setBookStocksMap(nextStocksMap);
       }, onAdminListenerError),
 
       observeAllStudents((list) => {
@@ -2847,7 +2846,13 @@ const AppContent: React.FC = () => {
           onClearFocusedTarget={() => setFocusedAdminTarget(null)}
           onFocusNotificationTarget={setFocusedAdminTarget}
           bookOrders={bookOrders}
-          bookStock={bookStock}
+          bookStocksMap={bookStocksMap}
+          currentAdminName={
+            adminProfile?.displayName ||
+            authUser?.displayName ||
+            authUser?.email?.split('@')[0] ||
+            'Admin'
+          }
           onSaveBookOrder={async (input) => {
             try {
               await saveBookOrderAdmin(input);

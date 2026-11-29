@@ -53,7 +53,7 @@ import {
   type AppReleaseConfig,
   type BookOrder,
   type BookOrderPaymentStatus,
-  type BookStockInventory,
+  type BookStockMap,
   type InstalledAppInfo,
   type PaymentRequest,
   type PublishAppUpdateInput,
@@ -63,7 +63,6 @@ import {
   type StudentProfile,
   type SubjectId,
   type UpdateNotificationRecord,
-  DEFAULT_BOOK_STOCK,
 } from '../types/models';
 import {
   buildPaymentApprovalWhatsAppHref,
@@ -199,7 +198,8 @@ interface AdminPanelScreenProps {
   onFocusNotificationTarget?: (target: AdminFocusedTarget | null) => void;
   // Book Order Management Props
   bookOrders?: BookOrder[];
-  bookStock?: BookStockInventory;
+  bookStocksMap?: BookStockMap;
+  currentAdminName?: string;
   onSaveBookOrder?: (input: SaveBookOrderInput) => Promise<void>;
   onToggleBookOrderStatus?: (orderId: string, nextStatus: BookOrderPaymentStatus) => Promise<void>;
   onDeleteBookOrder?: (order: BookOrder) => Promise<void>;
@@ -207,6 +207,7 @@ interface AdminPanelScreenProps {
     maths: number;
     science: number;
     social_science: number;
+    ownerUid?: string;
   }) => Promise<void>;
 }
 
@@ -295,7 +296,8 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
   onClearFocusedTarget,
   onFocusNotificationTarget,
   bookOrders = [],
-  bookStock = DEFAULT_BOOK_STOCK,
+  bookStocksMap = {},
+  currentAdminName = '',
   onSaveBookOrder,
   onToggleBookOrderStatus,
   onDeleteBookOrder,
@@ -862,7 +864,12 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
         {selectedTab === 'book_orders' && (
           <AdminBookOrdersTab
             orders={bookOrders}
-            stock={bookStock}
+            bookStocksMap={bookStocksMap}
+            currentAdminUid={currentAdminUid}
+            currentAdminName={currentAdminName}
+            currentAdminEmail={currentAdminEmail}
+            isSuperAdmin={isSuperAdmin}
+            adminDirectory={adminDirectory}
             isLiveSyncActive={syncStatus.liveSyncState === 'active' && syncStatus.isOnline}
             isBusy={isBusy}
             onSaveOrder={(input) =>

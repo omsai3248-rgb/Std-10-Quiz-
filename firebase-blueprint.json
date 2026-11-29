@@ -375,7 +375,7 @@
     },
     "BookOrder": {
       "title": "BookOrder",
-      "description": "Admin-managed book order record with customer/school name, subject (maths, science, social_science, combo), unit price, quantity, computed total amount, and pending/done payment status.",
+      "description": "Admin-managed book order record attributed to the creating Admin (createdByUid, createdByName, createdByEmail) so each Admin's entries and accounts stay separate.",
       "type": "object",
       "properties": {
         "customerName": { "type": "string" },
@@ -385,6 +385,8 @@
         "totalAmount": { "type": "integer" },
         "paymentStatus": { "type": "string", "enum": ["pending", "done"] },
         "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdByEmail": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -396,7 +398,7 @@
     },
     "BookStockInventory": {
       "title": "BookStockInventory",
-      "description": "Admin-managed total book stock counts for Maths, Science, and Social Science.",
+      "description": "Per-admin book stock inventory totals (keyed by Admin UID, plus legacy shared inventory fallback) for Maths, Science, and Social Science.",
       "type": "object",
       "properties": {
         "maths": { "type": "integer" },

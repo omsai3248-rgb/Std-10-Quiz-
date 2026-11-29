@@ -20,6 +20,27 @@ export interface BookOrderSummaryStats {
   inStockSocial: number;
 }
 
+export interface AdminBookAccountSummary {
+  uid: string;
+  adminName: string;
+  adminEmail: string;
+  totalOrders: number;
+  totalBooks: number;
+  totalAmount: number;
+  doneOrders: number;
+  doneBooks: number;
+  doneAmount: number;
+  pendingOrders: number;
+  pendingBooks: number;
+  pendingAmount: number;
+}
+
+export interface BookOrderExportOptions {
+  adminScopeLabel?: string;
+  resolveAdminName?: (order: BookOrder) => string;
+  adminSummaries?: AdminBookAccountSummary[];
+}
+
 export function getBookSubjectLabel(subject: BookOrderSubject): string {
   switch (subject) {
     case 'maths':
@@ -228,12 +249,12 @@ function buildZipStore(entries: Array<{ name: string; data: Uint8Array }>): Uint
 
     const localHeader = new Uint8Array(30 + nameBytes.length);
     const lv = new DataView(localHeader.buffer);
-    lv.setUint32(0, 0x04034b50, true); // Local file header signature
-    lv.setUint16(4, 20, true); // Version needed (2.0)
-    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-    lv.setUint16(8, 0, true); // Compression method: 0 (STORE)
-    lv.setUint16(10, 0, true); // Mod time
-    lv.setUint16(12, 0, true); // Mod date
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
     lv.setUint32(14, checksum, true);
     lv.setUint32(18, data.length, true);
     lv.setUint32(22, data.length, true);
@@ -245,7 +266,7 @@ function buildZipStore(entries: Array<{ name: string; data: Uint8Array }>): Uint
 
     const centralHeader = new Uint8Array(46 + nameBytes.length);
     const cv = new DataView(centralHeader.buffer);
-    cv.setUint32(0, 0x02014b50, true); // Central directory signature
+    cv.setUint32(0, 0x02014b50, true);
     cv.setUint16(4, 20, true);
     cv.setUint16(6, 20, true);
     cv.setUint16(8, 0x0800, true);
@@ -271,7 +292,7 @@ function buildZipStore(entries: Array<{ name: string; data: Uint8Array }>): Uint
   const centralSize = centralChunks.reduce((acc, c) => acc + c.length, 0);
   const endRecord = new Uint8Array(22);
   const ev = new DataView(endRecord.buffer);
-  ev.setUint32(0, 0x06054b50, true); // End of central dir signature
+  ev.setUint32(0, 0x06054b50, true);
   ev.setUint16(4, 0, true);
   ev.setUint16(6, 0, true);
   ev.setUint16(8, entries.length, true);
@@ -299,19 +320,25 @@ export function buildBookOrdersXlsxBytes(
   orders: BookOrder[],
   allOrdersForStock: BookOrder[],
   stock: BookStockInventory,
-  filterLabel: string
+  filterLabel: string,
+  options?: BookOrderExportOptions
 ): Uint8Array {
   const filteredStats = computeBookOrderStats(orders, stock);
   const fullStats = computeBookOrderStats(allOrdersForStock, stock);
   const generatedAt = new Date().toLocaleString('en-IN');
+  const adminScopeLabel = options?.adminScopeLabel || 'બધા એડમિન';
+  const resolveAdmin =
+    options?.resolveAdminName ||
+    ((o: BookOrder) => o.createdByName?.trim() || o.createdByEmail?.split('@')[0] || 'Admin');
 
-  // Sheet 1: Book Orders
+  // Sheet 1: Book Orders (with Admin Name column for crystal-clear accounting)
   const orderRows: XlsxCell[][] = [
-    [{ value: 'Quick Quiz - બુક ઓર્ડર મેનેજમેન્ટ રિપોર્ટ', style: 1 }],
-    [{ value: `ફિલ્ટર: ${filterLabel}  |  તારીખ: ${generatedAt}`, style: 6 }],
+    [{ value: `Quick Quiz - બુક ઓર્ડર મેનેજમેન્ટ રિપોર્ટ (${adminScopeLabel})`, style: 1 }],
+    [{ value: `એડમિન: ${adminScopeLabel}  |  ફિલ્ટર: ${filterLabel}  |  તારીખ: ${generatedAt}`, style: 6 }],
     [],
     [
       { value: 'ક્રમ', style: 2 },
+      { value: 'એડમિન', style: 2 },
       { value: 'ગ્રાહકનું નામ', style: 2 },
       { value: 'વિષય', style: 2 },
       { value: 'એક બુકની કિંમત (₹)', style: 2 },
@@ -326,6 +353,7 @@ export function buildBookOrdersXlsxBytes(
     const isDone = order.paymentStatus === 'done';
     orderRows.push([
       { value: idx + 1, type: 'n' },
+      { value: resolveAdmin(order) },
       { value: order.customerName },
       { value: getBookSubjectLabel(order.subject) },
       { value: order.unitPrice, type: 'n' },
@@ -339,6 +367,7 @@ export function buildBookOrdersXlsxBytes(
   orderRows.push([]);
   orderRows.push([
     { value: '', style: 3 },
+    { value: adminScopeLabel, style: 3 },
     { value: 'કુલ ઓર્ડર સરવાળો', style: 3 },
     { value: `${filteredStats.totalOrders} ઓર્ડર`, style: 3 },
     { value: '', style: 3 },
@@ -348,9 +377,9 @@ export function buildBookOrdersXlsxBytes(
     { value: '', style: 3 },
   ]);
 
-  // Sheet 2: Stock & KPI Summary
+  // Sheet 2: Stock & Admin-wise Accounting Summary
   const summaryRows: XlsxCell[][] = [
-    [{ value: 'સ્ટોક અને ઓર્ડર સારાંશ (Stock Summary)', style: 1 }],
+    [{ value: `સ્ટોક અને હિસાબ સારાંશ (${adminScopeLabel})`, style: 1 }],
     [{ value: `તારીખ: ${generatedAt}`, style: 6 }],
     [],
     [
@@ -410,8 +439,32 @@ export function buildBookOrdersXlsxBytes(
     ],
   ];
 
-  const sheet1Xml = buildWorksheetXml(orderRows, [8, 28, 18, 18, 15, 16, 20, 14]);
-  const sheet2Xml = buildWorksheetXml(summaryRows, [24, 18, 18, 20]);
+  // Append Admin-wise separate accounting breakdown when provided
+  if (options?.adminSummaries && options.adminSummaries.length > 0) {
+    summaryRows.push([]);
+    summaryRows.push([{ value: 'એડમિન મુજબ અલગ હિસાબ (Admin-wise Accounting)', style: 1 }]);
+    summaryRows.push([
+      { value: 'એડમિન નામ', style: 2 },
+      { value: 'ઓર્ડર', style: 2 },
+      { value: 'બુક', style: 2 },
+      { value: 'મળી ગયા (Done ₹)', style: 2 },
+      { value: 'બાકી (₹)', style: 2 },
+      { value: 'કુલ રકમ (₹)', style: 2 },
+    ]);
+    options.adminSummaries.forEach((a) => {
+      summaryRows.push([
+        { value: a.adminName },
+        { value: a.totalOrders, type: 'n' },
+        { value: a.totalBooks, type: 'n' },
+        { value: a.doneAmount, type: 'n', style: 4 },
+        { value: a.pendingAmount, type: 'n', style: 5 },
+        { value: a.totalAmount, type: 'n', style: 3 },
+      ]);
+    });
+  }
+
+  const sheet1Xml = buildWorksheetXml(orderRows, [8, 20, 26, 18, 18, 14, 16, 20, 14]);
+  const sheet2Xml = buildWorksheetXml(summaryRows, [24, 16, 16, 20, 18, 18]);
 
   const stylesXml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
@@ -523,15 +576,25 @@ function triggerFileDownload(fileName: string, mimeType: string, bytes: Uint8Arr
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+function sanitizeFileSlug(raw?: string): string {
+  const cleaned = (raw || '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 22);
+  return cleaned ? `_${cleaned}` : '';
+}
+
 export function exportBookOrdersToExcel(
   orders: BookOrder[],
   allOrdersForStock: BookOrder[],
   stock: BookStockInventory,
-  filterLabel: string
+  filterLabel: string,
+  options?: BookOrderExportOptions
 ): string {
-  const bytes = buildBookOrdersXlsxBytes(orders, allOrdersForStock, stock, filterLabel);
+  const bytes = buildBookOrdersXlsxBytes(orders, allOrdersForStock, stock, filterLabel, options);
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  const fileName = `Book_Orders_${stamp}.xlsx`;
+  const adminSlug = sanitizeFileSlug(options?.adminScopeLabel);
+  const fileName = `Book_Orders${adminSlug}_${stamp}.xlsx`;
   triggerFileDownload(
     fileName,
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -579,17 +642,22 @@ export function exportBookOrdersToPdf(
   orders: BookOrder[],
   allOrdersForStock: BookOrder[],
   stock: BookStockInventory,
-  filterLabel: string
+  filterLabel: string,
+  options?: BookOrderExportOptions
 ): string {
   const pageWidthPx = 1190; // 2x A4 width (595pt)
   const pageHeightPx = 1684; // 2x A4 height (842pt)
   const marginX = 56;
-  const contentWidth = pageWidthPx - marginX * 2;
+  const contentWidth = pageWidthPx - marginX * 2; // 1078
   const fontFamily = '"Noto Sans Gujarati", "Shruti", system-ui, -apple-system, sans-serif';
 
   const filteredStats = computeBookOrderStats(orders, stock);
   const fullStats = computeBookOrderStats(allOrdersForStock, stock);
   const generatedAt = new Date().toLocaleString('en-IN');
+  const adminScopeLabel = options?.adminScopeLabel || 'બધા એડમિન';
+  const resolveAdmin =
+    options?.resolveAdminName ||
+    ((o: BookOrder) => o.createdByName?.trim() || o.createdByEmail?.split('@')[0] || 'Admin');
 
   const firstPageRows = 16;
   const nextPageRows = 25;
@@ -613,8 +681,9 @@ export function exportBookOrdersToPdf(
     format: 'a4',
   });
 
-  const colWidths = [56, 300, 175, 110, 88, 128, 115, 106]; // sum = 1078 == contentWidth
-  const colHeaders = ['ક્રમ', 'ગ્રાહકનું નામ', 'વિષય', 'કિંમત', 'સંખ્યા', 'કુલ (₹)', 'પેમેન્ટ', 'તારીખ'];
+  // Columns sum to 1078 == contentWidth
+  const colWidths = [46, 138, 224, 154, 96, 76, 120, 114, 110];
+  const colHeaders = ['ક્રમ', 'એડમિન', 'ગ્રાહકનું નામ', 'વિષય', 'કિંમત', 'સંખ્યા', 'કુલ (₹)', 'પેમેન્ટ', 'તારીખ'];
 
   pageSlices.forEach((slice, pageIdx) => {
     const canvas = document.createElement('canvas');
@@ -623,26 +692,29 @@ export function exportBookOrdersToPdf(
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('PDF canvas initialize failed');
 
-    // Pure white page background
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, pageWidthPx, pageHeightPx);
 
     let y = 44;
 
     // Header Banner
-    drawRoundedRect(ctx, marginX, y, contentWidth, 94, 18);
+    drawRoundedRect(ctx, marginX, y, contentWidth, 98, 18);
     ctx.fillStyle = '#1E3A8A';
     ctx.fill();
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `800 30px ${fontFamily}`;
+    ctx.font = `800 28px ${fontFamily}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText('બુક ઓર્ડર મેનેજમેન્ટ રિપોર્ટ', marginX + 26, y + 34);
+    ctx.fillText(
+      truncateText(ctx, `બુક ઓર્ડર મેનેજમેન્ટ — ${adminScopeLabel}`, contentWidth - 180),
+      marginX + 26,
+      y + 34
+    );
 
     ctx.fillStyle = '#DBEAFE';
-    ctx.font = `600 18px ${fontFamily}`;
-    ctx.fillText(`ફિલ્ટર: ${filterLabel}  •  તારીખ: ${generatedAt}`, marginX + 26, y + 68);
+    ctx.font = `600 17px ${fontFamily}`;
+    ctx.fillText(`ફિલ્ટર: ${filterLabel}  •  તારીખ: ${generatedAt}`, marginX + 26, y + 70);
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `700 18px ${fontFamily}`;
@@ -650,10 +722,10 @@ export function exportBookOrdersToPdf(
     ctx.fillText(
       `પેજ ${pageIdx + 1} / ${pageSlices.length}`,
       marginX + contentWidth - 26,
-      y + 47
+      y + 49
     );
 
-    y += 116;
+    y += 118;
 
     // Page 1: KPI Cards + Live Stock Table
     if (pageIdx === 0) {
@@ -688,7 +760,7 @@ export function exportBookOrdersToPdf(
 
       kpiCards.forEach((card, i) => {
         const cx = marginX + i * (kpiWidth + kpiGap);
-        drawRoundedRect(ctx, cx, y, kpiWidth, 120, 16);
+        drawRoundedRect(ctx, cx, y, kpiWidth, 118, 16);
         ctx.fillStyle = card.bg;
         ctx.fill();
         ctx.strokeStyle = card.border;
@@ -706,13 +778,13 @@ export function exportBookOrdersToPdf(
 
         ctx.fillStyle = '#64748B';
         ctx.font = `600 17px ${fontFamily}`;
-        ctx.fillText(card.sub, cx + kpiWidth / 2, y + 99);
+        ctx.fillText(card.sub, cx + kpiWidth / 2, y + 97);
       });
 
-      y += 142;
+      y += 138;
 
       // Compact Stock Summary Box
-      drawRoundedRect(ctx, marginX, y, contentWidth, 174, 16);
+      drawRoundedRect(ctx, marginX, y, contentWidth, 172, 16);
       ctx.fillStyle = '#F8FAFC';
       ctx.fill();
       ctx.strokeStyle = '#E2E8F0';
@@ -721,8 +793,8 @@ export function exportBookOrdersToPdf(
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#0F172A';
-      ctx.font = `800 22px ${fontFamily}`;
-      ctx.fillText('સ્ટોક વિગત (Live Stock)', marginX + 20, y + 30);
+      ctx.font = `800 21px ${fontFamily}`;
+      ctx.fillText(`સ્ટોક વિગત (${adminScopeLabel})`, marginX + 20, y + 30);
 
       const stockRows = [
         {
@@ -771,7 +843,7 @@ export function exportBookOrdersToPdf(
         ctx.fillText(sr.right, sx + colHalf - 16, sy + 18);
       });
 
-      y += 196;
+      y += 192;
     }
 
     // Orders Table Header
@@ -782,10 +854,11 @@ export function exportBookOrdersToPdf(
 
     let cx = marginX;
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 18px ${fontFamily}`;
+    ctx.font = `700 17px ${fontFamily}`;
     colHeaders.forEach((hdr, i) => {
-      ctx.textAlign = i === 1 || i === 2 ? 'left' : 'center';
-      const tx = i === 1 || i === 2 ? cx + 12 : cx + colWidths[i] / 2;
+      const alignLeft = i === 1 || i === 2 || i === 3;
+      ctx.textAlign = alignLeft ? 'left' : 'center';
+      const tx = alignLeft ? cx + 10 : cx + colWidths[i] / 2;
       ctx.fillText(hdr, tx, y + rowH / 2);
       cx += colWidths[i];
     });
@@ -814,6 +887,7 @@ export function exportBookOrdersToPdf(
         const isDone = order.paymentStatus === 'done';
         const rowValues = [
           String(i + 1),
+          resolveAdmin(order),
           order.customerName,
           getBookSubjectLabel(order.subject),
           `₹${order.unitPrice}`,
@@ -825,27 +899,26 @@ export function exportBookOrdersToPdf(
 
         let rx = marginX;
         rowValues.forEach((val, colIdx) => {
-          if (colIdx === 6) {
-            // Pill badge for payment status
-            const pillW = colWidths[colIdx] - 18;
+          if (colIdx === 7) {
+            const pillW = colWidths[colIdx] - 16;
             const pillH = 30;
-            const px = rx + 9;
+            const px = rx + 8;
             const py = y + (rowH - pillH) / 2;
             drawRoundedRect(ctx, px, py, pillW, pillH, 15);
             ctx.fillStyle = isDone ? '#D1FAE5' : '#FEF3C7';
             ctx.fill();
 
             ctx.fillStyle = isDone ? '#047857' : '#B45309';
-            ctx.font = `700 16px ${fontFamily}`;
+            ctx.font = `700 15px ${fontFamily}`;
             ctx.textAlign = 'center';
             ctx.fillText(val, rx + colWidths[colIdx] / 2, y + rowH / 2);
           } else {
-            ctx.fillStyle = colIdx === 5 ? '#0F172A' : '#334155';
-            ctx.font = `${colIdx === 1 || colIdx === 5 ? 700 : 600} 17px ${fontFamily}`;
-            const alignLeft = colIdx === 1 || colIdx === 2;
+            ctx.fillStyle = colIdx === 1 ? '#1E3A8A' : colIdx === 6 ? '#0F172A' : '#334155';
+            ctx.font = `${colIdx === 1 || colIdx === 2 || colIdx === 6 ? 700 : 600} 16px ${fontFamily}`;
+            const alignLeft = colIdx === 1 || colIdx === 2 || colIdx === 3;
             ctx.textAlign = alignLeft ? 'left' : 'center';
-            const displayVal = truncateText(ctx, val, colWidths[colIdx] - 18);
-            const tx = alignLeft ? rx + 12 : rx + colWidths[colIdx] / 2;
+            const displayVal = truncateText(ctx, val, colWidths[colIdx] - 14);
+            const tx = alignLeft ? rx + 10 : rx + colWidths[colIdx] / 2;
             ctx.fillText(displayVal, tx, y + rowH / 2);
           }
           rx += colWidths[colIdx];
@@ -866,7 +939,7 @@ export function exportBookOrdersToPdf(
     ctx.fillStyle = '#64748B';
     ctx.font = `600 16px ${fontFamily}`;
     ctx.textAlign = 'left';
-    ctx.fillText('Quick Quiz • બુક ઓર્ડર મેનેજમેન્ટ', marginX, pageHeightPx - 36);
+    ctx.fillText(`Quick Quiz • ${adminScopeLabel}`, marginX, pageHeightPx - 36);
     ctx.textAlign = 'right';
     ctx.fillText(
       `કુલ ઓર્ડર: ${filteredStats.totalOrders}  •  કુલ રકમ: ₹${filteredStats.totalAmount}`,
@@ -880,7 +953,8 @@ export function exportBookOrdersToPdf(
   });
 
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  const fileName = `Book_Orders_${stamp}.pdf`;
+  const adminSlug = sanitizeFileSlug(options?.adminScopeLabel);
+  const fileName = `Book_Orders${adminSlug}_${stamp}.pdf`;
 
   if (typeof window !== 'undefined' && window.AndroidBridge?.saveExportedFile) {
     const dataUrl = doc.output('datauristring');

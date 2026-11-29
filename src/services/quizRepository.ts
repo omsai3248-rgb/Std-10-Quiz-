@@ -70,6 +70,7 @@ import {
   subscribeNativeAuthState,
   subscribeNativeBookOrders,
   subscribeNativeBookStock,
+  subscribeNativeBookStocksMap,
   subscribeNativeMyAttempts,
   subscribeNativeMyPayments,
   subscribeNativePushBroadcasts,
@@ -131,6 +132,7 @@ import {
   type BookOrderPaymentStatus,
   type BookOrderSubject,
   type BookStockInventory,
+  type BookStockMap,
   type ChatMessageStatus,
   type PaymentRequest,
   type PushBroadcastCategory,
@@ -4288,6 +4290,8 @@ function mapBookOrderDoc(id: string, data: Record<string, unknown>): BookOrder {
     totalAmount,
     paymentStatus: data.paymentStatus === 'done' ? 'done' : 'pending',
     createdByUid: String(data.createdByUid ?? ''),
+    createdByName: typeof data.createdByName === 'string' ? data.createdByName.trim() : '',
+    createdByEmail: typeof data.createdByEmail === 'string' ? data.createdByEmail.trim() : '',
     createdAt: (data.createdAt as Timestamp | null) ?? null,
     updatedAt: (data.updatedAt as Timestamp | null) ?? null,
   };
@@ -4357,6 +4361,37 @@ export function observeBookStock(
   );
 }
 
+export function observeBookStocksMap(
+  onData: (stocks: BookStockMap) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  if (hasNativeFirebaseBridge()) {
+    return subscribeNativeBookStocksMap((rawMap) => {
+      const normalized: BookStockMap = {};
+      if (rawMap && typeof rawMap === 'object') {
+        Object.entries(rawMap).forEach(([k, v]) => {
+          normalized[k] = mapBookStockDoc(v as unknown as Record<string, unknown>);
+        });
+      }
+      onData(normalized);
+    }, onError);
+  }
+  return onSnapshot(
+    collection(db, COLLECTION_BOOK_STOCK),
+    (snap) => {
+      const result: BookStockMap = {};
+      snap.docs.forEach((d) => {
+        result[d.id] = mapBookStockDoc(d.data() as Record<string, unknown>);
+      });
+      onData(result);
+    },
+    (error) => {
+      markServerSyncError(error);
+      onError?.(error);
+    }
+  );
+}
+
 export async function saveBookOrderAdmin(input: SaveBookOrderInput): Promise<{ id: string }> {
   const customerName = input.customerName.trim().slice(0, 80);
   if (!customerName) {
@@ -4367,6 +4402,7 @@ export async function saveBookOrderAdmin(input: SaveBookOrderInput): Promise<{ i
   const quantity = Math.min(10000, Math.max(1, Math.round(Number(input.quantity) || 1)));
   const totalAmount = unitPrice * quantity;
   const paymentStatus: BookOrderPaymentStatus = input.paymentStatus === 'done' ? 'done' : 'pending';
+  const createdByName = (input.createdByName || '').trim().slice(0, 80);
 
   const normalizedInput: SaveBookOrderInput = {
     ...(input.id ? { id: input.id.trim() } : {}),
@@ -4375,6 +4411,7 @@ export async function saveBookOrderAdmin(input: SaveBookOrderInput): Promise<{ i
     unitPrice,
     quantity,
     paymentStatus,
+    ...(createdByName ? { createdByName } : {}),
   };
 
   if (hasNativeFirebaseBridge()) {
@@ -4382,6 +4419,14 @@ export async function saveBookOrderAdmin(input: SaveBookOrderInput): Promise<{ i
   }
 
   const uid = requireUserId();
+  const currentUser = auth.currentUser;
+  const creatorEmail = (currentUser?.email || '').trim().slice(0, 120);
+  const creatorName = (
+    createdByName ||
+    currentUser?.displayName?.trim() ||
+    creatorEmail.split('@')[0] ||
+    'Admin'
+  ).slice(0, 80);
   const isEdit = Boolean(normalizedInput.id);
   const orderId = isEdit
     ? normalizedInput.id!.replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -4408,6 +4453,8 @@ export async function saveBookOrderAdmin(input: SaveBookOrderInput): Promise<{ i
         totalAmount,
         paymentStatus,
         createdByUid: uid,
+        createdByName: creatorName,
+        createdByEmail: creatorEmail,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -4471,11 +4518,13 @@ export async function updateBookStockAdmin(stock: {
   maths: number;
   science: number;
   social_science: number;
+  ownerUid?: string;
 }): Promise<void> {
   const cleanStock = {
     maths: Math.min(1000000, Math.max(0, Math.round(Number(stock.maths) || 0))),
     science: Math.min(1000000, Math.max(0, Math.round(Number(stock.science) || 0))),
     social_science: Math.min(1000000, Math.max(0, Math.round(Number(stock.social_science) || 0))),
+    ...(stock.ownerUid?.trim() ? { ownerUid: stock.ownerUid.trim() } : {}),
   };
 
   if (hasNativeFirebaseBridge()) {
@@ -4484,10 +4533,13 @@ export async function updateBookStockAdmin(stock: {
   }
 
   const uid = requireUserId();
-  const stockRef = doc(db, COLLECTION_BOOK_STOCK, DOC_BOOK_STOCK_INVENTORY);
+  const targetStockId = (cleanStock.ownerUid || uid).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const stockRef = doc(db, COLLECTION_BOOK_STOCK, targetStockId);
   try {
     await setDoc(stockRef, {
-      ...cleanStock,
+      maths: cleanStock.maths,
+      science: cleanStock.science,
+      social_science: cleanStock.social_science,
       updatedByUid: uid,
       updatedAt: serverTimestamp(),
     });

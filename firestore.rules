@@ -1053,6 +1053,7 @@ service cloud.firestore {
              data.keys().hasOnly([
                'customerName', 'subject', 'unitPrice', 'quantity',
                'totalAmount', 'paymentStatus', 'createdByUid',
+               'createdByName', 'createdByEmail',
                'createdAt', 'updatedAt'
              ]) &&
              data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
@@ -1063,6 +1064,8 @@ service cloud.firestore {
              data.totalAmount == data.unitPrice * data.quantity &&
              data.paymentStatus in ['pending', 'done'] &&
              data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 80)) &&
+             (!('createdByEmail' in data) || (data.createdByEmail is string && data.createdByEmail.size() <= 120)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -1081,7 +1084,7 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    // Book Order Management (Strictly Admin-only)
+    // Book Order Management (Strictly Admin-only; each Admin owns their own entries to prevent accounting errors)
     match /book_orders/{orderId} {
       allow get, list: if isAdmin();
       allow create: if isAdmin() &&
@@ -1090,19 +1093,23 @@ service cloud.firestore {
                        incoming().createdByUid == request.auth.uid;
       allow update: if isAdmin() &&
                        isValidId(orderId) &&
+                       (existing().createdByUid == request.auth.uid || isSuperAdmin()) &&
                        isValidBookOrder(incoming()) &&
                        incoming().createdByUid == existing().createdByUid &&
                        incoming().createdAt == existing().createdAt;
-      allow delete: if isAdmin() && isValidId(orderId);
+      allow delete: if isAdmin() &&
+                       isValidId(orderId) &&
+                       (existing().createdByUid == request.auth.uid || isSuperAdmin());
     }
 
-    // Book Stock Inventory Totals (Strictly Admin-only)
+    // Per-Admin Book Stock Inventory Totals (each Admin edits their own stockId == uid; Super Admin may adjust any)
     match /book_stock/{stockId} {
       allow get, list: if isAdmin();
       allow create, update: if isAdmin() &&
                                isValidId(stockId) &&
                                isValidBookStock(incoming()) &&
-                               incoming().updatedByUid == request.auth.uid;
+                               incoming().updatedByUid == request.auth.uid &&
+                               (stockId == request.auth.uid || isSuperAdmin());
       allow delete: if false;
     }
   }
