@@ -33,6 +33,8 @@ interface TapToFillParagraphCardProps {
   activeBlankIndex: number;
   isSubmitted: boolean;
   isLargeScreen?: boolean;
+  questionFontPx?: number;
+  dialogueFontPx?: number;
   onSelectBlankSlot: (blankIdx: number) => void;
 }
 
@@ -42,25 +44,32 @@ export const TapToFillParagraphCard: React.FC<TapToFillParagraphCardProps> = ({
   activeBlankIndex,
   isSubmitted,
   isLargeScreen = false,
+  questionFontPx,
+  dialogueFontPx,
   onSelectBlankSlot,
 }) => {
   const blanks = question.blanks ?? [];
   const parts = question.questionText.split(BLANK_TOKEN_REGEX);
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3 min-w-0">
       {/* Optional Dialogue Block for Q.46 Indirect Narration */}
       {question.dialogueLines && question.dialogueLines.length > 0 && (
         <div
           data-testid="indirect_dialogue_box"
-          className="rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A]/80 border-l-4 border-[#0F766E] dark:border-[#2DD4BF] border-y border-r border-[#CBD5E1] dark:border-[#334155] px-3.5 py-3 space-y-1.5"
+          className="rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A]/80 border-l-4 border-[#0F766E] dark:border-[#2DD4BF] border-y border-r border-[#CBD5E1] dark:border-[#334155] px-3 py-2.5 space-y-1.5"
         >
           {question.dialogueLines.map((line, idx) => (
             <p
               key={idx}
+              style={
+                dialogueFontPx
+                  ? { fontSize: `${dialogueFontPx}px`, lineHeight: 1.5 }
+                  : undefined
+              }
               className={`${
-                isLargeScreen ? 'text-base' : 'text-sm sm:text-[15px]'
-              } leading-relaxed text-[#0F172A] dark:text-[#F1F5F9]`}
+                dialogueFontPx ? '' : isLargeScreen ? 'text-base' : 'text-sm sm:text-[15px]'
+              } leading-relaxed text-[#0F172A] dark:text-[#F1F5F9] quiz-readable-text`}
             >
               <span className="font-extrabold text-[#0F766E] dark:text-[#5EEAD4]">
                 {line.speaker}:
@@ -74,9 +83,14 @@ export const TapToFillParagraphCard: React.FC<TapToFillParagraphCardProps> = ({
       {/* Interactive Paragraph with Inline Tap-to-Fill Blanks */}
       <div
         data-testid="tap_fill_paragraph"
+        style={
+          questionFontPx
+            ? { fontSize: `${questionFontPx}px`, lineHeight: 2.05 }
+            : undefined
+        }
         className={`${
-          isLargeScreen ? 'text-lg sm:text-xl' : 'text-[15px] sm:text-lg'
-        } font-medium leading-[2.25] text-[#0F172A] dark:text-[#F8FAFC]`}
+          questionFontPx ? '' : isLargeScreen ? 'text-lg sm:text-xl' : 'text-[15px] sm:text-lg'
+        } font-medium leading-[2.1] text-[#0F172A] dark:text-[#F8FAFC] quiz-readable-text`}
       >
         {parts.map((part, idx) => {
           const match = part.match(/^\{\{(\d+)\}\}$/);
@@ -166,6 +180,9 @@ interface TapToFillControlsPanelProps {
   activeBlankIndex: number;
   isSubmitted: boolean;
   isTvOrSmartBoard?: boolean;
+  optionFontPx?: number;
+  optionMinHeightPx?: number;
+  cardPaddingPx?: number;
   onSelectBlankSlot: (blankIdx: number) => void;
   onPickWordFromBank: (word: string) => void;
   onPickPerBlankOption: (blankIdx: number, option: string) => void;
@@ -179,6 +196,9 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
   activeBlankIndex,
   isSubmitted,
   isTvOrSmartBoard = false,
+  optionFontPx,
+  optionMinHeightPx,
+  cardPaddingPx,
   onSelectBlankSlot,
   onPickWordFromBank,
   onPickPerBlankOption,
@@ -240,9 +260,13 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
   const activeOptions = isWordBankMode
     ? question.wordBank ?? []
     : currentBlankSpec?.options ?? [];
+  const hasLongOption = activeOptions.some((w) => w.trim().length > 16);
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-4 space-y-3.5 shadow-xs">
+    <div
+      style={cardPaddingPx ? { padding: `${cardPaddingPx}px` } : undefined}
+      className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-3.5 sm:p-4 space-y-3 shadow-xs min-w-0"
+    >
       {/* Blank Selector Stepper Pills */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -255,7 +279,7 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
                 type="button"
                 data-testid={`blank_tab_${idx}`}
                 onClick={() => onSelectBlankSlot(idx)}
-                className={`min-h-[38px] px-3 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer tabular-nums ${
+                className={`min-h-[40px] px-3 rounded-lg text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer tabular-nums ${
                   isAct
                     ? 'bg-[#0F766E] text-white shadow-xs'
                     : isFilled
@@ -275,7 +299,7 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
             type="button"
             data-testid="tap_fill_reset_btn"
             onClick={onResetBlanks}
-            className="min-h-[38px] px-2.5 rounded-lg text-xs font-bold text-[#64748B] dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer"
+            className="min-h-[40px] px-2.5 rounded-lg text-xs font-bold text-[#64748B] dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>રીસેટ</span>
@@ -286,15 +310,15 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
       {/* Helper Prompt */}
       <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0F766E] dark:text-[#5EEAD4]">
         <Sparkles className="h-4 w-4 shrink-0" />
-        <span>
+        <span className="quiz-readable-text">
           {isWordBankMode
             ? `ખાલી જગ્યા ${activeBlankIndex + 1} ભરવા નીચેના 3 શબ્દોમાંથી ક્લિક કરો:`
             : `ખાલી જગ્યા ${activeBlankIndex + 1} માટે કૌંસના 3 વિકલ્પમાંથી પસંદ કરો:`}
         </span>
       </div>
 
-      {/* Exactly 3 Tap-to-Fill Buttons */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      {/* Exactly 3 Tap-to-Fill Buttons (auto-wraps to 1-col if phrases are long so text never clips) */}
+      <div className={`grid gap-2.5 ${hasLongOption ? 'grid-cols-1' : 'grid-cols-1 min-[360px]:grid-cols-3'}`}>
         {activeOptions.map((word, optIdx) => {
           const placedBlankIndex = isWordBankMode
             ? selections.findIndex((s) => s === word)
@@ -315,9 +339,11 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
                   onPickPerBlankOption(activeBlankIndex, word);
                 }
               }}
-              className={`${
-                isTvOrSmartBoard ? 'min-h-[58px]' : 'min-h-[50px]'
-              } px-4 py-2.5 rounded-xl border-2 text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              style={{
+                minHeight: `${optionMinHeightPx ?? (isTvOrSmartBoard ? 58 : 50)}px`,
+                fontSize: optionFontPx ? `${optionFontPx}px` : undefined,
+              }}
+              className={`px-3.5 py-2.5 rounded-xl border-2 text-sm sm:text-base font-bold flex items-center justify-center gap-2 text-center transition-all cursor-pointer quiz-readable-text ${
                 isUsed
                   ? isWordBankMode
                     ? 'bg-[#EFF6FF] dark:bg-[#1E3A5F]/50 border-[#93C5FD] dark:border-[#3B82F6]/50 text-[#1E40AF] dark:text-[#93C5FD]'
@@ -325,9 +351,9 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
                   : 'bg-[#F8FAFC] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#475569] hover:border-[#0F766E] hover:bg-[#F0FDFA] dark:hover:bg-[#134E4A]/40 text-[#0F172A] dark:text-[#F8FAFC]'
               }`}
             >
-              <span>{word}</span>
+              <span className="quiz-readable-text">{word}</span>
               {isUsed && isWordBankMode && (
-                <span className="rounded-md bg-[#1E3A8A] text-white text-[10px] font-extrabold px-1.5 py-0.5 tabular-nums">
+                <span className="rounded-md bg-[#1E3A8A] text-white text-[10px] font-extrabold px-1.5 py-0.5 tabular-nums shrink-0">
                   #{placedBlankIndex + 1}
                 </span>
               )}
@@ -343,12 +369,14 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
         data-testid="tap_fill_check_btn"
         disabled={!allFilled}
         onClick={onSubmitBlanks}
-        className={`w-full ${
-          isTvOrSmartBoard ? 'min-h-[54px]' : 'min-h-[48px]'
-        } rounded-xl bg-[#0F766E] hover:bg-[#115E59] disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white disabled:text-slate-500 dark:disabled:text-slate-400 text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed`}
+        style={{
+          minHeight: `${Math.max(48, (optionMinHeightPx ?? 50) - 2)}px`,
+          fontSize: optionFontPx ? `${Math.max(14, optionFontPx - 0.5)}px` : undefined,
+        }}
+        className="w-full rounded-xl bg-[#0F766E] hover:bg-[#115E59] disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white disabled:text-slate-500 dark:disabled:text-slate-400 text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed px-4"
       >
-        <CheckCircle2 className="h-5 w-5" />
-        <span>
+        <CheckCircle2 className="h-5 w-5 shrink-0" />
+        <span className="quiz-readable-text">
           {allFilled
             ? 'જવાબ ચકાસો (Check Answer)'
             : `બધી ${totalBlanks} ખાલી જગ્યા ભરો (${filledCount}/${totalBlanks})`}

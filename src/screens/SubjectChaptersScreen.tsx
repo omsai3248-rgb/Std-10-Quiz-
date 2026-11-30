@@ -81,7 +81,8 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
   onNotify,
 }) => {
   const { lang, t } = useTranslation();
-  const { useSplitLayout, isLargeScreen, isTvOrSmartBoard, gridColumns } = useAdaptiveDisplay();
+  const { useSplitLayout, isLargeScreen, isTvOrSmartBoard, gridColumns, isCompactHeight } =
+    useAdaptiveDisplay();
   const [modalMode, setModalMode] = useState<'pay' | 'code' | null>(null);
   const [selectedFolderGroupId, setSelectedFolderGroupId] = useState<string | null>(null);
 
@@ -133,7 +134,10 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
   }, [hasSubFolders, activeFolderGroup, subject.chapters]);
 
   const totalQuestions = subject.chapters.reduce((sum, ch) => sum + ch.questions.length, 0);
-  const containerMaxCls = isLargeScreen ? 'max-w-[1480px] px-4 sm:px-6' : 'max-w-[720px] px-3 sm:px-4';
+  const containerMaxCls =
+    isLargeScreen || gridColumns >= 2
+      ? 'max-w-[1480px] px-3 sm:px-6'
+      : 'max-w-[720px] px-3 sm:px-4';
   const isMockUnlocked = hasQuizAccess || !hasUsedFreeMock;
   const isGujarati = subject.id === 'gujarati';
   const isHindi = subject.id === 'hindi';
@@ -148,33 +152,39 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
+    <div className="min-h-[100dvh] bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
       {/* Top Bar */}
       <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
-        <div className={`${containerMaxCls} mx-auto h-16 flex items-center gap-2`}>
+        <div
+          className={`${containerMaxCls} mx-auto ${
+            isCompactHeight ? 'h-12' : 'h-15 sm:h-16'
+          } flex items-center gap-2`}
+        >
           <button
             type="button"
             onClick={handleHeaderBack}
-            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             aria-label="પાછા જાઓ"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-lg font-bold leading-tight truncate">
+            <h1 className="text-base sm:text-lg font-bold leading-tight truncate">
               {activeFolderGroup ? activeFolderGroup.title : subject.title}
             </h1>
-            <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
-              {activeFolderGroup
-                ? `${subject.title} • ${activeFolderGroup.chapters.length} પ્રશ્ન ફોલ્ડર • ${activeFolderGroup.questionCount} પ્રશ્નો`
-                : subject.englishSubtitle}
-            </p>
+            {!isCompactHeight && (
+              <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
+                {activeFolderGroup
+                  ? `${subject.title} • ${activeFolderGroup.chapters.length} પ્રશ્ન ફોલ્ડર • ${activeFolderGroup.questionCount} પ્રશ્નો`
+                  : subject.englishSubtitle}
+              </p>
+            )}
           </div>
         </div>
       </header>
 
       <main
-        className={`${containerMaxCls} mx-auto py-5 ${
+        className={`${containerMaxCls} mx-auto py-4 sm:py-5 ${
           useSplitLayout
             ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
             : 'space-y-3.5'
@@ -182,7 +192,15 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
       >
         <div className={useSplitLayout ? 'lg:col-span-4 lg:sticky lg:top-20 space-y-3.5' : 'space-y-3.5'}>
           {/* Subject Hero Banner */}
-          <div className={`relative ${useSplitLayout ? 'h-48 sm:h-56' : 'h-36 sm:h-40'} rounded-2xl overflow-hidden shadow-sm`}>
+          <div
+            className={`relative ${
+              useSplitLayout
+                ? 'h-48 sm:h-56'
+                : isCompactHeight
+                  ? 'h-28'
+                  : 'h-34 sm:h-40'
+            } rounded-2xl overflow-hidden shadow-sm`}
+          >
             <img
               src={subject.imageUrl}
               alt={subject.title}
@@ -239,7 +257,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
         <div
           className={`${useSplitLayout ? 'lg:col-span-8' : ''} ${
             gridColumns >= 2
-              ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3 gap-3.5'
+              ? 'grid grid-cols-2 2xl:grid-cols-3 gap-3 sm:gap-3.5'
               : 'space-y-3'
           }`}
         >

@@ -102,38 +102,49 @@ interface MatchingTableCardProps {
   parsed: ParsedMatchingQuestion;
   isLargeScreen?: boolean;
   plainText?: boolean;
+  headerFontPx?: number;
+  cellFontPx?: number;
 }
 
 export const MatchingTableCard: React.FC<MatchingTableCardProps> = ({
   parsed,
   isLargeScreen = false,
   plainText = false,
+  headerFontPx,
+  cellFontPx,
 }) => {
   const rowCount = Math.max(parsed.colA.length, parsed.colB.length);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5 min-w-0">
       <div
+        style={
+          headerFontPx
+            ? { fontSize: `${headerFontPx}px`, lineHeight: 1.45 }
+            : undefined
+        }
         className={`${
-          isLargeScreen ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'
-        } font-semibold leading-relaxed text-[#0F172A] dark:text-[#F8FAFC]`}
+          headerFontPx ? '' : isLargeScreen ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'
+        } font-bold leading-snug text-[#0F172A] dark:text-[#F8FAFC] quiz-readable-text`}
       >
         <MathRichText text={parsed.header} plainText={plainText} />
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0F172A]/75 shadow-xs">
-        <table className="w-full border-collapse text-left">
+        <table className="w-full border-collapse text-left table-fixed">
           <thead>
             <tr className="bg-[#DBEAFE]/80 dark:bg-[#1E3A5F]/90 border-b border-[#CBD5E1] dark:border-[#334155]">
               <th
                 scope="col"
-                className="w-[52%] px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1E3A8A] dark:text-[#DBEAFE]"
+                style={cellFontPx ? { fontSize: `${Math.max(12, cellFontPx - 0.5)}px` } : undefined}
+                className="w-[52%] px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[#1E3A8A] dark:text-[#DBEAFE] quiz-readable-text"
               >
                 {parsed.colATitle}
               </th>
               <th
                 scope="col"
-                className="w-[48%] px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1E3A8A] dark:text-[#DBEAFE] border-l border-[#CBD5E1] dark:border-[#334155]"
+                style={cellFontPx ? { fontSize: `${Math.max(12, cellFontPx - 0.5)}px` } : undefined}
+                className="w-[48%] px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[#1E3A8A] dark:text-[#DBEAFE] border-l border-[#CBD5E1] dark:border-[#334155] quiz-readable-text"
               >
                 {parsed.colBTitle}
               </th>
@@ -152,25 +163,39 @@ export const MatchingTableCard: React.FC<MatchingTableCardProps> = ({
                       : 'bg-[#F8FAFC]/90 dark:bg-[#162032]'
                   }
                 >
-                  <td className="px-3 sm:px-4 py-2.5 align-top text-xs sm:text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                  <td
+                    style={
+                      cellFontPx
+                        ? { fontSize: `${cellFontPx}px`, lineHeight: 1.5 }
+                        : undefined
+                    }
+                    className="px-2.5 sm:px-3.5 py-2 align-top text-xs sm:text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] quiz-readable-text"
+                  >
                     {left ? (
-                      <div className="flex items-start gap-2">
-                        <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-md bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#93C5FD] text-xs font-extrabold shrink-0 mt-0.5 tabular-nums">
+                      <div className="flex items-start gap-1.5 sm:gap-2 min-w-0">
+                        <span className="inline-flex items-center justify-center min-w-[22px] h-5.5 px-1.5 rounded-md bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#93C5FD] text-xs font-extrabold shrink-0 mt-0.5 tabular-nums">
                           {left.label}
                         </span>
-                        <span className="leading-relaxed">
+                        <span className="min-w-0 flex-1 quiz-readable-text">
                           <MathRichText text={left.text} plainText={plainText} />
                         </span>
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-3 sm:px-4 py-2.5 align-top text-xs sm:text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] border-l border-[#E2E8F0] dark:border-[#334155]">
+                  <td
+                    style={
+                      cellFontPx
+                        ? { fontSize: `${cellFontPx}px`, lineHeight: 1.5 }
+                        : undefined
+                    }
+                    className="px-2.5 sm:px-3.5 py-2 align-top text-xs sm:text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] border-l border-[#E2E8F0] dark:border-[#334155] quiz-readable-text"
+                  >
                     {right ? (
-                      <div className="flex items-start gap-2">
-                        <span className="inline-flex items-center justify-center min-w-[28px] h-6 px-1.5 rounded-md bg-[#E0E7FF] dark:bg-[#312E81] text-[#3730A3] dark:text-[#C7D2FE] text-xs font-extrabold shrink-0 mt-0.5">
+                      <div className="flex items-start gap-1.5 sm:gap-2 min-w-0">
+                        <span className="inline-flex items-center justify-center min-w-[26px] h-5.5 px-1.5 rounded-md bg-[#E0E7FF] dark:bg-[#312E81] text-[#3730A3] dark:text-[#C7D2FE] text-xs font-extrabold shrink-0 mt-0.5">
                           {right.label}
                         </span>
-                        <span className="leading-relaxed">
+                        <span className="min-w-0 flex-1 quiz-readable-text">
                           <MathRichText text={right.text} plainText={plainText} />
                         </span>
                       </div>

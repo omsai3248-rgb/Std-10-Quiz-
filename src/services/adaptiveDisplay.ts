@@ -66,6 +66,10 @@ export interface AdaptiveDisplayState {
   isFullScreen: boolean;
   widthDp: number;
   heightDp: number;
+  layoutWidthDp: number;
+  layoutHeightDp: number;
+  isCompactWidth: boolean;
+  isCompactHeight: boolean;
   smallestWidthDp: number;
   widthPx: number;
   heightPx: number;
@@ -286,6 +290,16 @@ export function classifyAdaptiveDisplay(
         ? heightDp
         : widthDp;
 
+  const layoutHeightDp =
+    settings.displayMode === 'portrait' && widthDp > heightDp
+      ? widthDp
+      : settings.displayMode === 'landscape' && heightDp > widthDp
+        ? widthDp
+        : heightDp;
+
+  const isCompactWidth = layoutWidthDp <= 360;
+  const isCompactHeight = layoutHeightDp <= 500;
+
   const windowSizeClass = resolveWindowSizeClass(layoutWidthDp);
 
   const profile = resolveScreenProfile({
@@ -315,29 +329,41 @@ export function classifyAdaptiveDisplay(
       case 'foldable_unfolded':
         return 1.04;
       case 'phone_5':
-        return 0.96;
-      default:
+        return layoutWidthDp <= 340 ? 0.92 : 0.96;
+      default: {
+        // Fluid mobile scaling based on actual smallest width while staying crisp on short landscape
+        if (isCompactHeight && effectiveOrientation === 'landscape') {
+          return 0.96;
+        }
+        if (smallestWidthDp >= 420) return 1.04;
+        if (smallestWidthDp <= 340) return 0.93;
         return 1.0;
+      }
     }
   })();
 
   const rootFontPx = Math.round(16 * fontScale * 10) / 10;
-  const spacingScale = fontScale >= 1.18 ? 1.15 : fontScale >= 1.04 ? 1.06 : 1.0;
+  const spacingScale = fontScale >= 1.18 ? 1.15 : fontScale >= 1.04 ? 1.06 : isCompactWidth ? 0.92 : 1.0;
   const isLargeScreen = windowSizeClass !== 'compact' || isTvOrSmartBoard;
   const useNavigationRail =
     effectiveOrientation === 'landscape' &&
     (layoutWidthDp >= 840 || isTvOrSmartBoard || hingePosture === 'book');
   const useSplitLayout =
     layoutWidthDp >= 840 || isTvOrSmartBoard || hingePosture === 'book' || hingePosture === 'tabletop';
+  // Enable split quiz cockpit across ALL mobile landscape screens (>= 560dp wide), tablets, foldables & TVs
   const useSplitQuizCockpit =
-    (effectiveOrientation === 'landscape' && layoutWidthDp >= 720) ||
+    (effectiveOrientation === 'landscape' && layoutWidthDp >= 560) ||
     layoutWidthDp >= 900 ||
     isTvOrSmartBoard ||
     hingePosture === 'book' ||
     hingePosture === 'tabletop';
 
   const gridColumns: 1 | 2 | 3 =
-    layoutWidthDp >= 1200 || isTvOrSmartBoard ? 3 : layoutWidthDp >= 640 ? 2 : 1;
+    layoutWidthDp >= 1200 || isTvOrSmartBoard
+      ? 3
+      : layoutWidthDp >= 560
+        ? 2
+        : 1;
 
   return {
     deviceType: detectedDeviceType,
@@ -355,6 +381,10 @@ export function classifyAdaptiveDisplay(
     isFullScreen: settings.isFullScreen,
     widthDp,
     heightDp,
+    layoutWidthDp,
+    layoutHeightDp,
+    isCompactWidth,
+    isCompactHeight,
     smallestWidthDp,
     widthPx,
     heightPx,
@@ -390,23 +420,43 @@ export function collectWebDisplayInput(nativePayload?: Record<string, unknown> |
     }
   }
 
-  const vw = Math.max(window.innerWidth || 0, document.documentElement?.clientWidth || 0, 360);
-  const vh = Math.max(window.innerHeight || 0, document.documentElement?.clientHeight || 0, 640);
+  // Always read the true live WebView/browser viewport without artificially clamping height to 640
+  const rawVw =
+    window.visualViewport?.width ||
+    window.innerWidth ||
+    document.documentElement?.clientWidth ||
+    360;
+  const rawVh =
+    window.visualViewport?.height ||
+    window.innerHeight ||
+    document.documentElement?.clientHeight ||
+    640;
+  const vw = Math.max(240, Math.round(rawVw));
+  const vh = Math.max(240, Math.round(rawVh));
   const coarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
   const finePointerOnly =
     (window.matchMedia?.('(pointer: fine)')?.matches ?? false) && !coarsePointer;
 
   if (nativeData && typeof nativeData === 'object') {
+    const nativeW =
+      typeof nativeData.widthDp === 'number' && nativeData.widthDp > 0 ? nativeData.widthDp : vw;
+    const nativeH =
+      typeof nativeData.heightDp === 'number' && nativeData.heightDp > 0 ? nativeData.heightDp : vh;
+    // Prefer live viewport dimensions for accurate usable WebView bounds (respects notches, split-screen, & rotation)
+    const effectiveW = vw > 0 ? vw : nativeW;
+    const effectiveH = vh > 0 ? vh : nativeH;
     return {
-      widthDp: typeof nativeData.widthDp === 'number' && nativeData.widthDp > 0 ? nativeData.widthDp : vw,
-      heightDp: typeof nativeData.heightDp === 'number' && nativeData.heightDp > 0 ? nativeData.heightDp : vh,
+      widthDp: effectiveW,
+      heightDp: effectiveH,
       widthPx: typeof nativeData.widthPx === 'number' ? nativeData.widthPx : undefined,
       heightPx: typeof nativeData.heightPx === 'number' ? nativeData.heightPx : undefined,
       density: typeof nativeData.density === 'number' ? nativeData.density : window.devicePixelRatio || 1,
       diagonalInches:
         typeof nativeData.diagonalInches === 'number' ? nativeData.diagonalInches : undefined,
       smallestWidthDp:
-        typeof nativeData.smallestWidthDp === 'number' ? nativeData.smallestWidthDp : undefined,
+        typeof nativeData.smallestWidthDp === 'number'
+          ? nativeData.smallestWidthDp
+          : Math.min(effectiveW, effectiveH),
       isTelevision: Boolean(nativeData.isTelevision),
       hasLeanback: Boolean(nativeData.hasLeanback),
       hasTouchscreen:

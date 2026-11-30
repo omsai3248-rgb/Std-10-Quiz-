@@ -15,6 +15,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
+import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
 import { useTranslation } from '../i18n/translations';
 import type { AppAuthUser } from '../services/nativeFirebaseBridge';
 import {
@@ -77,6 +78,8 @@ export const StudentMobileLoginScreen: React.FC<StudentMobileLoginScreenProps> =
   onAdminAuthenticated,
 }) => {
   const { lang, t } = useTranslation();
+  const { effectiveOrientation, layoutWidthDp, isCompactHeight } = useAdaptiveDisplay();
+  const isWideLandscapeLogin = effectiveOrientation === 'landscape' && layoutWidthDp >= 560;
   const isEn = lang === 'en';
 
   // Step 1: Google Auth state
@@ -490,16 +493,34 @@ export const StudentMobileLoginScreen: React.FC<StudentMobileLoginScreenProps> =
     );
   }
 
-  // STEP 1: Premium Google Sign-In Landing Screen
+  // STEP 1: Premium Google Sign-In Landing Screen (auto-switches to sleek 2-col card in mobile landscape)
   return (
-    <div className="max-w-md mx-auto px-3 sm:px-4 py-6 sm:py-10 space-y-4">
+    <div
+      className={`${
+        isWideLandscapeLogin ? 'max-w-3xl py-3' : 'max-w-md py-5 sm:py-9'
+      } mx-auto px-3 sm:px-4 space-y-4`}
+    >
       <div
         data-testid="google_login_card"
-        className="rounded-3xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] shadow-xl overflow-hidden"
+        className={`rounded-3xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] shadow-xl overflow-hidden ${
+          isWideLandscapeLogin ? 'grid grid-cols-12' : ''
+        }`}
       >
         {/* Premium Hero Header */}
-        <div className="relative bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#047857] px-6 pt-8 pb-7 text-white text-center overflow-hidden">
-          <div className="mx-auto mb-3.5 h-20 w-20 rounded-3xl bg-black p-1.5 shadow-lg ring-2 ring-[#FACC15]/70 flex items-center justify-center">
+        <div
+          className={`relative bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#047857] text-white text-center overflow-hidden flex flex-col items-center justify-center ${
+            isWideLandscapeLogin
+              ? 'col-span-5 px-5 py-5'
+              : isCompactHeight
+                ? 'px-5 py-5'
+                : 'px-6 pt-7 pb-6'
+          }`}
+        >
+          <div
+            className={`mx-auto mb-3 ${
+              isCompactHeight ? 'h-16 w-16' : 'h-20 w-20'
+            } rounded-3xl bg-black p-1.5 shadow-lg ring-2 ring-[#FACC15]/70 flex items-center justify-center`}
+          >
             <img
               src="/images/ic_app_logo.png"
               alt={t.appName}
@@ -510,7 +531,7 @@ export const StudentMobileLoginScreen: React.FC<StudentMobileLoginScreenProps> =
             <Sparkles className="h-3.5 w-3.5" />
             <span>{isEn ? 'Std 10 Board Exam Quiz' : 'ધોરણ 10 બોર્ડ પરીક્ષા ક્વિઝ'}</span>
           </div>
-          <h2 className="text-2xl font-extrabold tracking-tight leading-snug">
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
             {isEn ? 'Sign in to Quick Quiz' : 'Quick Quiz માં લોગિન કરો'}
           </h2>
           <p className="text-xs sm:text-sm text-blue-100/90 mt-1.5 leading-relaxed max-w-xs mx-auto">
@@ -521,7 +542,7 @@ export const StudentMobileLoginScreen: React.FC<StudentMobileLoginScreenProps> =
         </div>
 
         {/* Sign-In Body */}
-        <div className="p-6 space-y-5">
+        <div className={`${isWideLandscapeLogin ? 'col-span-7 p-4 sm:p-5' : 'p-5 sm:p-6'} space-y-4`}>
           {statusMessage && (
             <div
               role="alert"

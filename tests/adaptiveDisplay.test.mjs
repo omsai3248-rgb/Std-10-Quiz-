@@ -243,3 +243,104 @@ test('handles foldable hinge postures, landscape monitors, and display settings 
   const loaded = adaptive.loadSavedDisplaySettings();
   assert.deepEqual(loaded, { displayMode: 'landscape', isFullScreen: true });
 });
+
+test('computes viewport- and content-aware quiz responsive metrics across mobile portrait, landscape, and tablet sizes', async () => {
+  const quizResp = await bundleTsModule('src/utils/quizResponsive.ts', 'quizResponsive.mjs');
+
+  const shortQuestion = {
+    id: 'q1',
+    questionText: '2 + 2 કેટલા થાય?',
+    options: ['2', '4', '6', '8'],
+    correctIndex: 1,
+    explanation: '2 + 2 = 4',
+  };
+  const longQuestion = {
+    id: 'q2',
+    questionText:
+      'નીચે આપેલા વિધાનોમાંથી કયું વિધાન વિદ્યુત પ્રવાહની ચુંબકીય અસર અને ફ્લેમિંગના ડાબા હાથના નિયમ અંગે સંપૂર્ણપણે સાચું છે? દરેક વિકલ્પ ધ્યાનપૂર્વક વાંચીને સાચો જવાબ પસંદ કરો.',
+    options: [
+      'અંગૂઠો બળની દિશા દર્શાવે છે અને પ્રથમ આંગળી ચુંબકીય ક્ષેત્રની દિશા દર્શાવે છે.',
+      'અંગૂઠો વિદ્યુત પ્રવાહની દિશા દર્શાવે છે અને વચ્ચેની આંગળી બળની દિશા દર્શાવે છે.',
+      'તમામ આંગળીઓ એક જ દિશામાં રહે છે અને કોઈ બળ લાગતું નથી.',
+      'ઉપરનામાંથી એક પણ વિધાન સાચું નથી.',
+    ],
+    correctIndex: 0,
+    explanation: 'ફ્લેમિંગના ડાબા હાથના નિયમ મુજબ.',
+  };
+
+  // Compact 360x640 phone portrait: short question should scale larger than long question
+  const compactShort = quizResp.computeQuizResponsiveMetrics({
+    widthDp: 360,
+    heightDp: 640,
+    effectiveOrientation: 'portrait',
+    useSplitQuizCockpit: false,
+    isTvOrSmartBoard: false,
+    question: shortQuestion,
+    hasMatchingTable: false,
+    isTapFill: false,
+    isEnglishPlain: false,
+  });
+  const compactLong = quizResp.computeQuizResponsiveMetrics({
+    widthDp: 360,
+    heightDp: 640,
+    effectiveOrientation: 'portrait',
+    useSplitQuizCockpit: false,
+    isTvOrSmartBoard: false,
+    question: longQuestion,
+    hasMatchingTable: false,
+    isTapFill: false,
+    isEnglishPlain: false,
+  });
+  assert.ok(compactShort.questionFontPx > compactLong.questionFontPx);
+  assert.ok(compactShort.questionFontPx >= 22);
+  assert.ok(compactLong.questionFontPx >= 16);
+  assert.ok(compactShort.optionMinHeightPx >= 48);
+  assert.ok(compactShort.actionButtonHeightPx >= 48);
+  assert.equal(compactLong.useTwoColOptions, false);
+
+  // Large 412x915 phone portrait should scale up relative to compact 360x640 phone
+  const largePhoneShort = quizResp.computeQuizResponsiveMetrics({
+    widthDp: 412,
+    heightDp: 915,
+    effectiveOrientation: 'portrait',
+    useSplitQuizCockpit: false,
+    isTvOrSmartBoard: false,
+    question: shortQuestion,
+    hasMatchingTable: false,
+    isTapFill: false,
+    isEnglishPlain: false,
+  });
+  assert.ok(largePhoneShort.questionFontPx >= compactShort.questionFontPx);
+  assert.ok(largePhoneShort.optionMinHeightPx >= compactShort.optionMinHeightPx);
+  assert.equal(largePhoneShort.useTwoColOptions, true);
+
+  // Mobile landscape (640x360) enables split cockpit and keeps touch targets >= 48px
+  const landscapePhoneState = adaptive.classifyAdaptiveDisplay({
+    widthDp: 640,
+    heightDp: 360,
+    density: 2,
+    diagonalInches: 5.5,
+    smallestWidthDp: 360,
+    hasTouchscreen: true,
+  });
+  assert.equal(landscapePhoneState.effectiveOrientation, 'landscape');
+  assert.equal(landscapePhoneState.useSplitQuizCockpit, true);
+  assert.equal(landscapePhoneState.isCompactHeight, true);
+
+  const landscapeMetrics = quizResp.computeQuizResponsiveMetrics({
+    widthDp: 640,
+    heightDp: 360,
+    effectiveOrientation: 'landscape',
+    useSplitQuizCockpit: true,
+    isTvOrSmartBoard: false,
+    question: shortQuestion,
+    hasMatchingTable: false,
+    isTapFill: false,
+    isEnglishPlain: false,
+  });
+  assert.equal(landscapeMetrics.isShortLandscape, true);
+  assert.ok(landscapeMetrics.headerHeightPx <= 52);
+  assert.ok(landscapeMetrics.optionMinHeightPx >= 48);
+  assert.ok(landscapeMetrics.actionButtonHeightPx >= 48);
+});
+

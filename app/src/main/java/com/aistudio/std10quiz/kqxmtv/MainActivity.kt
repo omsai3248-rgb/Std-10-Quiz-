@@ -186,6 +186,12 @@ class MainActivity : ComponentActivity() {
         val telemetry = AdaptiveDisplayManager.collectTelemetry(this, latestLayoutInfoRef, settings)
         AdaptiveDisplayManager.applyActivityDisplaySettings(this, settings, telemetry)
         AdaptiveDisplayManager.pushTelemetryToWebView(activeWebViewRef, telemetry)
+        window.decorView.post {
+            val settledSettings = AdaptiveDisplayManager.loadSettings(this)
+            val settledTelemetry =
+                AdaptiveDisplayManager.collectTelemetry(this, latestLayoutInfoRef, settledSettings)
+            AdaptiveDisplayManager.pushTelemetryToWebView(activeWebViewRef, settledTelemetry)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

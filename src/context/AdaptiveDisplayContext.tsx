@@ -51,6 +51,8 @@ export const AdaptiveDisplayProvider: React.FC<{ children: React.ReactNode }> = 
     const root = document.documentElement;
     root.style.setProperty('--adaptive-font-scale', String(adaptiveState.fontScale));
     root.style.setProperty('--adaptive-space-scale', String(adaptiveState.spacingScale));
+    root.style.setProperty('--app-vw', `${adaptiveState.layoutWidthDp}px`);
+    root.style.setProperty('--app-vh', `${adaptiveState.layoutHeightDp}px`);
     root.style.fontSize = `${adaptiveState.rootFontPx}px`;
 
     root.dataset.deviceType = adaptiveState.deviceType;
@@ -60,6 +62,8 @@ export const AdaptiveDisplayProvider: React.FC<{ children: React.ReactNode }> = 
     root.dataset.fullscreen = adaptiveState.isFullScreen ? 'true' : 'false';
     root.dataset.tvMode = adaptiveState.isTvOrSmartBoard ? 'true' : 'false';
     root.dataset.hingePosture = adaptiveState.hingePosture;
+    root.dataset.compactHeight = adaptiveState.isCompactHeight ? 'true' : 'false';
+    root.dataset.compactWidth = adaptiveState.isCompactWidth ? 'true' : 'false';
   }, [adaptiveState]);
 
   // Listen to browser resizes, orientation flips, fullscreen exits, and native Jetpack WindowManager pushes
@@ -119,8 +123,15 @@ export const AdaptiveDisplayProvider: React.FC<{ children: React.ReactNode }> = 
       setIsKeyboardOrRemoteActive(false);
     };
 
+    const onOrientationChange = () => {
+      bump();
+      window.setTimeout(bump, 120);
+      window.setTimeout(bump, 320);
+    };
+
     window.addEventListener('resize', bump);
-    window.addEventListener('orientationchange', bump);
+    window.addEventListener('orientationchange', onOrientationChange);
+    window.visualViewport?.addEventListener('resize', bump);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('pointerdown', onPointerDown, true);
@@ -128,7 +139,8 @@ export const AdaptiveDisplayProvider: React.FC<{ children: React.ReactNode }> = 
     return () => {
       delete w.__onNativeDisplayMetricsChanged;
       window.removeEventListener('resize', bump);
-      window.removeEventListener('orientationchange', bump);
+      window.removeEventListener('orientationchange', onOrientationChange);
+      window.visualViewport?.removeEventListener('resize', bump);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('pointerdown', onPointerDown, true);

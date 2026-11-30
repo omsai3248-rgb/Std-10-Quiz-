@@ -57,7 +57,14 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onOpenNotifications,
 }) => {
   const { lang, toggleLang, t } = useTranslation();
-  const { isLargeScreen, isTvOrSmartBoard, isFullScreen, displayMode } = useAdaptiveDisplay();
+  const {
+    isLargeScreen,
+    isTvOrSmartBoard,
+    isFullScreen,
+    displayMode,
+    isCompactWidth,
+    isCompactHeight,
+  } = useAdaptiveDisplay();
 
   const identityLabel = [
     studentName || 'Student',
@@ -66,40 +73,51 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     .filter(Boolean)
     .join(' • ');
 
-  const containerWidthCls = isLargeScreen ? 'max-w-[1440px] px-4 sm:px-6' : 'max-w-4xl px-3 sm:px-4';
-  const controlHeightCls = isTvOrSmartBoard ? 'min-h-[48px] px-3.5 text-sm' : 'min-h-[42px] px-2.5 text-xs';
+  const containerWidthCls = isLargeScreen ? 'max-w-[1440px] px-4 sm:px-6' : 'max-w-4xl px-2.5 sm:px-4';
+  const controlHeightCls = isTvOrSmartBoard
+    ? 'min-h-[48px] px-3.5 text-sm'
+    : isCompactWidth
+      ? 'min-h-[40px] px-2 text-xs'
+      : 'min-h-[42px] px-2.5 text-xs';
+  const iconBtnCls = isTvOrSmartBoard
+    ? 'min-h-[48px] min-w-[48px]'
+    : isCompactWidth
+      ? 'min-h-[40px] min-w-[40px]'
+      : 'min-h-[42px] min-w-[42px]';
 
   return (
     <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
       <div
         className={`${containerWidthCls} mx-auto ${
-          isTvOrSmartBoard ? 'h-18' : 'h-15'
-        } flex items-center justify-between gap-2`}
+          isTvOrSmartBoard ? 'h-18' : isCompactHeight ? 'h-12' : 'h-14 sm:h-15'
+        } flex items-center justify-between gap-1.5 sm:gap-2`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <img
             src="/images/ic_app_logo.png"
             alt={t.appName}
             className={`${
-              isTvOrSmartBoard ? 'h-11 w-11' : 'h-9 w-9'
+              isTvOrSmartBoard ? 'h-11 w-11' : isCompactHeight ? 'h-8 w-8' : 'h-9 w-9'
             } rounded-xl object-contain bg-black border border-slate-200 dark:border-slate-700 shrink-0`}
           />
           <div className="min-w-0">
             <h1 className="text-sm sm:text-base font-extrabold truncate leading-tight">
               {t.appName}
             </h1>
-            <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate hidden sm:block">
-              {t.appSubtitle}
-            </p>
+            {!isCompactHeight && (
+              <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate hidden sm:block">
+                {t.appSubtitle}
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {isAdmin && (
             <button
               type="button"
               onClick={() => onSelectTab('admin')}
-              className={`${controlHeightCls} rounded-xl bg-[#047857] hover:bg-[#065F46] text-white font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer`}
+              className={`${controlHeightCls} rounded-xl bg-[#047857] hover:bg-[#065F46] text-white font-extrabold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer`}
             >
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">{t.navAdminLive}</span>
@@ -118,9 +136,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               onClick={onOpenNotifications}
               aria-label="Quick Quiz Notifications"
               title="Quick Quiz Notifications"
-              className={`${
-                isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'min-h-[42px] min-w-[42px]'
-              } relative rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer`}
+              className={`${iconBtnCls} relative rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer`}
             >
               {notificationPermissionStatus === 'granted' ? (
                 <Bell className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7] shrink-0" />
@@ -144,7 +160,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               onClick={onOpenDisplaySettings}
               aria-label={t.displaySettingsTitle}
               title={t.displaySettingsTitle}
-              className={`${controlHeightCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 font-bold flex items-center gap-1.5 transition-colors cursor-pointer`}
+              className={`${controlHeightCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 font-bold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer`}
             >
               <Monitor className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD] shrink-0" />
               <span className="hidden md:inline">{t.displaySettingsBtn}</span>
@@ -158,19 +174,17 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             type="button"
             onClick={toggleLang}
             aria-label="Toggle language"
-            className={`${controlHeightCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 font-bold flex items-center gap-1.5 transition-colors cursor-pointer`}
+            className={`${controlHeightCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 font-bold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer`}
           >
-            <Languages className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD]" />
-            <span>{lang === 'gu' ? 'EN' : 'ગુજરાતી'}</span>
+            <Languages className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD] shrink-0" />
+            <span>{lang === 'gu' ? 'EN' : 'ગુજ'}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
-            className={`${
-              isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'min-h-[42px] min-w-[42px]'
-            } rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer`}
+            className={`${iconBtnCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer`}
           >
             {isDarkTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>

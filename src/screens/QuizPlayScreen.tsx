@@ -23,6 +23,7 @@ import {
   isTapFillQuestion,
 } from '../components/TapToFillQuizCard';
 import { quizAudioPlayer } from '../services/audioPlayer';
+import { computeQuizResponsiveMetrics } from '../utils/quizResponsive';
 import type { QuizChapter, QuizQuestion, QuizSubject } from '../types/models';
 
 const LETTER_PREFIX_REGEX = /^\([A-D]\)\s+/;
@@ -100,19 +101,40 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   onQuizCompleted,
   onExit,
 }) => {
-  const { useSplitQuizCockpit, hingePosture, isLargeScreen, isTvOrSmartBoard } =
-    useAdaptiveDisplay();
+  const {
+    layoutWidthDp,
+    layoutHeightDp,
+    effectiveOrientation,
+    useSplitQuizCockpit,
+    hingePosture,
+    isLargeScreen,
+    isTvOrSmartBoard,
+  } = useAdaptiveDisplay();
+
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
-  const [tapFillSelections, setTapFillSelections] = useState<Record<number, Array<string | null>>>({});
+  const [tapFillSelections, setTapFillSelections] = useState<Record<number, Array<string | null>>>(
+    {}
+  );
   const [activeBlankByQuestion, setActiveBlankByQuestion] = useState<Record<number, number>>({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [showNavigatorDialog, setShowNavigatorDialog] = useState(false);
-  const contentScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const portraitScrollRef = useRef<HTMLDivElement | null>(null);
+  const splitLeftScrollRef = useRef<HTMLDivElement | null>(null);
+  const splitRightScrollRef = useRef<HTMLDivElement | null>(null);
   const hasConsumedFreeMockRef = useRef(false);
+
+  // Lock body scroll while in full-screen quiz viewport so there is never double-scrolling on Android
+  useEffect(() => {
+    document.body.classList.add('quiz-screen-open');
+    return () => {
+      document.body.classList.remove('quiz-screen-open');
+    };
+  }, []);
 
   useEffect(() => {
     hasConsumedFreeMockRef.current = false;
@@ -147,7 +169,9 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   }, [isFinished, chapter.id, chapter.questions]);
 
   useEffect(() => {
-    contentScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    portraitScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    splitLeftScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    splitRightScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [currentIndex]);
 
   const { liveCorrectCount, liveWrongCount } = useMemo(() => {
@@ -351,9 +375,42 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFinished, showNavigatorDialog, questions, currentIndex, selectedAnswers, isMuted]);
 
-  if (questions.length === 0) {
+  const activeQuestion = questions[currentIndex];
+  const isEnglishPlain = subject.id === 'english';
+  const isTapFill = activeQuestion ? isTapFillQuestion(activeQuestion) : false;
+  const parsedMatching = useMemo(
+    () => (activeQuestion ? parseMatchingPairQuestion(activeQuestion.questionText) : null),
+    [activeQuestion]
+  );
+
+  const metrics = useMemo(() => {
+    if (!activeQuestion) return null;
+    return computeQuizResponsiveMetrics({
+      widthDp: layoutWidthDp,
+      heightDp: layoutHeightDp,
+      effectiveOrientation,
+      useSplitQuizCockpit,
+      isTvOrSmartBoard,
+      question: activeQuestion,
+      hasMatchingTable: Boolean(parsedMatching),
+      isTapFill,
+      isEnglishPlain,
+    });
+  }, [
+    layoutWidthDp,
+    layoutHeightDp,
+    effectiveOrientation,
+    useSplitQuizCockpit,
+    isTvOrSmartBoard,
+    activeQuestion,
+    parsedMatching,
+    isTapFill,
+    isEnglishPlain,
+  ]);
+
+  if (questions.length === 0 || !activeQuestion || !metrics) {
     return (
-      <div className="min-h-screen bg-[#FAF9F5] dark:bg-[#0B1120] flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div className="h-[100dvh] w-full bg-[#FAF9F5] dark:bg-[#0B1120] flex flex-col items-center justify-center p-6 text-center space-y-4">
         <p className="text-base font-semibold">આ પ્રકરણમાં હજી કોઈ પ્રશ્ન ઉમેરાયા નથી.</p>
         <button
           type="button"
@@ -366,9 +423,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     );
   }
 
-  const question = questions[currentIndex];
-  const isEnglishPlain = subject.id === 'english';
-  const isTapFill = isTapFillQuestion(question);
+  const question = activeQuestion;
   const currentTapSelections = isTapFill
     ? getTapFillRow(currentIndex, question.blanks?.length ?? 0)
     : [];
@@ -377,46 +432,340 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   const isAnswered = chosenOption !== undefined;
   const isUserCorrect = chosenOption === question.correctIndex;
   const progressPercent = Math.round(((currentIndex + 1) * 100) / questions.length);
-  const canUseTwoColOptions =
-    !isTapFill &&
-    isLargeScreen &&
-    !question.graphPattern &&
-    (question.options.length === 4 || question.options.length === 2) &&
-    question.options.every((opt) => opt.length <= 42);
+
+  const actionButtonsBar = (inSplitPane: boolean) => (
+    <div
+      className={
+        inSplitPane
+          ? 'shrink-0 pt-2.5 mt-1 border-t border-[#E2E8F0] dark:border-[#334155]'
+          : 'shrink-0 bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-t border-[#E2E8F0] dark:border-[#334155]'
+      }
+      style={
+        inSplitPane
+          ? undefined
+          : {
+              paddingLeft: `${metrics.containerPadXPx}px`,
+              paddingRight: `${metrics.containerPadXPx}px`,
+              paddingTop: '10px',
+              paddingBottom: 'max(10px, env(safe-area-inset-bottom))',
+            }
+      }
+    >
+      <div
+        className={`${inSplitPane ? 'w-full' : 'max-w-[780px] mx-auto'} flex items-center gap-2.5`}
+      >
+        {currentIndex > 0 && (
+          <button
+            type="button"
+            data-testid="quiz_prev_btn"
+            onClick={() => {
+              quizAudioPlayer.stopCurrent();
+              setCurrentIndex((prev) => prev - 1);
+            }}
+            style={{
+              minHeight: `${metrics.actionButtonHeightPx}px`,
+              fontSize: `${metrics.actionButtonFontPx}px`,
+            }}
+            className="px-4 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] font-bold flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>પાછળ</span>
+          </button>
+        )}
+        <button
+          type="button"
+          data-testid="quiz_next_btn"
+          disabled={!isAnswered}
+          onClick={handleNextOrFinish}
+          style={{
+            minHeight: `${metrics.actionButtonHeightPx}px`,
+            fontSize: `${metrics.actionButtonFontPx}px`,
+          }}
+          className="flex-1 px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer shadow-xs"
+        >
+          <span>{currentIndex < questions.length - 1 ? 'આગળનો પ્રશ્ન' : 'પરિણામ જુઓ'}</span>
+          <ArrowRight className="h-4 w-4 shrink-0" />
+        </button>
+      </div>
+    </div>
+  );
+
+  const questionCardNode = (
+    <div
+      data-testid="quiz_question_card"
+      style={{
+        padding: `${metrics.cardPaddingPx}px`,
+        borderRadius: `${metrics.cardRadiusPx}px`,
+      }}
+      className="w-full min-w-0 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] shadow-sm flex flex-col justify-center space-y-2.5"
+    >
+      {question.sourceLabel && (
+        <div className="inline-flex self-start items-center rounded-lg bg-[#EFF4FA] dark:bg-[#0F172A] border border-[#CBD5E1]/70 dark:border-[#334155] px-2.5 py-0.5 text-[11px] sm:text-xs font-bold text-[#1E3A8A] dark:text-[#93C5FD]">
+          {question.sourceLabel}
+        </div>
+      )}
+
+      {isTapFill ? (
+        <TapToFillParagraphCard
+          question={question}
+          selections={currentTapSelections}
+          activeBlankIndex={currentActiveBlank}
+          isSubmitted={isAnswered}
+          isLargeScreen={isLargeScreen}
+          questionFontPx={metrics.questionFontPx}
+          dialogueFontPx={metrics.subTextFontPx}
+          onSelectBlankSlot={handleSelectBlankSlot}
+        />
+      ) : parsedMatching ? (
+        <MatchingTableCard
+          parsed={parsedMatching}
+          isLargeScreen={isLargeScreen}
+          plainText={isEnglishPlain}
+          headerFontPx={metrics.questionFontPx}
+          cellFontPx={metrics.subTextFontPx}
+        />
+      ) : (
+        <div
+          data-testid="quiz_question_text"
+          style={{
+            fontSize: `${metrics.questionFontPx}px`,
+            lineHeight: metrics.questionLineHeight,
+          }}
+          className="font-bold whitespace-pre-line text-[#0F172A] dark:text-[#F8FAFC] quiz-readable-text min-w-0"
+        >
+          <MathRichText text={question.questionText} plainText={isEnglishPlain} />
+        </div>
+      )}
+
+      {question.graphPattern && (
+        <PolynomialGraphCard
+          pattern={question.graphPattern}
+          heightPx={metrics.graphHeightPx}
+        />
+      )}
+    </div>
+  );
+
+  const optionsAndExplanationNode = (
+    <div style={{ gap: `${metrics.sectionGapPx}px` }} className="flex flex-col min-w-0">
+      {/* Options or Tap-to-Fill Interactive Panel */}
+      {isTapFill ? (
+        <TapToFillControlsPanel
+          question={question}
+          selections={currentTapSelections}
+          activeBlankIndex={currentActiveBlank}
+          isSubmitted={isAnswered}
+          isTvOrSmartBoard={isTvOrSmartBoard}
+          optionFontPx={metrics.optionFontPx}
+          optionMinHeightPx={metrics.optionMinHeightPx}
+          cardPaddingPx={Math.max(12, metrics.cardPaddingPx - 2)}
+          onSelectBlankSlot={handleSelectBlankSlot}
+          onPickWordFromBank={handlePickWordFromBank}
+          onPickPerBlankOption={handlePickPerBlankOption}
+          onResetBlanks={handleResetBlanks}
+          onSubmitBlanks={handleSubmitBlanks}
+        />
+      ) : (
+        <div
+          data-testid="quiz_options_container"
+          style={{ gap: `${metrics.optionGapPx}px` }}
+          className={metrics.useTwoColOptions ? 'grid grid-cols-2' : 'flex flex-col'}
+        >
+          {question.options.map((optionText, idx) => {
+            const isSelected = chosenOption === idx;
+            const isCorrect = idx === question.correctIndex;
+
+            let borderCls = 'border-[#CBD5E1] dark:border-[#334155]';
+            let bgCls = 'bg-white dark:bg-[#1E293B] hover:border-[#1E3A8A]/60';
+            let textCls = 'text-[#0F172A] dark:text-[#F8FAFC]';
+            let badgeCls = 'bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE]';
+
+            if (isAnswered) {
+              if (isCorrect) {
+                borderCls = 'border-2 border-[#16A34A]';
+                bgCls = 'bg-[#DCFCE7] dark:bg-[#14532D]';
+                textCls = 'text-[#14532D] dark:text-[#DCFCE7] font-bold';
+                badgeCls = 'bg-[#16A34A] text-white';
+              } else if (isSelected) {
+                borderCls = 'border-2 border-[#DC2626]';
+                bgCls = 'bg-[#FEE2E2] dark:bg-[#7F1D1D]';
+                textCls = 'text-[#7F1D1D] dark:text-[#FEE2E2] font-bold';
+                badgeCls = 'bg-[#DC2626] text-white';
+              } else {
+                borderCls = 'border-[#E2E8F0] dark:border-[#334155] opacity-75';
+              }
+            }
+
+            return (
+              <button
+                key={idx}
+                type="button"
+                data-testid={`quiz_option_${idx}`}
+                disabled={isAnswered}
+                onClick={() => handleSelectOption(idx)}
+                style={{
+                  minHeight: `${metrics.optionMinHeightPx}px`,
+                  paddingLeft: `${metrics.optionPadXPx}px`,
+                  paddingRight: `${metrics.optionPadXPx}px`,
+                  paddingTop: `${metrics.optionPadYPx}px`,
+                  paddingBottom: `${metrics.optionPadYPx}px`,
+                }}
+                className={`w-full min-w-0 text-left rounded-xl border ${borderCls} ${bgCls} flex items-center gap-2.5 sm:gap-3 transition-all active:scale-[0.99] shadow-2xs ${
+                  !isAnswered ? 'cursor-pointer' : 'cursor-default'
+                }`}
+              >
+                <span
+                  style={{
+                    width: `${metrics.optionBadgeSizePx}px`,
+                    height: `${metrics.optionBadgeSizePx}px`,
+                    fontSize: `${metrics.optionBadgeFontPx}px`,
+                  }}
+                  className={`rounded-full flex items-center justify-center font-extrabold shrink-0 ${badgeCls}`}
+                >
+                  {OPTION_LABELS[idx] ?? idx + 1}
+                </span>
+                <div
+                  style={{
+                    fontSize: `${metrics.optionFontPx}px`,
+                    lineHeight: metrics.optionLineHeight,
+                  }}
+                  className={`flex-1 min-w-0 font-semibold quiz-readable-text ${textCls}`}
+                >
+                  <MathRichText text={optionText} plainText={isEnglishPlain} />
+                </div>
+                {isAnswered && isCorrect && (
+                  <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0" />
+                )}
+                {isAnswered && isSelected && !isCorrect && (
+                  <XCircle className="h-5 w-5 text-[#DC2626] shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Step-by-step Explanation */}
+      {isAnswered && (
+        <div
+          data-testid="quiz_explanation_card"
+          style={{ padding: `${Math.max(12, metrics.cardPaddingPx - 2)}px` }}
+          className={`rounded-xl border space-y-2 min-w-0 ${
+            isUserCorrect
+              ? 'bg-[#DCFCE7]/80 dark:bg-[#14532D]/75 border-[#16A34A]/50'
+              : 'bg-[#FEE2E2]/70 dark:bg-[#7F1D1D]/70 border-[#DC2626]/50'
+          }`}
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            {isUserCorrect ? (
+              <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0 mt-0.5" />
+            ) : (
+              <Lightbulb className="h-5 w-5 text-[#DC2626] shrink-0 mt-0.5" />
+            )}
+            <h4
+              style={{ fontSize: `${Math.max(13.5, metrics.explanationFontPx)}px` }}
+              className={`font-extrabold leading-snug quiz-readable-text ${
+                isUserCorrect
+                  ? 'text-[#14532D] dark:text-[#DCFCE7]'
+                  : 'text-[#7F1D1D] dark:text-[#FEE2E2]'
+              }`}
+            >
+              {isUserCorrect
+                ? 'સાચો જવાબ! (+1)'
+                : isTapFill
+                  ? 'કેટલીક ખાલી જગ્યા ખોટી છે! ઉપર સાચા જવાબ લીલા રંગમાં દર્શાવેલ છે.'
+                  : `ખોટો જવાબ! સાચો વિકલ્પ ${OPTION_LABELS[question.correctIndex] ?? ''} છે`}
+            </h4>
+          </div>
+
+          <p className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+            સમજૂતી (બધા સ્ટેપ સાથે):
+          </p>
+
+          <div
+            style={{
+              fontSize: `${metrics.explanationFontPx}px`,
+              lineHeight: 1.78,
+            }}
+            className="space-y-1.5 text-[#0F172A] dark:text-[#F1F5F9] quiz-readable-text"
+          >
+            {question.explanation
+              .split('\n')
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((stepLine, sIdx) => (
+                <div key={sIdx}>
+                  <MathRichText text={stepLine} plainText={isEnglishPlain} />
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <div className="min-h-[100dvh] bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
+    <div
+      data-testid="quiz_fullscreen_root"
+      className="h-[100dvh] w-full overflow-hidden bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+    >
+      {/* Top Bar with integrated hairline progress bar */}
+      <header className="shrink-0 z-20 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
         <div
-          className={`${useSplitQuizCockpit ? 'max-w-[1520px]' : 'max-w-[720px]'} mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2`}
+          style={{
+            height: `${metrics.headerHeightPx}px`,
+            paddingLeft: `${Math.max(8, metrics.containerPadXPx - 4)}px`,
+            paddingRight: `${Math.max(8, metrics.containerPadXPx - 4)}px`,
+          }}
+          className={`${useSplitQuizCockpit ? 'max-w-[1520px]' : 'max-w-[780px]'} mx-auto flex items-center justify-between gap-1.5 sm:gap-2`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-1 min-w-0 flex-1">
             <button
               type="button"
+              data-testid="quiz_exit_btn"
               onClick={() => {
                 quizAudioPlayer.stopCurrent();
                 onExit();
               }}
-              className="min-h-[48px] min-w-[48px] p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer flex items-center justify-center"
               aria-label="બહાર નીકળો"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold truncate">{chapter.title}</h1>
-              <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
-                {subject.title} • {chapter.chapterNumber}
-              </p>
+            <div className="min-w-0 flex-1">
+              <h1
+                className={`${
+                  metrics.isShortLandscape ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
+                } font-extrabold truncate leading-tight`}
+              >
+                {chapter.title}
+              </h1>
+              {!metrics.isShortLandscape && (
+                <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate leading-tight">
+                  {subject.title} • {chapter.chapterNumber}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="rounded-lg bg-[#DCFCE7] dark:bg-[#14532D] text-[#14532D] dark:text-[#DCFCE7] px-2 sm:px-2.5 py-1 text-xs font-bold tabular-nums">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            {!isFinished && metrics.isShortLandscape && (
+              <button
+                type="button"
+                onClick={() => setShowNavigatorDialog(true)}
+                className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#DBEAFE]/90 dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#93C5FD] px-2.5 py-1 text-xs font-extrabold cursor-pointer tabular-nums"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>
+                  {currentIndex + 1}/{questions.length}
+                </span>
+              </button>
+            )}
+            <span className="rounded-lg bg-[#DCFCE7] dark:bg-[#14532D] text-[#14532D] dark:text-[#DCFCE7] px-2 py-1 text-[11px] sm:text-xs font-extrabold tabular-nums">
               ✓{liveCorrectCount} ✕{liveWrongCount}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE] px-2 sm:px-2.5 py-1 text-xs font-bold tabular-nums">
-              <Timer className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE] px-2 py-1 text-[11px] sm:text-xs font-extrabold tabular-nums">
+              <Timer className="h-3.5 w-3.5 shrink-0" />
               <span>{formattedTime}</span>
             </span>
             <button
@@ -428,285 +777,179 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                 if (nextMuted) quizAudioPlayer.stopCurrent();
               }}
               aria-label={isMuted ? 'અવાજ ચાલુ કરો' : 'અવાજ બંધ કરો'}
-              className="min-h-[48px] min-w-[48px] p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer flex items-center justify-center"
             >
               {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
             </button>
           </div>
         </div>
+
+        {/* Sleek integrated progress bar */}
+        {!isFinished && (
+          <div className="w-full h-1 bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+            <div
+              className="h-full bg-[#1E3A8A] dark:bg-[#60A5FA] transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        )}
       </header>
 
-      {/* Main Content */}
-      <div ref={contentScrollRef} className="flex-1 overflow-y-auto">
-        {!isFinished ? (
-          <main
-            className={`${
-              useSplitQuizCockpit ? 'max-w-[1520px] px-4 sm:px-6 py-4' : 'max-w-[720px] px-4 py-5'
-            } mx-auto space-y-3.5`}
-          >
-            {/* Navigator & Progress */}
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowNavigatorDialog(true)}
-                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg bg-[#DBEAFE]/80 dark:bg-[#1E3A5F]/80 text-[#1E3A8A] dark:text-[#93C5FD] px-3.5 py-1.5 text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity cursor-pointer tabular-nums"
-              >
-                <LayoutGrid className="h-4 w-4" />
-                <span>
-                  પ્રશ્ન {currentIndex + 1} / {questions.length}
-                </span>
-              </button>
-              <span className="text-xs sm:text-sm font-medium text-[#475569] dark:text-[#94A3B8] tabular-nums">
-                {progressPercent}% • {chapter.questionTypeLabel}
-              </span>
-            </div>
-
-            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+      {/* Active Quiz Full-Screen Stage */}
+      {!isFinished ? (
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {/* Compact Question Navigator & Type Strip (hidden on ultra-short landscape since it moves into header) */}
+          {!metrics.isShortLandscape && (
+            <div
+              style={{
+                paddingLeft: `${metrics.containerPadXPx}px`,
+                paddingRight: `${metrics.containerPadXPx}px`,
+                paddingTop: `${Math.max(8, metrics.containerPadYPx - 2)}px`,
+                paddingBottom: '4px',
+              }}
+              className="shrink-0 w-full"
+            >
               <div
-                className="h-full rounded-full bg-[#1E3A8A] dark:bg-[#60A5FA] transition-all duration-300"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-
-            {(() => {
-              const parsedMatching = parseMatchingPairQuestion(question.questionText);
-              const questionCardNode = (
-                <div
-                  className={`rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] shadow-sm ${
-                    isTvOrSmartBoard ? 'p-6' : 'p-5'
-                  } space-y-3`}
+                className={`${useSplitQuizCockpit ? 'max-w-[1520px]' : 'max-w-[780px]'} mx-auto flex items-center justify-between gap-2`}
+              >
+                <button
+                  type="button"
+                  data-testid="quiz_navigator_open_btn"
+                  onClick={() => setShowNavigatorDialog(true)}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#DBEAFE]/85 dark:bg-[#1E3A5F]/85 text-[#1E3A8A] dark:text-[#93C5FD] px-3 py-1 text-xs sm:text-sm font-extrabold hover:opacity-90 transition-opacity cursor-pointer tabular-nums shrink-0"
                 >
-                  {question.sourceLabel && (
-                    <div className="inline-flex items-center rounded-lg bg-[#EFF4FA] dark:bg-[#0F172A] border border-[#CBD5E1]/70 dark:border-[#334155] px-2.5 py-1 text-xs font-bold text-[#1E3A8A] dark:text-[#93C5FD]">
-                      {question.sourceLabel}
-                    </div>
-                  )}
-                  {isTapFill ? (
-                    <TapToFillParagraphCard
-                      question={question}
-                      selections={currentTapSelections}
-                      activeBlankIndex={currentActiveBlank}
-                      isSubmitted={isAnswered}
-                      isLargeScreen={isLargeScreen}
-                      onSelectBlankSlot={handleSelectBlankSlot}
-                    />
-                  ) : parsedMatching ? (
-                    <MatchingTableCard
-                      parsed={parsedMatching}
-                      isLargeScreen={isLargeScreen}
-                      plainText={isEnglishPlain}
-                    />
-                  ) : (
-                    <div
-                      className={`${
-                        isLargeScreen ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'
-                      } font-semibold leading-[2.15] whitespace-pre-line text-[#0F172A] dark:text-[#F8FAFC] py-1`}
-                    >
-                      <MathRichText text={question.questionText} plainText={isEnglishPlain} />
-                    </div>
-                  )}
-                  {question.graphPattern && (
-                    <PolynomialGraphCard pattern={question.graphPattern} />
-                  )}
-                </div>
-              );
+                  <LayoutGrid className="h-4 w-4 shrink-0" />
+                  <span>
+                    પ્રશ્ન {currentIndex + 1} / {questions.length}
+                  </span>
+                </button>
+                <span className="text-[11px] sm:text-xs font-bold text-[#475569] dark:text-[#94A3B8] tabular-nums truncate">
+                  {progressPercent}% • {chapter.questionTypeLabel}
+                </span>
+              </div>
+            </div>
+          )}
 
-              const optionsAndFeedbackNode = (
-                <div className="space-y-3">
-                  {/* Options or Tap-to-Fill Interactive Panel */}
-                  {isTapFill ? (
-                    <TapToFillControlsPanel
-                      question={question}
-                      selections={currentTapSelections}
-                      activeBlankIndex={currentActiveBlank}
-                      isSubmitted={isAnswered}
-                      isTvOrSmartBoard={isTvOrSmartBoard}
-                      onSelectBlankSlot={handleSelectBlankSlot}
-                      onPickWordFromBank={handlePickWordFromBank}
-                      onPickPerBlankOption={handlePickPerBlankOption}
-                      onResetBlanks={handleResetBlanks}
-                      onSubmitBlanks={handleSubmitBlanks}
-                    />
-                  ) : (
-                    <div className={canUseTwoColOptions ? 'grid grid-cols-2 gap-3' : 'space-y-2.5'}>
-                      {question.options.map((optionText, idx) => {
-                        const isSelected = chosenOption === idx;
-                        const isCorrect = idx === question.correctIndex;
-
-                        let borderCls = 'border-[#CBD5E1] dark:border-[#334155]';
-                        let bgCls = 'bg-white dark:bg-[#1E293B] hover:border-[#1E3A8A]/60';
-                        let textCls = 'text-[#0F172A] dark:text-[#F8FAFC]';
-                        let badgeCls =
-                          'bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE]';
-
-                        if (isAnswered) {
-                          if (isCorrect) {
-                            borderCls = 'border-2 border-[#16A34A]';
-                            bgCls = 'bg-[#DCFCE7] dark:bg-[#14532D]';
-                            textCls = 'text-[#14532D] dark:text-[#DCFCE7] font-semibold';
-                            badgeCls = 'bg-[#16A34A] text-white';
-                          } else if (isSelected) {
-                            borderCls = 'border-2 border-[#DC2626]';
-                            bgCls = 'bg-[#FEE2E2] dark:bg-[#7F1D1D]';
-                            textCls = 'text-[#7F1D1D] dark:text-[#FEE2E2] font-semibold';
-                            badgeCls = 'bg-[#DC2626] text-white';
-                          } else {
-                            borderCls = 'border-[#E2E8F0] dark:border-[#334155] opacity-75';
-                          }
-                        }
-
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            disabled={isAnswered}
-                            onClick={() => handleSelectOption(idx)}
-                            className={`w-full ${
-                              isTvOrSmartBoard
-                                ? 'min-h-[62px] px-4 py-3.5'
-                                : 'min-h-[54px] px-3.5 py-3'
-                            } text-left rounded-xl border ${borderCls} ${bgCls} flex items-center gap-3 transition-all ${
-                              !isAnswered ? 'cursor-pointer' : 'cursor-default'
-                            }`}
-                          >
-                            <span
-                              className={`${
-                                isTvOrSmartBoard ? 'h-9 w-9 text-sm' : 'h-8 w-8 text-xs'
-                              } rounded-full flex items-center justify-center font-bold shrink-0 ${badgeCls}`}
-                            >
-                              {OPTION_LABELS[idx] ?? idx + 1}
-                            </span>
-                            <div
-                              className={`flex-1 min-w-0 leading-[2.0] text-sm sm:text-base py-1 ${textCls}`}
-                            >
-                              <MathRichText text={optionText} plainText={isEnglishPlain} />
-                            </div>
-                            {isAnswered && isCorrect && (
-                              <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0" />
-                            )}
-                            {isAnswered && isSelected && !isCorrect && (
-                              <XCircle className="h-5 w-5 text-[#DC2626] shrink-0" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Step-by-step Explanation */}
-                  {isAnswered && (
-                    <div
-                      className={`rounded-xl border p-4 space-y-2.5 ${
-                        isUserCorrect
-                          ? 'bg-[#DCFCE7]/75 dark:bg-[#14532D]/70 border-[#16A34A]/50'
-                          : 'bg-[#FEE2E2]/65 dark:bg-[#7F1D1D]/65 border-[#DC2626]/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {isUserCorrect ? (
-                          <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0" />
-                        ) : (
-                          <Lightbulb className="h-5 w-5 text-[#DC2626] shrink-0" />
-                        )}
-                        <h4
-                          className={`text-sm font-bold ${
-                            isUserCorrect
-                              ? 'text-[#14532D] dark:text-[#DCFCE7]'
-                              : 'text-[#7F1D1D] dark:text-[#FEE2E2]'
-                          }`}
-                        >
-                          {isUserCorrect
-                            ? 'સાચો જવાબ! (+1)'
-                            : isTapFill
-                              ? 'કેટલીક ખાલી જગ્યા ખોટી છે! ઉપર સાચા જવાબ લીલા રંગમાં દર્શાવેલ છે.'
-                              : `ખોટો જવાબ! સાચો વિકલ્પ ${OPTION_LABELS[question.correctIndex] ?? ''} છે`}
-                        </h4>
-                      </div>
-
-                      <p className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                        સમજૂતી (બધા સ્ટેપ સાથે):
-                      </p>
-
-                      <div className="space-y-2.5 text-sm leading-[2.1] text-[#0F172A] dark:text-[#F1F5F9] py-1">
-                        {question.explanation
-                          .split('\n')
-                          .map((line) => line.trim())
-                          .filter(Boolean)
-                          .map((stepLine, sIdx) => (
-                            <div key={sIdx}>
-                              <MathRichText text={stepLine} plainText={isEnglishPlain} />
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Navigation Buttons */}
-                  <div className="flex items-center gap-2.5 pt-1 pb-4">
-                    {currentIndex > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          quizAudioPlayer.stopCurrent();
-                          setCurrentIndex((prev) => prev - 1);
-                        }}
-                        className={`${
-                          isTvOrSmartBoard ? 'min-h-[54px] px-5' : 'h-12 px-4'
-                        } rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-sm font-semibold flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer`}
-                      >
-                        <ArrowLeft className="h-4 w-4" />
-                        <span>પાછળ</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={!isAnswered}
-                      onClick={handleNextOrFinish}
-                      className={`flex-1 ${
-                        isTvOrSmartBoard ? 'min-h-[54px]' : 'h-12'
-                      } rounded-xl bg-[#1E3A8A] hover:bg-[#172554] dark:bg-[#2563EB] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer`}
-                    >
-                      <span>
-                        {currentIndex < questions.length - 1 ? 'આગળનો પ્રશ્ન' : 'પરિણામ જુઓ'}
-                      </span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-
-              if (useSplitQuizCockpit && hingePosture === 'tabletop') {
-                return (
-                  <div className="space-y-4">
-                    <div className="max-h-[42vh] overflow-y-auto pr-1">{questionCardNode}</div>
-                    <div className="pt-2 border-t-2 border-dashed border-[#CBD5E1] dark:border-[#334155]">
-                      {optionsAndFeedbackNode}
-                    </div>
-                  </div>
-                );
-              }
-
-              if (useSplitQuizCockpit) {
-                return (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                    <div className="lg:col-span-6 space-y-3.5">{questionCardNode}</div>
-                    <div className="lg:col-span-6">{optionsAndFeedbackNode}</div>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="space-y-3.5">
+          {/* Layout Mode 1: Foldable Tabletop Split (Top Question / Bottom Controls) */}
+          {useSplitQuizCockpit && hingePosture === 'tabletop' ? (
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div
+                ref={splitLeftScrollRef}
+                style={{
+                  paddingLeft: `${metrics.containerPadXPx}px`,
+                  paddingRight: `${metrics.containerPadXPx}px`,
+                  paddingTop: `${metrics.containerPadYPx}px`,
+                  paddingBottom: `${metrics.containerPadYPx}px`,
+                }}
+                className="flex-1 min-h-0 overflow-y-auto quiz-pane-scroll"
+              >
+                <div className="max-w-[960px] mx-auto min-h-full flex flex-col justify-center">
                   {questionCardNode}
-                  {optionsAndFeedbackNode}
                 </div>
-              );
-            })()}
-          </main>
-        ) : (
-          /* Result Summary Screen */
+              </div>
+              <div className="flex-1 min-h-0 flex flex-col border-t-2 border-dashed border-[#CBD5E1] dark:border-[#334155]">
+                <div
+                  ref={splitRightScrollRef}
+                  style={{
+                    paddingLeft: `${metrics.containerPadXPx}px`,
+                    paddingRight: `${metrics.containerPadXPx}px`,
+                    paddingTop: `${metrics.containerPadYPx}px`,
+                    paddingBottom: `${metrics.containerPadYPx}px`,
+                  }}
+                  className="flex-1 min-h-0 overflow-y-auto quiz-pane-scroll"
+                >
+                  <div className="max-w-[960px] mx-auto">{optionsAndExplanationNode}</div>
+                </div>
+                {actionButtonsBar(false)}
+              </div>
+            </div>
+          ) : useSplitQuizCockpit ? (
+            /* Layout Mode 2: Full-Screen Landscape / Tablet / Smart Board Side-by-Side Split Cockpit */
+            <main
+              style={{
+                paddingLeft: `${metrics.containerPadXPx}px`,
+                paddingRight: `${metrics.containerPadXPx}px`,
+                paddingTop: `${metrics.containerPadYPx}px`,
+                paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+                gap: `${Math.max(12, metrics.sectionGapPx)}px`,
+              }}
+              className="flex-1 min-h-0 w-full max-w-[1520px] mx-auto grid grid-cols-12 overflow-hidden"
+            >
+              {/* Left Pane: Large Question Display */}
+              <div
+                ref={splitLeftScrollRef}
+                className={`${metrics.leftPaneColSpan} h-full min-h-0 overflow-y-auto quiz-pane-scroll pr-1`}
+              >
+                <div className="min-h-full flex flex-col justify-center py-0.5">
+                  {questionCardNode}
+                </div>
+              </div>
+
+              {/* Right Pane: Options + Explanation + Pinned Action Buttons */}
+              <div
+                className={`${metrics.rightPaneColSpan} h-full min-h-0 flex flex-col overflow-hidden`}
+              >
+                <div
+                  ref={splitRightScrollRef}
+                  className="flex-1 min-h-0 overflow-y-auto quiz-pane-scroll pr-0.5"
+                >
+                  <div
+                    className={`min-h-full flex flex-col ${
+                      isAnswered ? 'justify-start' : 'justify-center'
+                    } py-0.5`}
+                  >
+                    {optionsAndExplanationNode}
+                  </div>
+                </div>
+                {actionButtonsBar(true)}
+              </div>
+            </main>
+          ) : (
+            /* Layout Mode 3: Full-Screen Mobile Portrait Stage + Pinned Bottom Action Bar */
+            <>
+              <div
+                ref={portraitScrollRef}
+                className="flex-1 min-h-0 overflow-y-auto quiz-pane-scroll"
+              >
+                <main
+                  style={{
+                    paddingLeft: `${metrics.containerPadXPx}px`,
+                    paddingRight: `${metrics.containerPadXPx}px`,
+                    paddingTop: `${Math.max(6, metrics.containerPadYPx - 2)}px`,
+                    paddingBottom: `${metrics.containerPadYPx + 4}px`,
+                    gap: `${metrics.sectionGapPx}px`,
+                  }}
+                  className="min-h-full w-full max-w-[780px] mx-auto flex flex-col justify-between"
+                >
+                  <div
+                    className={
+                      !isAnswered
+                        ? 'flex-1 flex flex-col justify-center'
+                        : 'flex flex-col'
+                    }
+                  >
+                    {questionCardNode}
+                  </div>
+                  <div className="shrink-0">{optionsAndExplanationNode}</div>
+                </main>
+              </div>
+              {actionButtonsBar(false)}
+            </>
+          )}
+        </div>
+      ) : (
+        /* Responsive Full-Screen Result Summary Screen */
+        <div className="flex-1 min-h-0 overflow-y-auto quiz-pane-scroll">
           <main
-            className={`${isLargeScreen ? 'max-w-2xl' : 'max-w-[600px]'} mx-auto px-4 py-8 space-y-5`}
+            style={{
+              paddingLeft: `${metrics.containerPadXPx}px`,
+              paddingRight: `${metrics.containerPadXPx}px`,
+              paddingTop: `${metrics.isShortLandscape ? 12 : 24}px`,
+              paddingBottom: 'max(24px, env(safe-area-inset-bottom))',
+            }}
+            className={`min-h-full ${
+              useSplitQuizCockpit ? 'max-w-4xl' : 'max-w-[620px]'
+            } mx-auto flex flex-col justify-center`}
           >
             {(() => {
               const correctCount = questions.reduce(
@@ -723,83 +966,113 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                     : 'વધુ મહાવરો કરો!';
 
               return (
-                <>
-                  <div className="rounded-3xl bg-[#DBEAFE] dark:bg-[#1E3A5F] p-7 text-center space-y-2.5">
-                    <Trophy className="h-16 w-16 text-[#D97706] dark:text-[#FCD34D] mx-auto" />
-                    <h2 className="text-2xl font-bold text-[#1E3A8A] dark:text-[#DBEAFE]">
+                <div
+                  className={
+                    useSplitQuizCockpit
+                      ? 'grid grid-cols-12 gap-5 items-center'
+                      : 'space-y-4 sm:space-y-5'
+                  }
+                >
+                  <div
+                    className={`${
+                      useSplitQuizCockpit ? 'col-span-6 p-6' : 'p-6 sm:p-7'
+                    } rounded-3xl bg-[#DBEAFE] dark:bg-[#1E3A5F] text-center space-y-2.5`}
+                  >
+                    <Trophy
+                      className={`${
+                        metrics.isShortLandscape ? 'h-12 w-12' : 'h-16 w-16'
+                      } text-[#D97706] dark:text-[#FCD34D] mx-auto`}
+                    />
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E3A8A] dark:text-[#DBEAFE]">
                       {headline}
                     </h2>
-                    <p className="text-xl font-extrabold text-[#1E3A8A] dark:text-white tabular-nums">
+                    <p className="text-lg sm:text-xl font-extrabold text-[#1E3A8A] dark:text-white tabular-nums">
                       {correctCount} / {questions.length} સાચા જવાબ ({percent}%)
                     </p>
-                    <p className="text-sm text-[#1E3A8A]/80 dark:text-[#DBEAFE]/80 tabular-nums">
+                    <p className="text-xs sm:text-sm font-semibold text-[#1E3A8A]/80 dark:text-[#DBEAFE]/80 tabular-nums">
                       લાગેલો સમય: {elapsedSeconds} સેકન્ડ
                     </p>
                   </div>
 
-                  {chapter.isMockTest && !hasFolderAccess && (
-                    <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/40 p-4 text-xs sm:text-sm font-bold text-[#92400E] dark:text-[#FDE68A] text-center">
-                      તમારો ૧ ફ્રી બોર્ડ પરીક્ષા મોક ટેસ્ટ પૂર્ણ થઈ ગયો છે. અનલિમિટેડ મોક ટેસ્ટ આપવા માટે {subject.title} ફોલ્ડર અનલૉક કરો.
-                    </div>
-                  )}
+                  <div className={`${useSplitQuizCockpit ? 'col-span-6' : ''} space-y-3`}>
+                    {chapter.isMockTest && !hasFolderAccess && (
+                      <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/40 p-3.5 text-xs sm:text-sm font-bold text-[#92400E] dark:text-[#FDE68A] text-center">
+                        તમારો ૧ ફ્રી બોર્ડ પરીક્ષા મોક ટેસ્ટ પૂર્ણ થઈ ગયો છે. અનલિમિટેડ મોક ટેસ્ટ આપવા માટે{' '}
+                        {subject.title} ફોલ્ડર અનલૉક કરો.
+                      </div>
+                    )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {chapter.isMockTest && !hasFolderAccess ? (
+                    <div
+                      className={`grid ${
+                        useSplitQuizCockpit ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+                      } gap-3`}
+                    >
+                      {chapter.isMockTest && !hasFolderAccess ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            quizAudioPlayer.stopCurrent();
+                            if (onRequestUnlockForMockTest) {
+                              onRequestUnlockForMockTest();
+                            } else {
+                              onExit();
+                            }
+                          }}
+                          className="min-h-[52px] rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm sm:text-base font-bold transition-colors cursor-pointer px-4"
+                        >
+                          અનલિમિટેડ મોક ટેસ્ટ અનલૉક કરો
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleReplay}
+                          className="min-h-[52px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-sm sm:text-base font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer px-4"
+                        >
+                          {chapter.isMockTest
+                            ? `નવો મોક ટેસ્ટ રમો (નવા ${questions.length} પ્રશ્નો)`
+                            : 'ફરી ક્વિઝ રમો'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
                           quizAudioPlayer.stopCurrent();
-                          if (onRequestUnlockForMockTest) {
-                            onRequestUnlockForMockTest();
-                          } else {
-                            onExit();
-                          }
+                          onExit();
                         }}
-                        className="min-h-[52px] rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-bold transition-colors cursor-pointer px-4"
+                        className="min-h-[52px] rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-sm sm:text-base font-bold transition-colors cursor-pointer px-4"
                       >
-                        અનલિમિટેડ મોક ટેસ્ટ અનલૉક કરો
+                        ફોલ્ડરમાં જાઓ
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleReplay}
-                        className="min-h-[52px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer px-4"
-                      >
-                        {chapter.isMockTest
-                          ? `નવો મોક ટેસ્ટ રમો (નવા ${questions.length} પ્રશ્નો)`
-                          : 'ફરી ક્વિઝ રમો'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        quizAudioPlayer.stopCurrent();
-                        onExit();
-                      }}
-                      className="min-h-[52px] rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-sm font-semibold transition-colors cursor-pointer px-4"
-                    >
-                      ફોલ્ડરમાં જાઓ
-                    </button>
+                    </div>
                   </div>
-                </>
+                </div>
               );
             })()}
           </main>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Question Navigator Modal */}
+      {/* Responsive Question Navigator Modal */}
       {showNavigatorDialog && !isFinished && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-5 shadow-xl space-y-4">
-            <h3 className="text-base font-bold">
-              પ્રશ્ન પસંદ કરો ({questions.length} પ્રશ્નો)
-            </h3>
-            <div className="grid grid-cols-5 sm:grid-cols-6 gap-2 max-h-72 overflow-y-auto p-1">
+          <div className="w-full max-w-lg max-h-[86dvh] flex flex-col rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-4 sm:p-5 shadow-xl gap-3">
+            <div className="flex items-center justify-between gap-2 shrink-0">
+              <h3 className="text-sm sm:text-base font-extrabold">
+                પ્રશ્ન પસંદ કરો ({questions.length} પ્રશ્નો)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowNavigatorDialog(false)}
+                className="min-h-[40px] px-3 rounded-lg text-xs sm:text-sm font-bold text-[#1E3A8A] dark:text-[#93C5FD] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                બંધ કરો
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto quiz-pane-scroll grid grid-cols-5 sm:grid-cols-7 gap-2 p-1">
               {questions.map((q, index) => {
                 const ans = selectedAnswers[index];
                 const isCur = index === currentIndex;
@@ -820,7 +1093,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                       setCurrentIndex(index);
                       setShowNavigatorDialog(false);
                     }}
-                    className={`h-11 rounded-lg text-sm font-bold tabular-nums transition-transform hover:scale-105 cursor-pointer ${tileCls} ${
+                    className={`min-h-[44px] rounded-lg text-sm font-bold tabular-nums transition-transform hover:scale-105 cursor-pointer ${tileCls} ${
                       isCur ? 'ring-2 ring-[#1E3A8A] dark:ring-[#60A5FA]' : ''
                     }`}
                   >
@@ -828,15 +1101,6 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                   </button>
                 );
               })}
-            </div>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowNavigatorDialog(false)}
-                className="px-4 py-2 text-sm font-semibold text-[#1E3A8A] dark:text-[#93C5FD] hover:underline cursor-pointer"
-              >
-                બંધ કરો
-              </button>
             </div>
           </div>
         </div>

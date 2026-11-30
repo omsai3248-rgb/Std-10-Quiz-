@@ -130,16 +130,19 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   };
 
   const hasSideActivity = !allUnlocked || myPayments.length > 0 || recentAttempts.length > 0;
-  const containerMaxCls = isLargeScreen ? 'max-w-[1480px] px-4 sm:px-6' : 'max-w-2xl px-3 sm:px-4';
+  const containerMaxCls =
+    isLargeScreen || gridColumns >= 2
+      ? 'max-w-[1480px] px-3 sm:px-5'
+      : 'max-w-2xl px-3 sm:px-4';
   const subjectGridCls =
     gridColumns === 3 && !hasSideActivity
-      ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4'
+      ? 'grid grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4'
       : gridColumns >= 2
-        ? 'grid grid-cols-1 md:grid-cols-2 gap-4'
+        ? 'grid grid-cols-2 gap-3 sm:gap-4'
         : 'space-y-3.5';
 
   return (
-    <div className={`${containerMaxCls} mx-auto py-5 space-y-5`}>
+    <div className={`${containerMaxCls} mx-auto py-4 sm:py-5 space-y-4 sm:space-y-5`}>
       {/* Offline / Quota Protection Notice */}
       {syncStatus && (!syncStatus.isOnline || syncStatus.errorKind === 'quota') && (
         <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03]/70 border border-[#F59E0B]/40 p-3 flex items-start gap-2.5 text-xs font-semibold text-[#92400E] dark:text-[#FDE68A]">

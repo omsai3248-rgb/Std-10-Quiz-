@@ -163,11 +163,34 @@ html[data-tv-mode="true"] a:focus-visible {
   transform: translateY(-1px);
 }
 
-/* Full-Screen Responsive Update Screen (100dvh x 100vw, Zero-Scroll Portrait & Landscape) */
+/* Full-Screen Responsive Quiz & Update Viewport Helpers */
+body.quiz-screen-open,
 body.update-screen-open {
   padding: 0 !important;
   overflow: hidden !important;
   overscroll-behavior: none;
+}
+
+.quiz-readable-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
+}
+
+.quiz-pane-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.quiz-pane-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.quiz-pane-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
 }
 
 .update-screen-root {

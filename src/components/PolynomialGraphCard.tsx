@@ -3,9 +3,13 @@ import type { PolynomialGraphPattern } from '../types/models';
 
 interface PolynomialGraphCardProps {
   pattern: PolynomialGraphPattern;
+  heightPx?: number;
 }
 
-export const PolynomialGraphCard: React.FC<PolynomialGraphCardProps> = ({ pattern }) => {
+export const PolynomialGraphCard: React.FC<PolynomialGraphCardProps> = ({
+  pattern,
+  heightPx,
+}) => {
   const width = 360;
   const height = 200;
   const cx = width / 2;
@@ -124,13 +128,15 @@ export const PolynomialGraphCard: React.FC<PolynomialGraphCardProps> = ({ patter
   }
 
   return (
-    <div className="rounded-xl bg-slate-100/80 dark:bg-slate-800/70 p-3 flex flex-col items-center border border-slate-200 dark:border-slate-700">
-      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+    <div className="rounded-xl bg-slate-100/80 dark:bg-slate-800/70 p-2.5 sm:p-3 flex flex-col items-center border border-slate-200 dark:border-slate-700 w-full">
+      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
         આલેખ (Graph)
       </span>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full max-w-[400px] h-44 text-slate-700 dark:text-slate-200"
+        preserveAspectRatio="xMidYMid meet"
+        style={heightPx ? { height: `${heightPx}px` } : undefined}
+        className="w-full max-w-[420px] h-40 sm:h-44 text-slate-700 dark:text-slate-200"
         role="img"
         aria-label="બહુપદીનો આલેખ"
       >
