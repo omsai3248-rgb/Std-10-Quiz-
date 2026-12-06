@@ -153,7 +153,7 @@ function formatDateDisplay(rawDate: string): string {
 
 function sanitizeFileName(raw: string): string {
   return raw
-    .replace(/[^a-zA-Z0-9_\-]/g, '_')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
     .replace(/_+/g, '_')
     .replace(/^_|_$/g, '')
     .slice(0, 64);

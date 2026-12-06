@@ -2197,7 +2197,7 @@ export const AdminStudentsTab: React.FC<{
                     disabled={isBusy}
                     data-testid={`toggle_paper_access_${st.id || st.userId}`}
                     onClick={() =>
-                      onToggleStudentPaperAccess(st, !Boolean(st.paperGeneratorAccess))
+                      onToggleStudentPaperAccess(st, !st.paperGeneratorAccess)
                     }
                     className={`w-full min-h-[42px] px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
                       st.paperGeneratorAccess
