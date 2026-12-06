@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { getChapterNameForPool, getChaptersForSubject } from '../data/paperBank';
+import { MathFormattedText } from './MathFormattedText';
 import type {
   CustomPaperSelectionItem,
   PaperBlueprint,
@@ -503,7 +504,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                         </div>
 
                         <p className="text-xs sm:text-sm font-semibold leading-relaxed text-[#0F172A] dark:text-[#F8FAFC]">
-                          {entry.question.text}
+                          <MathFormattedText text={entry.question.text} />
                         </p>
 
                         {entry.question.figureUrl && (
@@ -523,7 +524,8 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-[#334155] dark:text-[#CBD5E1]">
                               {entry.question.options.map((opt, oIdx) => (
                                 <span key={oIdx}>
-                                  ({['A', 'B', 'C', 'D'][oIdx] ?? oIdx + 1}) {opt}
+                                  ({['A', 'B', 'C', 'D'][oIdx] ?? oIdx + 1}){' '}
+                                  <MathFormattedText text={opt} />
                                 </span>
                               ))}
                             </div>
@@ -533,7 +535,8 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                           entry.question.options &&
                           entry.question.options.length > 0 && (
                             <div className="text-[11px] font-semibold text-[#475569] dark:text-[#94A3B8]">
-                              વિકલ્પો : ({entry.question.options.join(', ')})
+                              વિકલ્પો : (
+                              <MathFormattedText text={entry.question.options.join(', ')} />)
                             </div>
                           )}
 

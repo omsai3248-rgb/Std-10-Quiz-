@@ -54,6 +54,7 @@ import {
 import { PaperCompactPreview } from '../components/PaperCompactPreview';
 import { PaperCustomBuilder } from '../components/PaperCustomBuilder';
 import { PaperSavedList } from '../components/PaperSavedList';
+import { MathFormattedText } from '../components/MathFormattedText';
 
 interface PaperGeneratorScreenProps {
   currentUserId?: string;
@@ -210,6 +211,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     standardLabel: 'ધોરણ - 10',
     totalMarks: '80',
     showYearTags: false,
+    layoutColumns: 2,
   }));
 
   const [busyAction, setBusyAction] = useState<'download' | 'whatsapp' | 'print' | null>(null);
@@ -1071,6 +1073,41 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               </div>
             </div>
 
+            {/* A4 Page Column Layout Selector: 2 Columns (Default, Fewer Pages) vs 1 Column */}
+            <div className="rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] p-2.5 space-y-2">
+              <div className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                A4 પેજ લેઆઉટ (કોલમ) :
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="paper_layout_2col_btn"
+                  onClick={() => updateMetaField('layoutColumns', 2)}
+                  className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer text-center ${
+                    (metadata.layoutColumns ?? 2) === 2
+                      ? 'bg-[#6D28D9] text-white border-[#6D28D9] shadow-sm'
+                      : 'bg-white dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
+                  }`}
+                >
+                  <div>2 કોલમ (ઓછા પેજ)</div>
+                  <div className="text-[10px] font-semibold opacity-85">પ્રોફેશનલ કોમ્પેક્ટ A4</div>
+                </button>
+                <button
+                  type="button"
+                  data-testid="paper_layout_1col_btn"
+                  onClick={() => updateMetaField('layoutColumns', 1)}
+                  className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer text-center ${
+                    (metadata.layoutColumns ?? 2) === 1
+                      ? 'bg-[#6D28D9] text-white border-[#6D28D9] shadow-sm'
+                      : 'bg-white dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
+                  }`}
+                >
+                  <div>1 કોલમ (ફુલ પહોળાઈ)</div>
+                  <div className="text-[10px] font-semibold opacity-85">સિંગલ કોલમ A4</div>
+                </button>
+              </div>
+            </div>
+
             {/* 3 Primary Output Buttons: Download PDF, WhatsApp Share, Print */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
               <button
@@ -1361,7 +1398,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   {pickedQuestion ? (
                     <div className="rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 p-2.5 text-xs sm:text-sm space-y-1.5">
                       <p className="font-semibold leading-relaxed text-[#0F172A] dark:text-[#F8FAFC]">
-                        {formatQuestionPrompt(slot, pickedQuestion, false)}
+                        <MathFormattedText text={formatQuestionPrompt(slot, pickedQuestion, false)} />
                         {pickedQuestion.yearTag && (
                           <span className="ml-1.5 inline-block rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-bold">
                             {pickedQuestion.yearTag}
@@ -1389,7 +1426,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-[#334155] dark:text-[#CBD5E1]">
                             {pickedQuestion.options.map((opt, idx) => (
                               <span key={idx}>
-                                ({['A', 'B', 'C', 'D'][idx] ?? idx + 1}) {opt}
+                                ({['A', 'B', 'C', 'D'][idx] ?? idx + 1}){' '}
+                                <MathFormattedText text={opt} />
                               </span>
                             ))}
                           </div>
@@ -1566,7 +1604,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                       </div>
 
                       <p className="text-xs sm:text-sm font-semibold leading-relaxed text-[#0F172A] dark:text-[#F8FAFC]">
-                        {formatQuestionPrompt(pickerSlot, item, false)}
+                        <MathFormattedText text={formatQuestionPrompt(pickerSlot, item, false)} />
                       </p>
 
                       {item.figureUrl && (
@@ -1584,7 +1622,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-[#334155] dark:text-[#CBD5E1]">
                           {item.options.map((opt, oIdx) => (
                             <span key={oIdx}>
-                              ({['A', 'B', 'C', 'D'][oIdx] ?? oIdx + 1}) {opt}
+                              ({['A', 'B', 'C', 'D'][oIdx] ?? oIdx + 1}){' '}
+                              <MathFormattedText text={opt} />
                             </span>
                           ))}
                         </div>

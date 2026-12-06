@@ -17,11 +17,18 @@ function normalizeVibhagAText(raw: string): { text: string; yearTag?: string } {
   let cleaned = raw.trim();
   // Remove leading numbering like "1) ", "12. ", "(3) "
   cleaned = cleaned.replace(/^\(?\d{1,3}\)?[.)]\s+/, '').trim();
-  // Convert basic LaTeX \frac{a}{b} to crisp readable Unicode fraction string for both preview & PDF
-  cleaned = cleaned.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1/$2)');
-  cleaned = cleaned.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
-  cleaned = cleaned.replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pi/g, 'π');
-  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  // Preserve \frac{a}{b}, \sqrt{x}, ^{...}, _{...} for native Canvas & UI equation rendering
+  cleaned = cleaned
+    .replace(/\\times/g, '×')
+    .replace(/\\div/g, '÷')
+    .replace(/\\pi/g, 'π')
+    .replace(/\\theta/g, 'θ')
+    .replace(/\\pm/g, '±')
+    .replace(/\\le/g, '≤')
+    .replace(/\\ge/g, '≥')
+    .replace(/\\neq/g, '≠')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   let yearTag: string | undefined;
   const match = cleaned.match(YEAR_TAG_RE);
@@ -37,11 +44,14 @@ function normalizeVibhagAText(raw: string): { text: string; yearTag?: string } {
 
 function cleanOptionText(raw: string): string {
   return raw
-    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1/$2)')
-    .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
     .replace(/\\times/g, '×')
     .replace(/\\div/g, '÷')
     .replace(/\\pi/g, 'π')
+    .replace(/\\theta/g, 'θ')
+    .replace(/\\pm/g, '±')
+    .replace(/\\le/g, '≤')
+    .replace(/\\ge/g, '≥')
+    .replace(/\\neq/g, '≠')
     .trim();
 }
 

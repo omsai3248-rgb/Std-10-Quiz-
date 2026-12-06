@@ -13,23 +13,33 @@ import type {
   PaperSlotSpec,
   SubjectPaperBank,
 } from '../data/paperBank/types';
+import {
+  drawMeasuredRichLine,
+  GUJARATI_FONT_FAMILY,
+  measureRichNodes,
+  parseRichNodes,
+  wrapRichParagraph,
+  type MeasuredRichLine,
+} from './paperMathRenderer';
 
 // A4 geometry in PostScript points (1pt = 1/72 inch; A4 = 210mm x 297mm)
 const A4_WIDTH_PT = 595.28;
 const A4_HEIGHT_PT = 841.89;
-const PDF_SCALE = 2.5; // 180 DPI canvas: razor-sharp Gujarati printing & compact PDF size
-const PREVIEW_SCALE = 1.45; // Fast crisp WYSIWYG A4 preview thumbnails (exact same layout math)
+const PDF_SCALE = 2.5; // 180 DPI canvas: razor-sharp Gujarati & equation printing
+const PREVIEW_SCALE = 1.45; // Fast crisp WYSIWYG A4 preview thumbnails
 
-const MARGIN_X = 28;
-const MARGIN_TOP = 24;
-const MARGIN_BOTTOM = 26;
-const CONTENT_W = A4_WIDTH_PT - MARGIN_X * 2; // ~539.28pt
-const FOOTER_Y = A4_HEIGHT_PT - 14;
-const MAX_CONTENT_Y = A4_HEIGHT_PT - MARGIN_BOTTOM - 8;
+const MARGIN_X = 20;
+const MARGIN_TOP = 18;
+const MARGIN_BOTTOM = 22;
+const COL_GAP = 14;
+const FULL_CONTENT_W = A4_WIDTH_PT - MARGIN_X * 2; // 555.28pt
+const FOOTER_Y = A4_HEIGHT_PT - 13;
+const MAX_CONTENT_Y = A4_HEIGHT_PT - MARGIN_BOTTOM - 6;
 
-const FONT_FAMILY = '"Anek Gujarati", "Noto Sans Gujarati", sans-serif';
-const BODY_PT = 11; // Strict user spec: 11pt Anek Gujarati
-const BODY_LINE_H = 14.8; // Balanced Gujarati matra spacing (compact, neither cramped nor sparse)
+const BODY_PT = 11; // Strict user spec: 11pt Anek Gujarati for Question Paper
+const BODY_LINE_H = 14.3; // Crisp Gujarati matra & equation spacing
+const ANS_PT = 10; // Clean textbook Answer Key size (2-column compact & readable)
+const ANS_LINE_H = 13.4;
 
 export type PaperBuildInput =
   | {
@@ -300,7 +310,7 @@ function setFontScaled(
   sizePt: number,
   weight: 400 | 500 | 600 | 700 | 800 = 400
 ): void {
-  ctx.font = `${weight} ${sizePt * scale}px ${FONT_FAMILY}`;
+  ctx.font = `${weight} ${sizePt * scale}px ${GUJARATI_FONT_FAMILY}`;
 }
 
 async function ensureAnekGujaratiFontLoaded(scale: number): Promise<void> {
@@ -365,55 +375,6 @@ async function preloadPlanFigures(
   return map;
 }
 
-function wrapTextScaled(
-  ctx: CanvasRenderingContext2D,
-  scale: number,
-  text: string,
-  maxWidthPt: number
-): string[] {
-  const maxWidthPx = maxWidthPt * scale;
-  const paragraphs = text.replace(/\r\n/g, '\n').split('\n');
-  const lines: string[] = [];
-
-  for (const para of paragraphs) {
-    const trimmed = para.trim();
-    if (!trimmed) {
-      if (lines.length > 0) lines.push('');
-      continue;
-    }
-    const words = trimmed.split(/\s+/);
-    let current = '';
-
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
-      if (ctx.measureText(candidate).width <= maxWidthPx) {
-        current = candidate;
-      } else {
-        if (current) {
-          lines.push(current);
-          current = '';
-        }
-        if (ctx.measureText(word).width <= maxWidthPx) {
-          current = word;
-        } else {
-          let chunk = '';
-          for (const ch of Array.from(word)) {
-            if (ctx.measureText(chunk + ch).width <= maxWidthPx) {
-              chunk += ch;
-            } else {
-              if (chunk) lines.push(chunk);
-              chunk = ch;
-            }
-          }
-          current = chunk;
-        }
-      }
-    }
-    if (current) lines.push(current);
-  }
-  return lines.length > 0 ? lines : [''];
-}
-
 function formatDateDisplay(rawDate: string): string {
   const trimmed = rawDate.trim();
   if (!trimmed) return '____/____/20____';
@@ -432,75 +393,6 @@ function sanitizeFileName(raw: string): string {
     .slice(0, 64);
 }
 
-interface McqLayout {
-  mode: '1row' | '2row' | '4row';
-  rows: string[][];
-  colWidthPt: number;
-  heightPt: number;
-}
-
-function measureMcqLayout(
-  ctx: CanvasRenderingContext2D,
-  scale: number,
-  options: string[],
-  indentPt: number
-): McqLayout {
-  setFontScaled(ctx, scale, BODY_PT, 400);
-  const labels = ['(A)', '(B)', '(C)', '(D)'];
-  const formatted = options
-    .slice(0, 4)
-    .map((opt, idx) => `${labels[idx] ?? `(${idx + 1})`} ${opt}`);
-  const availW = CONTENT_W - indentPt;
-
-  if (formatted.length === 4) {
-    const col4 = (availW - 18) / 4;
-    const fits4 = formatted.every((f) => ctx.measureText(f).width <= col4 * scale);
-    if (fits4) {
-      return {
-        mode: '1row',
-        rows: [formatted],
-        colWidthPt: availW / 4,
-        heightPt: BODY_LINE_H,
-      };
-    }
-
-    const col2 = (availW - 12) / 2;
-    const fits2 = formatted.every((f) => ctx.measureText(f).width <= col2 * scale);
-    if (fits2) {
-      return {
-        mode: '2row',
-        rows: [
-          [formatted[0], formatted[1]],
-          [formatted[2], formatted[3]],
-        ],
-        colWidthPt: availW / 2,
-        heightPt: BODY_LINE_H * 2,
-      };
-    }
-  }
-
-  let totalLines = 0;
-  for (const item of formatted) {
-    totalLines += wrapTextScaled(ctx, scale, item, availW).length;
-  }
-  return {
-    mode: '4row',
-    rows: formatted.map((f) => [f]),
-    colWidthPt: availW,
-    heightPt: totalLines * BODY_LINE_H,
-  };
-}
-
-interface MeasuredMatchingTable {
-  rowHeights: number[];
-  leftLines: string[][];
-  rightLines: string[][];
-  leftColW: number;
-  rightColW: number;
-  headerH: number;
-  totalH: number;
-}
-
 function formatLeftMatchCell(raw: string, qNum?: number): string {
   const clean = raw.trim();
   if (!clean) return '';
@@ -509,23 +401,115 @@ function formatLeftMatchCell(raw: string, qNum?: number): string {
   return `${qNum}. ${clean}`;
 }
 
-function measureMatchingTable(
+interface RichMcqLayout {
+  mode: '1row' | '2row' | '4row';
+  rows: Array<Array<{ lines: MeasuredRichLine[]; rowH: number }>>;
+  colWidthPt: number;
+  heightPt: number;
+}
+
+function measureRichMcqLayout(
+  ctx: CanvasRenderingContext2D,
+  scale: number,
+  options: string[],
+  availW: number,
+  sizePt: number,
+  lineH: number
+): RichMcqLayout {
+  const labels = ['(A)', '(B)', '(C)', '(D)'];
+  const formatted = options
+    .slice(0, 4)
+    .map((opt, idx) => `${labels[idx] ?? `(${idx + 1})`} ${opt}`);
+
+  const singleMetrics = formatted.map((str) => {
+    const nodes = parseRichNodes(str);
+    const m = measureRichNodes(ctx, scale, nodes, sizePt, 400);
+    const h = Math.max(lineH, m.ascentPt + m.descentPt + 2.5);
+    return {
+      line: { nodes, widthPt: m.widthPt, ascentPt: m.ascentPt, descentPt: m.descentPt, heightPt: h },
+      widthPt: m.widthPt,
+      h,
+    };
+  });
+
+  if (formatted.length === 4) {
+    const col4 = (availW - 12) / 4;
+    if (singleMetrics.every((m) => m.widthPt <= col4)) {
+      const rowH = Math.max(...singleMetrics.map((m) => m.h));
+      return {
+        mode: '1row',
+        rows: [singleMetrics.map((m) => ({ lines: [m.line], rowH }))],
+        colWidthPt: availW / 4,
+        heightPt: rowH,
+      };
+    }
+
+    const col2 = (availW - 8) / 2;
+    if (singleMetrics.every((m) => m.widthPt <= col2)) {
+      const r0H = Math.max(singleMetrics[0].h, singleMetrics[1].h);
+      const r1H = Math.max(singleMetrics[2].h, singleMetrics[3].h);
+      return {
+        mode: '2row',
+        rows: [
+          [
+            { lines: [singleMetrics[0].line], rowH: r0H },
+            { lines: [singleMetrics[1].line], rowH: r0H },
+          ],
+          [
+            { lines: [singleMetrics[2].line], rowH: r1H },
+            { lines: [singleMetrics[3].line], rowH: r1H },
+          ],
+        ],
+        colWidthPt: availW / 2,
+        heightPt: r0H + r1H,
+      };
+    }
+  }
+
+  const rows: Array<Array<{ lines: MeasuredRichLine[]; rowH: number }>> = [];
+  let totalH = 0;
+  for (const item of formatted) {
+    const lines = wrapRichParagraph(ctx, scale, item, availW, availW, sizePt, lineH, 400);
+    const h = lines.reduce((acc, ln) => acc + ln.heightPt, 0);
+    rows.push([{ lines, rowH: h }]);
+    totalH += h;
+  }
+  return {
+    mode: '4row',
+    rows,
+    colWidthPt: availW,
+    heightPt: totalH,
+  };
+}
+
+interface MeasuredRichMatchingTable {
+  rowHeights: number[];
+  leftLines: MeasuredRichLine[][];
+  rightLines: MeasuredRichLine[][];
+  leftColW: number;
+  rightColW: number;
+  headerH: number;
+  totalH: number;
+  fontSizePt: number;
+}
+
+function measureRichMatchingTable(
   ctx: CanvasRenderingContext2D,
   scale: number,
   slot: PaperSlotSpec,
   table: PaperMatchingTable,
-  indentPt: number
-): MeasuredMatchingTable {
-  const tableW = CONTENT_W - indentPt;
+  tableW: number,
+  fontSizePt: number,
+  baseLineH: number
+): MeasuredRichMatchingTable {
   const leftColW = tableW * 0.46;
   const rightColW = tableW * 0.54;
-  const padX = 6;
-  const padY = 3;
+  const padX = 4.5;
+  const padY = 2.6;
   const rowCount = Math.max(table.leftItems.length, table.rightItems.length);
 
-  setFontScaled(ctx, scale, BODY_PT, 400);
-  const leftLines: string[][] = [];
-  const rightLines: string[][] = [];
+  const leftLines: MeasuredRichLine[][] = [];
+  const rightLines: MeasuredRichLine[][] = [];
   const rowHeights: number[] = [];
 
   for (let i = 0; i < rowCount; i++) {
@@ -533,78 +517,156 @@ function measureMatchingTable(
     const lText = formatLeftMatchCell(lRaw, slot.questionNumbers[i]);
     const rObj = table.rightItems[i];
     const rText = rObj ? `${rObj.label} ${rObj.text}`.trim() : '';
-    const lWrapped = lText ? wrapTextScaled(ctx, scale, lText, leftColW - padX * 2) : [''];
-    const rWrapped = rText ? wrapTextScaled(ctx, scale, rText, rightColW - padX * 2) : [''];
+
+    const lWrapped = lText
+      ? wrapRichParagraph(ctx, scale, lText, leftColW - padX * 2, leftColW - padX * 2, fontSizePt, baseLineH, 400)
+      : [];
+    const rWrapped = rText
+      ? wrapRichParagraph(ctx, scale, rText, rightColW - padX * 2, rightColW - padX * 2, fontSizePt, baseLineH, 400)
+      : [];
+
     leftLines.push(lWrapped);
     rightLines.push(rWrapped);
-    const maxLines = Math.max(lWrapped.length, rWrapped.length, 1);
-    rowHeights.push(maxLines * (BODY_LINE_H - 0.8) + padY * 2);
+    const lH = lWrapped.reduce((s, l) => s + l.heightPt, 0) || baseLineH;
+    const rH = rWrapped.reduce((s, l) => s + l.heightPt, 0) || baseLineH;
+    rowHeights.push(Math.max(lH, rH) + padY * 2);
   }
 
-  const headerH = BODY_LINE_H + padY * 2;
-  const totalH = headerH + rowHeights.reduce((acc, h) => acc + h, 0) + 4;
-  return { rowHeights, leftLines, rightLines, leftColW, rightColW, headerH, totalH };
+  const headerH = baseLineH + padY * 2;
+  const totalH = headerH + rowHeights.reduce((acc, h) => acc + h, 0) + 3;
+  return { rowHeights, leftLines, rightLines, leftColW, rightColW, headerH, totalH, fontSizePt };
 }
 
-interface MeasuredDataTable {
+interface MeasuredRichDataTable {
   colWidths: number[];
   rowHeights: number[];
-  cellLines: string[][][];
+  cellLines: MeasuredRichLine[][][];
   totalH: number;
+  fontSizePt: number;
+  headerRowOnly: boolean;
 }
 
-function measureDataTable(
+// Automatically transpose wide 2-row frequency tables (> 6 cols) into clean vertical 2-column tables inside 2-column A4 mode!
+function normalizeTableForWidth(table: PaperDataTable, tableW: number): { rows: string[][]; headerRowOnly: boolean } {
+  const rows = table.rows;
+  if (rows.length === 2 && rows[0].length > 6 && tableW < 340) {
+    const numCols = Math.max(rows[0].length, rows[1].length);
+    const transposed: string[][] = [];
+    for (let c = 0; c < numCols; c++) {
+      transposed.push([rows[0][c] ?? '', rows[1][c] ?? '']);
+    }
+    return { rows: transposed, headerRowOnly: true };
+  }
+  // 2-column comparison tables (e.g. તફાવત) or vertical statistics tables have row 0 as header only
+  const headerRowOnly = rows.length >= 3;
+  return { rows, headerRowOnly };
+}
+
+function measureRichDataTable(
   ctx: CanvasRenderingContext2D,
   scale: number,
   table: PaperDataTable,
-  indentPt: number
-): MeasuredDataTable {
-  const tableW = CONTENT_W - indentPt;
-  const allRows = table.rows;
+  tableW: number,
+  fontSizePt: number,
+  baseLineH: number
+): MeasuredRichDataTable {
+  const { rows: allRows, headerRowOnly } = normalizeTableForWidth(table, tableW);
   const numCols = Math.max(...allRows.map((r) => r.length), 1);
-  const firstColW = Math.min(115, tableW * 0.25);
-  const otherColW = numCols > 1 ? (tableW - firstColW) / (numCols - 1) : tableW;
-  const colWidths = Array.from({ length: numCols }, (_, i) =>
-    i === 0 ? firstColW : otherColW
-  );
 
-  const padX = 4;
-  const padY = 3;
-  const cellLines: string[][][] = [];
+  let colWidths: number[];
+  if (numCols === 2) {
+    colWidths = [tableW * 0.5, tableW * 0.5];
+  } else if (headerRowOnly) {
+    // Vertical stats table (e.g., વર્ગ | f_i | x_i | u_i | f_i u_i): first col slightly wider
+    const firstW = Math.min(tableW * 0.30, 78);
+    const restW = (tableW - firstW) / (numCols - 1);
+    colWidths = Array.from({ length: numCols }, (_, i) => (i === 0 ? firstW : restW));
+  } else {
+    // Horizontal compact table (<= 6 cols)
+    const firstW = Math.min(tableW * 0.28, 86);
+    const restW = (tableW - firstW) / (numCols - 1);
+    colWidths = Array.from({ length: numCols }, (_, i) => (i === 0 ? firstW : restW));
+  }
+
+  const padX = 3.5;
+  const padY = 2.4;
+  const cellLines: MeasuredRichLine[][][] = [];
   const rowHeights: number[] = [];
 
   allRows.forEach((row, rIdx) => {
-    setFontScaled(ctx, scale, BODY_PT, rIdx === 0 ? 700 : 400);
-    const wrappedRow: string[][] = [];
-    let maxLines = 1;
+    const isHeaderRow = rIdx === 0;
+    const wrappedRow: MeasuredRichLine[][] = [];
+    let maxH = baseLineH;
     for (let c = 0; c < numCols; c++) {
       const txt = row[c] ?? '';
-      const lines = wrapTextScaled(ctx, scale, txt, Math.max(24, colWidths[c] - padX * 2));
+      const weight: 400 | 700 = isHeaderRow || (!headerRowOnly && c === 0) ? 700 : 400;
+      const cellW = Math.max(18, colWidths[c] - padX * 2);
+      const lines = wrapRichParagraph(ctx, scale, txt, cellW, cellW, fontSizePt, baseLineH, weight);
       wrappedRow.push(lines);
-      if (lines.length > maxLines) maxLines = lines.length;
+      const h = lines.reduce((s, ln) => s + ln.heightPt, 0);
+      if (h > maxH) maxH = h;
     }
     cellLines.push(wrappedRow);
-    rowHeights.push(maxLines * (BODY_LINE_H - 1) + padY * 2);
+    rowHeights.push(maxH + padY * 2);
   });
 
   return {
     colWidths,
     rowHeights,
     cellLines,
-    totalH: rowHeights.reduce((a, b) => a + b, 0) + 4,
+    totalH: rowHeights.reduce((a, b) => a + b, 0) + 3,
+    fontSizePt,
+    headerRowOnly,
   };
+}
+
+interface ParsedAnswerParagraph {
+  kind: 'heading' | 'bullet' | 'step' | 'normal';
+  marker?: string;
+  body: string;
+}
+
+const HEADING_LINE_RE =
+  /^(?:ઉકેલ(?:\s*\([^)]+\))?|પક્ષ|સાધ્ય|સાબિતી|જવાબ|નોંધ|નિષ્કર્ષ|વ્યાખ્યા|હેતુ|સાધનો અને પદાર્થો|પદ્ધતિ|અવલોકન|નિર્ણય|તફાવત)\s*[:：]/;
+
+function classifyAnswerLine(rawLine: string): ParsedAnswerParagraph {
+  const trimmed = rawLine.trim();
+  if (!trimmed) return { kind: 'normal', body: '' };
+
+  if (HEADING_LINE_RE.test(trimmed)) {
+    return { kind: 'heading', body: trimmed };
+  }
+
+  const bulletMatch = /^([•→])\s*(.*)$/.exec(trimmed);
+  if (bulletMatch) {
+    return { kind: 'bullet', marker: bulletMatch[1], body: bulletMatch[2].trim() };
+  }
+
+  const subStepMatch = /^(\([ivxa-d0-9]+\)|[a-d]\)|[૧-૯૦]+\)|[1-9]\))\s+(.*)$/.exec(trimmed);
+  if (subStepMatch) {
+    return { kind: 'step', marker: subStepMatch[1], body: subStepMatch[2].trim() };
+  }
+
+  return { kind: 'normal', body: trimmed };
 }
 
 class A4CanvasPager {
   readonly scale: number;
+  readonly columns: 1 | 2;
+  readonly colW: number;
   readonly canvasW: number;
   readonly canvasH: number;
   pages: HTMLCanvasElement[] = [];
+  pageColTopY: number[] = [];
   ctx!: CanvasRenderingContext2D;
+  col = 0; // 0 = left (or single), 1 = right
+  colTopY = MARGIN_TOP;
   y = MARGIN_TOP;
 
-  constructor(scale = PDF_SCALE) {
+  constructor(scale = PDF_SCALE, columns: 1 | 2 = 2) {
     this.scale = scale;
+    this.columns = columns;
+    this.colW = columns === 2 ? (FULL_CONTENT_W - COL_GAP) / 2 : FULL_CONTENT_W;
     this.canvasW = Math.round(A4_WIDTH_PT * scale);
     this.canvasH = Math.round(A4_HEIGHT_PT * scale);
     this.newPage();
@@ -612,6 +674,11 @@ class A4CanvasPager {
 
   private pt(val: number): number {
     return val * this.scale;
+  }
+
+  get colX(): number {
+    if (this.columns === 1 || this.col === 0) return MARGIN_X;
+    return MARGIN_X + this.colW + COL_GAP;
   }
 
   newPage(): void {
@@ -625,17 +692,37 @@ class A4CanvasPager {
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#0F172A';
     this.pages.push(canvas);
+    this.pageColTopY.push(MARGIN_TOP);
     this.ctx = ctx;
+    this.col = 0;
+    this.colTopY = MARGIN_TOP;
     this.y = MARGIN_TOP;
   }
 
-  ensureSpace(requiredPt: number): void {
-    if (this.y + requiredPt > MAX_CONTENT_Y && this.y > MARGIN_TOP + 6) {
+  beginColumnsBelowCurrentY(): void {
+    this.col = 0;
+    this.colTopY = this.y;
+    if (this.pageColTopY.length > 0) {
+      this.pageColTopY[this.pageColTopY.length - 1] = this.colTopY;
+    }
+  }
+
+  nextColumnOrPage(): void {
+    if (this.columns === 2 && this.col === 0) {
+      this.col = 1;
+      this.y = this.colTopY;
+    } else {
       this.newPage();
     }
   }
 
-  drawTextLine(
+  ensureSpace(requiredPt: number): void {
+    if (this.y + requiredPt > MAX_CONTENT_Y && this.y > this.colTopY + 5) {
+      this.nextColumnOrPage();
+    }
+  }
+
+  drawPlainTextLine(
     text: string,
     xPt: number,
     yPt: number,
@@ -647,11 +734,13 @@ class A4CanvasPager {
     const ctx = this.ctx;
     setFontScaled(ctx, this.scale, sizePt, weight);
     ctx.fillStyle = color;
+    ctx.textBaseline = 'top';
     ctx.textAlign = align;
     ctx.fillText(text, this.pt(xPt), this.pt(yPt));
     ctx.textAlign = 'left';
   }
 
+  // Full-width professional exam paper header box on Page 1
   drawHeader(
     blueprint: PaperBlueprint,
     metadata: PaperMetadata,
@@ -668,164 +757,160 @@ class A4CanvasPager {
     const timeLine = `સમય : ${metadata.examTime.trim() || blueprint.defaultTime}`;
     const marksLine = `કુલ ગુણ : ${resolvedMarks}`;
 
-    setFontScaled(ctx, this.scale, 13, 700);
-    const schoolLines = wrapTextScaled(ctx, this.scale, schoolName, CONTENT_W - 20);
-    setFontScaled(ctx, this.scale, 11.5, 700);
-    const examLines = wrapTextScaled(ctx, this.scale, examName, CONTENT_W - 20);
+    const schoolLines = wrapRichParagraph(ctx, this.scale, schoolName, FULL_CONTENT_W - 18, FULL_CONTENT_W - 18, 12.5, 15.5, 700);
+    const examLines = wrapRichParagraph(ctx, this.scale, examName, FULL_CONTENT_W - 18, FULL_CONTENT_W - 18, 11, 14.2, 700);
 
     const boxTop = this.y;
-    const padY = 6;
+    const padY = 5.5;
     const headerContentH =
       padY +
-      schoolLines.length * 16.5 +
-      examLines.length * 15 +
-      6 +
-      BODY_LINE_H * 2 +
+      schoolLines.reduce((s, l) => s + l.heightPt, 0) +
+      examLines.reduce((s, l) => s + l.heightPt, 0) +
+      5 +
+      13.6 * 2 +
       padY;
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(headerContentH));
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(FULL_CONTENT_W), this.pt(headerContentH));
     ctx.strokeStyle = '#0F172A';
     ctx.lineWidth = this.pt(1.1);
     ctx.strokeRect(
       this.pt(MARGIN_X),
       this.pt(boxTop),
-      this.pt(CONTENT_W),
+      this.pt(FULL_CONTENT_W),
       this.pt(headerContentH)
     );
 
     let cy = boxTop + padY;
     for (const line of schoolLines) {
-      this.drawTextLine(line, A4_WIDTH_PT / 2, cy, 13, 700, '#0F172A', 'center');
-      cy += 16.5;
+      drawMeasuredRichLine(ctx, this.scale, line, A4_WIDTH_PT / 2, cy, 12.5, 700, '#0F172A', 'center');
+      cy += line.heightPt;
     }
     for (const line of examLines) {
-      this.drawTextLine(line, A4_WIDTH_PT / 2, cy, 11.5, 700, '#1E293B', 'center');
-      cy += 15;
+      drawMeasuredRichLine(ctx, this.scale, line, A4_WIDTH_PT / 2, cy, 11, 700, '#1E293B', 'center');
+      cy += line.heightPt;
     }
 
-    cy += 2;
+    cy += 1.5;
     ctx.beginPath();
     ctx.moveTo(this.pt(MARGIN_X + 6), this.pt(cy));
     ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X - 6), this.pt(cy));
     ctx.strokeStyle = '#64748B';
     ctx.lineWidth = this.pt(0.6);
     ctx.stroke();
-    cy += 4;
+    cy += 3.5;
 
-    this.drawTextLine(subjectLine, MARGIN_X + 8, cy, BODY_PT, 700, '#0F172A', 'left');
-    this.drawTextLine(
-      marksLine,
-      A4_WIDTH_PT - MARGIN_X - 8,
-      cy,
-      BODY_PT,
-      700,
-      '#0F172A',
-      'right'
-    );
-    cy += BODY_LINE_H;
+    this.drawPlainTextLine(subjectLine, MARGIN_X + 8, cy, 10.5, 700, '#0F172A', 'left');
+    this.drawPlainTextLine(marksLine, A4_WIDTH_PT - MARGIN_X - 8, cy, 10.5, 700, '#0F172A', 'right');
+    cy += 13.6;
 
-    this.drawTextLine(dateLine, MARGIN_X + 8, cy, BODY_PT, 600, '#0F172A', 'left');
-    this.drawTextLine(
-      timeLine,
-      A4_WIDTH_PT - MARGIN_X - 8,
-      cy,
-      BODY_PT,
-      600,
-      '#0F172A',
-      'right'
-    );
+    this.drawPlainTextLine(dateLine, MARGIN_X + 8, cy, 10.5, 600, '#0F172A', 'left');
+    this.drawPlainTextLine(timeLine, A4_WIDTH_PT - MARGIN_X - 8, cy, 10.5, 600, '#0F172A', 'right');
 
-    this.y = boxTop + headerContentH + 6;
+    this.y = boxTop + headerContentH + 5;
   }
 
+  // Full-width compact General Instructions box on Page 1
   drawGeneralInstructions(instructions: string[]): void {
     if (instructions.length === 0) return;
-    setFontScaled(this.ctx, this.scale, BODY_PT, 400);
+    const ctx = this.ctx;
+    const instPt = 9.5;
+    const instLineH = 12.4;
 
+    // Combine compactly into a clean box above the 2 columns
     const wrappedBullets = instructions.map((inst) =>
-      wrapTextScaled(this.ctx, this.scale, inst, CONTENT_W - 14)
+      wrapRichParagraph(ctx, this.scale, inst, FULL_CONTENT_W - 14, FULL_CONTENT_W - 14, instPt, instLineH, 400)
     );
-    const totalLines = wrappedBullets.reduce((acc, lines) => acc + lines.length, 0);
-    const boxH = 5 + BODY_LINE_H + totalLines * (BODY_LINE_H - 0.6) + 5;
-
-    this.ensureSpace(boxH);
-    const drawCtx = this.ctx;
+    const totalTextH = wrappedBullets.reduce(
+      (acc, lines) => acc + lines.reduce((s, l) => s + l.heightPt, 0),
+      0
+    );
+    const boxH = 4 + instLineH + totalTextH + 4;
     const boxTop = this.y;
 
-    drawCtx.fillStyle = '#F8FAFC';
-    drawCtx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
-    drawCtx.strokeStyle = '#94A3B8';
-    drawCtx.lineWidth = this.pt(0.6);
-    drawCtx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(FULL_CONTENT_W), this.pt(boxH));
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = this.pt(0.6);
+    ctx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(FULL_CONTENT_W), this.pt(boxH));
 
-    let cy = boxTop + 5;
-    this.drawTextLine('સૂચનાઓ :', MARGIN_X + 7, cy, BODY_PT, 700, '#0F172A');
-    cy += BODY_LINE_H;
+    let cy = boxTop + 4;
+    this.drawPlainTextLine('સૂચનાઓ :', MARGIN_X + 7, cy, instPt, 700, '#0F172A');
+    cy += instLineH;
 
     for (const lines of wrappedBullets) {
       for (const line of lines) {
-        this.drawTextLine(line, MARGIN_X + 7, cy, BODY_PT, 400, '#1E293B');
-        cy += BODY_LINE_H - 0.6;
+        drawMeasuredRichLine(ctx, this.scale, line, MARGIN_X + 7, cy, instPt, 400, '#1E293B');
+        cy += line.heightPt;
       }
     }
 
-    this.y = boxTop + boxH + 7;
+    this.y = boxTop + boxH + 6;
+    this.beginColumnsBelowCurrentY();
   }
 
   drawSectionHeader(
     section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>,
-    firstItemMinHeightPt = 38
+    firstItemMinHeightPt = 36
   ): void {
-    setFontScaled(this.ctx, this.scale, BODY_PT, 600);
-    const instLines = wrapTextScaled(this.ctx, this.scale, section.instruction, CONTENT_W - 4);
-    const bannerH = 19;
-    const totalNeeded = bannerH + 4 + instLines.length * BODY_LINE_H + Math.max(38, firstItemMinHeightPt);
+    const instPt = this.columns === 2 ? 9.8 : BODY_PT;
+    const instLineH = this.columns === 2 ? 12.8 : BODY_LINE_H;
+    const instLines = wrapRichParagraph(
+      this.ctx,
+      this.scale,
+      section.instruction,
+      this.colW - 4,
+      this.colW - 4,
+      instPt,
+      instLineH,
+      600
+    );
+    const bannerH = 18;
+    const instH = instLines.reduce((s, l) => s + l.heightPt, 0);
+    const totalNeeded = bannerH + 3 + instH + Math.max(36, firstItemMinHeightPt);
     this.ensureSpace(Math.min(totalNeeded, MAX_CONTENT_Y - MARGIN_TOP));
 
     const drawCtx = this.ctx;
+    const x0 = this.colX;
     const top = this.y;
-    drawCtx.fillStyle = '#F1F5F9';
-    drawCtx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
+
+    drawCtx.fillStyle = '#E2E8F0';
+    drawCtx.fillRect(this.pt(x0), this.pt(top), this.pt(this.colW), this.pt(bannerH));
     drawCtx.strokeStyle = '#334155';
-    drawCtx.lineWidth = this.pt(0.8);
+    drawCtx.lineWidth = this.pt(0.75);
     drawCtx.beginPath();
-    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top));
-    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
-    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
-    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
+    drawCtx.moveTo(this.pt(x0), this.pt(top));
+    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top));
+    drawCtx.moveTo(this.pt(x0), this.pt(top + bannerH));
+    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top + bannerH));
     drawCtx.stroke();
 
-    this.drawTextLine(section.title, A4_WIDTH_PT / 2, top + 3.5, 11.5, 700, '#0F172A', 'center');
-    this.drawTextLine(
-      section.marksBadge,
-      A4_WIDTH_PT - MARGIN_X - 6,
-      top + 3.5,
-      BODY_PT,
-      700,
-      '#0F172A',
-      'right'
-    );
+    this.drawPlainTextLine(section.title, x0 + this.colW / 2, top + 3, 11, 700, '#0F172A', 'center');
+    this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3.2, 10.5, 700, '#0F172A', 'right');
 
-    this.y = top + bannerH + 4;
+    this.y = top + bannerH + 3;
     for (const line of instLines) {
-      this.drawTextLine(line, MARGIN_X + 2, this.y, BODY_PT, 600, '#0F172A');
-      this.y += BODY_LINE_H;
+      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 2, this.y, instPt, 600, '#1E293B');
+      this.y += line.heightPt;
     }
     this.y += 2;
   }
 
   drawGroupHeading(heading: string): void {
-    const ctx = this.ctx;
-    setFontScaled(ctx, this.scale, BODY_PT, 700);
-    const lines = wrapTextScaled(ctx, this.scale, heading, CONTENT_W - 4);
-    this.ensureSpace(lines.length * BODY_LINE_H + 34);
-    this.y += 3;
+    const hPt = this.columns === 2 ? 10 : BODY_PT;
+    const hLineH = this.columns === 2 ? 13.2 : BODY_LINE_H;
+    const lines = wrapRichParagraph(this.ctx, this.scale, heading, this.colW - 2, this.colW - 2, hPt, hLineH, 700);
+    const h = lines.reduce((s, l) => s + l.heightPt, 0);
+    this.ensureSpace(h + 30);
+
+    const drawCtx = this.ctx;
+    const x0 = this.colX;
+    this.y += 2.5;
     for (const line of lines) {
-      this.drawTextLine(line, MARGIN_X + 2, this.y, BODY_PT, 700, '#0F172A');
-      this.y += BODY_LINE_H;
+      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 1, this.y, hPt, 700, '#0F172A');
+      this.y += line.heightPt;
     }
-    this.y += 1.5;
+    this.y += 1.2;
   }
 
   drawSlotQuestion(
@@ -834,99 +919,150 @@ class A4CanvasPager {
     showYearTags: boolean,
     figureImages?: Map<string, HTMLImageElement>
   ): void {
-    const ctx = this.ctx;
+    const measureCtx = this.ctx;
+    const qPt = BODY_PT;
+    const qLineH = BODY_LINE_H;
     const prefix = formatSlotNumberLabel(slot);
-    setFontScaled(ctx, this.scale, BODY_PT, 700);
-    const prefixW = ctx.measureText(prefix).width / this.scale;
-    const indentPt = Math.max(22, Math.ceil(prefixW + 5));
-    const textW = CONTENT_W - indentPt;
+    setFontScaled(measureCtx, this.scale, qPt, 700);
+    const prefixW = measureCtx.measureText(prefix).width / this.scale;
+    const indentPt = Math.max(19, Math.ceil(prefixW + 4));
+    const textW = this.colW - indentPt;
 
     const promptText = formatQuestionPrompt(slot, question, showYearTags);
+    const promptLines = wrapRichParagraph(measureCtx, this.scale, promptText, textW, textW, qPt, qLineH, 400);
+    let blockH = promptLines.reduce((s, l) => s + l.heightPt, 0);
 
-    setFontScaled(ctx, this.scale, BODY_PT, 400);
-    const promptLines = wrapTextScaled(ctx, this.scale, promptText, textW);
-    let blockH = promptLines.length * BODY_LINE_H;
-
-    // Measure question diagram/figure proportionally in A4 points
+    // Measure question diagram/figure proportionally inside active column width
     let figureBox: { img: HTMLImageElement; wPt: number; hPt: number } | null = null;
     if (question.figureUrl && figureImages) {
       const loadedImg = figureImages.get(question.figureUrl);
       if (loadedImg && loadedImg.naturalWidth > 0 && loadedImg.naturalHeight > 0) {
-        const maxWPt = Math.min(textW - 14, 265);
-        const maxHPt = Math.min(Math.max(question.figureMaxHeightPt ?? 112, 54), 190);
+        const maxWPt = Math.min(textW - 6, this.columns === 2 ? 236 : 265);
+        const baseMaxH = question.figureMaxHeightPt ?? 108;
+        const maxHPt = Math.min(Math.max(this.columns === 2 ? baseMaxH * 0.92 : baseMaxH, 52), 178);
         const ratio = Math.min(maxWPt / loadedImg.naturalWidth, maxHPt / loadedImg.naturalHeight);
         figureBox = {
           img: loadedImg,
           wPt: Math.max(28, loadedImg.naturalWidth * ratio),
           hPt: Math.max(28, loadedImg.naturalHeight * ratio),
         };
-        blockH += figureBox.hPt + 8;
+        blockH += figureBox.hPt + 7;
       }
     }
 
-    let mcqLayout: McqLayout | null = null;
+    let mcqLayout: RichMcqLayout | null = null;
     if (question.options && question.options.length > 0 && slot.format === 'mcq') {
-      mcqLayout = measureMcqLayout(ctx, this.scale, question.options, indentPt);
+      mcqLayout = measureRichMcqLayout(measureCtx, this.scale, question.options, textW, qPt, qLineH);
       blockH += mcqLayout.heightPt + 1.5;
     }
 
-    let matchingMeasured: MeasuredMatchingTable | null = null;
+    let matchingMeasured: MeasuredRichMatchingTable | null = null;
     if (question.matchingTable) {
-      matchingMeasured = measureMatchingTable(
-        ctx,
+      const tblPt = this.columns === 2 ? 9.8 : qPt;
+      matchingMeasured = measureRichMatchingTable(
+        measureCtx,
         this.scale,
         slot,
         question.matchingTable,
-        indentPt
+        textW,
+        tblPt,
+        tblPt + 3.0
       );
       blockH += matchingMeasured.totalH + 2;
     }
 
-    let dataTableMeasured: MeasuredDataTable | null = null;
+    let dataTableMeasured: MeasuredRichDataTable | null = null;
     if (question.dataTable && question.dataTable.rows.length > 0) {
-      dataTableMeasured = measureDataTable(ctx, this.scale, question.dataTable, indentPt);
-      blockH += dataTableMeasured.totalH + 3;
+      const tblPt = this.columns === 2 ? 9.2 : 10.2;
+      dataTableMeasured = measureRichDataTable(
+        measureCtx,
+        this.scale,
+        question.dataTable,
+        textW,
+        tblPt,
+        tblPt + 2.8
+      );
+      blockH += dataTableMeasured.totalH + 2.5;
     }
 
     let subItemTwoCol = false;
-    let wrappedSubItems: string[][] = [];
+    let subItemLines: MeasuredRichLine[][] = [];
     if (question.subItems && question.subItems.length > 0) {
-      setFontScaled(ctx, this.scale, BODY_PT, 400);
-      const halfW = (textW - 12) / 2;
+      const halfW = (textW - 8) / 2;
+      const singleSubMetrics = question.subItems.map((s) => {
+        const nodes = parseRichNodes(s);
+        const m = measureRichNodes(measureCtx, this.scale, nodes, qPt, 400);
+        return {
+          line: {
+            nodes,
+            widthPt: m.widthPt,
+            ascentPt: m.ascentPt,
+            descentPt: m.descentPt,
+            heightPt: Math.max(qLineH, m.ascentPt + m.descentPt + 2.5),
+          },
+          w: m.widthPt,
+        };
+      });
       const canTwoCol =
         question.subItems.length >= 2 &&
         question.subItems.length <= 6 &&
-        question.subItems.every((s) => ctx.measureText(s).width <= this.pt(halfW));
+        singleSubMetrics.every((m) => m.w <= halfW);
+
       if (canTwoCol) {
         subItemTwoCol = true;
-        const rowsCount = Math.ceil(question.subItems.length / 2);
-        blockH += rowsCount * BODY_LINE_H + 1.5;
+        subItemLines = singleSubMetrics.map((m) => [m.line]);
+        for (let i = 0; i < subItemLines.length; i += 2) {
+          const h1 = subItemLines[i][0].heightPt;
+          const h2 = subItemLines[i + 1]?.[0].heightPt ?? 0;
+          blockH += Math.max(h1, h2);
+        }
+        blockH += 1.5;
       } else {
-        wrappedSubItems = question.subItems.map((s) =>
-          wrapTextScaled(ctx, this.scale, s, textW - 8)
+        subItemLines = question.subItems.map((s) =>
+          wrapRichParagraph(measureCtx, this.scale, s, textW - 4, textW - 4, qPt, qLineH, 400)
         );
-        blockH +=
-          wrappedSubItems.reduce((acc, ls) => acc + ls.length, 0) * BODY_LINE_H + 1.5;
+        blockH += subItemLines.reduce((acc, ls) => acc + ls.reduce((a, l) => a + l.heightPt, 0), 0) + 1.5;
       }
     }
 
-    const gapAfter =
-      slot.format === 'matching_table' || question.dataTable || figureBox ? 5 : 3.2;
-
+    const gapAfter = slot.format === 'matching_table' || question.dataTable || figureBox ? 4.5 : 2.8;
     this.ensureSpace(Math.min(blockH + gapAfter, MAX_CONTENT_Y - MARGIN_TOP));
 
-    // IMPORTANT: Always grab the active page's context AFTER ensureSpace() in case a new page was created!
+    // CRITICAL: Always grab fresh ctx & colX AFTER ensureSpace() in case column or page switched!
     const drawCtx = this.ctx;
+    const x0 = this.colX;
 
-    this.drawTextLine(prefix, MARGIN_X, this.y, BODY_PT, 700, '#0F172A');
+    // Draw question number prefix aligned to baseline of line 1
+    const firstLine = promptLines[0];
+    const prefixNode = parseRichNodes(prefix);
+    const prefixBaselineOffset = firstLine
+      ? Math.max(0, (firstLine.heightPt - (firstLine.ascentPt + firstLine.descentPt)) * 0.45) + firstLine.ascentPt
+      : qPt * 0.84;
+    drawMeasuredRichLine(
+      drawCtx,
+      this.scale,
+      {
+        nodes: prefixNode,
+        widthPt: prefixW,
+        ascentPt: prefixBaselineOffset,
+        descentPt: qPt * 0.25,
+        heightPt: firstLine?.heightPt ?? qLineH,
+      },
+      x0,
+      this.y,
+      qPt,
+      700,
+      '#0F172A'
+    );
+
     for (const line of promptLines) {
-      this.drawTextLine(line, MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
-      this.y += BODY_LINE_H;
+      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + indentPt, this.y, qPt, 400, '#0F172A');
+      this.y += line.heightPt;
     }
 
     if (figureBox) {
-      this.y += 3;
-      const figX = MARGIN_X + indentPt + 4;
+      this.y += 2.5;
+      const figX = x0 + indentPt + Math.max(0, (textW - figureBox.wPt) / 2);
       const pad = 2;
       const prevSmooth = drawCtx.imageSmoothingEnabled;
       const prevQuality = drawCtx.imageSmoothingQuality;
@@ -956,77 +1092,70 @@ class A4CanvasPager {
         this.pt(figureBox.wPt + pad * 2),
         this.pt(figureBox.hPt + pad * 2)
       );
-      this.y += figureBox.hPt + 5;
+      this.y += figureBox.hPt + 4.5;
     }
 
     if (mcqLayout) {
       this.y += 1;
-      if (mcqLayout.mode === '1row' || mcqLayout.mode === '2row') {
-        for (const row of mcqLayout.rows) {
-          row.forEach((cell, cIdx) => {
-            this.drawTextLine(
-              cell,
-              MARGIN_X + indentPt + cIdx * mcqLayout!.colWidthPt,
-              this.y,
-              BODY_PT,
+      for (const row of mcqLayout.rows) {
+        const rowH = Math.max(...row.map((c) => c.rowH));
+        row.forEach((cell, cIdx) => {
+          let ly = this.y;
+          for (const line of cell.lines) {
+            drawMeasuredRichLine(
+              drawCtx,
+              this.scale,
+              line,
+              x0 + indentPt + cIdx * mcqLayout!.colWidthPt,
+              ly,
+              qPt,
               400,
               '#0F172A'
             );
-          });
-          this.y += BODY_LINE_H;
-        }
-      } else {
-        setFontScaled(drawCtx, this.scale, BODY_PT, 400);
-        for (const row of mcqLayout.rows) {
-          const lines = wrapTextScaled(drawCtx, this.scale, row[0], CONTENT_W - indentPt);
-          for (const line of lines) {
-            this.drawTextLine(line, MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
-            this.y += BODY_LINE_H;
+            ly += line.heightPt;
           }
-        }
+        });
+        this.y += rowH;
       }
     }
 
     if (question.matchingTable && matchingMeasured) {
       this.y += 2;
-      this.drawMatchingTableBlock(question.matchingTable, matchingMeasured, indentPt);
+      this.drawMatchingTableBlock(question.matchingTable, matchingMeasured, x0 + indentPt);
     }
 
     if (question.dataTable && dataTableMeasured) {
-      this.y += 2.5;
-      this.drawDataTableBlock(dataTableMeasured, indentPt);
+      this.y += 2;
+      this.drawRichDataTableBlock(dataTableMeasured, indentPt);
     }
 
-    if (question.subItems && question.subItems.length > 0) {
-      this.y += 1.5;
+    if (subItemLines.length > 0) {
+      this.y += 1.2;
       if (subItemTwoCol) {
-        const halfW = (textW - 10) / 2;
-        for (let i = 0; i < question.subItems.length; i += 2) {
-          this.drawTextLine(
-            question.subItems[i],
-            MARGIN_X + indentPt + 4,
-            this.y,
-            BODY_PT,
-            400,
-            '#0F172A'
-          );
-          if (question.subItems[i + 1]) {
-            this.drawTextLine(
-              question.subItems[i + 1],
-              MARGIN_X + indentPt + 4 + halfW + 6,
+        const halfW = (textW - 8) / 2;
+        for (let i = 0; i < subItemLines.length; i += 2) {
+          const leftLn = subItemLines[i][0];
+          const rightLn = subItemLines[i + 1]?.[0];
+          drawMeasuredRichLine(drawCtx, this.scale, leftLn, x0 + indentPt + 2, this.y, qPt, 400, '#0F172A');
+          if (rightLn) {
+            drawMeasuredRichLine(
+              drawCtx,
+              this.scale,
+              rightLn,
+              x0 + indentPt + 2 + halfW + 4,
               this.y,
-              BODY_PT,
+              qPt,
               400,
               '#0F172A'
             );
           }
-          this.y += BODY_LINE_H;
+          this.y += Math.max(leftLn.heightPt, rightLn?.heightPt ?? 0);
         }
       } else {
-        for (const lines of wrappedSubItems) {
+        for (const lines of subItemLines) {
           for (const line of lines) {
-            this.drawTextLine(line, MARGIN_X + indentPt + 6, this.y, BODY_PT, 400, '#0F172A');
-            this.y += BODY_LINE_H;
+            drawMeasuredRichLine(drawCtx, this.scale, line, x0 + indentPt + 4, this.y, qPt, 400, '#0F172A');
+            this.y += line.heightPt;
           }
         }
       }
@@ -1037,25 +1166,19 @@ class A4CanvasPager {
 
   private drawMatchingTableBlock(
     table: PaperMatchingTable,
-    measured: MeasuredMatchingTable,
-    indentPt: number
+    measured: MeasuredRichMatchingTable,
+    x0: number
   ): void {
     const ctx = this.ctx;
-    const x0 = MARGIN_X + indentPt;
     const totalW = measured.leftColW + measured.rightColW;
-    const padX = 6;
-    const padY = 3;
+    const padX = 4.5;
+    const padY = 2.6;
 
     ctx.fillStyle = '#F1F5F9';
     ctx.fillRect(this.pt(x0), this.pt(this.y), this.pt(totalW), this.pt(measured.headerH));
     ctx.strokeStyle = '#334155';
-    ctx.lineWidth = this.pt(0.65);
-    ctx.strokeRect(
-      this.pt(x0),
-      this.pt(this.y),
-      this.pt(measured.leftColW),
-      this.pt(measured.headerH)
-    );
+    ctx.lineWidth = this.pt(0.6);
+    ctx.strokeRect(this.pt(x0), this.pt(this.y), this.pt(measured.leftColW), this.pt(measured.headerH));
     ctx.strokeRect(
       this.pt(x0 + measured.leftColW),
       this.pt(this.y),
@@ -1063,20 +1186,20 @@ class A4CanvasPager {
       this.pt(measured.headerH)
     );
 
-    this.drawTextLine(
+    this.drawPlainTextLine(
       table.leftHeader || 'વિભાગ – અ',
       x0 + measured.leftColW / 2,
       this.y + padY,
-      BODY_PT,
+      measured.fontSizePt,
       700,
       '#0F172A',
       'center'
     );
-    this.drawTextLine(
+    this.drawPlainTextLine(
       table.rightHeader || 'વિભાગ – બ',
       x0 + measured.leftColW + measured.rightColW / 2,
       this.y + padY,
-      BODY_PT,
+      measured.fontSizePt,
       700,
       '#0F172A',
       'center'
@@ -1086,7 +1209,7 @@ class A4CanvasPager {
     for (let r = 0; r < measured.rowHeights.length; r++) {
       const rh = measured.rowHeights[r];
       ctx.strokeStyle = '#475569';
-      ctx.lineWidth = this.pt(0.55);
+      ctx.lineWidth = this.pt(0.5);
       ctx.strokeRect(this.pt(x0), this.pt(this.y), this.pt(measured.leftColW), this.pt(rh));
       ctx.strokeRect(
         this.pt(x0 + measured.leftColW),
@@ -1097,47 +1220,63 @@ class A4CanvasPager {
 
       let ly = this.y + padY;
       for (const line of measured.leftLines[r]) {
-        if (line) this.drawTextLine(line, x0 + padX, ly, BODY_PT, 400, '#0F172A');
-        ly += BODY_LINE_H - 0.8;
+        drawMeasuredRichLine(ctx, this.scale, line, x0 + padX, ly, measured.fontSizePt, 400, '#0F172A');
+        ly += line.heightPt;
       }
       let ry = this.y + padY;
       for (const line of measured.rightLines[r]) {
-        if (line) {
-          this.drawTextLine(line, x0 + measured.leftColW + padX, ry, BODY_PT, 400, '#0F172A');
-        }
-        ry += BODY_LINE_H - 0.8;
+        drawMeasuredRichLine(
+          ctx,
+          this.scale,
+          line,
+          x0 + measured.leftColW + padX,
+          ry,
+          measured.fontSizePt,
+          400,
+          '#0F172A'
+        );
+        ry += line.heightPt;
       }
       this.y += rh;
     }
     this.y += 2;
   }
 
-  private drawDataTableBlock(measured: MeasuredDataTable, indentPt: number): void {
-    const ctx = this.ctx;
-    const x0 = MARGIN_X + indentPt;
-    const padX = 4;
-    const padY = 3;
+  private drawRichDataTableBlock(measured: MeasuredRichDataTable, indentOffsetPt: number): void {
+    const padX = 3.5;
+    const padY = 2.4;
 
     measured.cellLines.forEach((rowCells, rIdx) => {
       const rh = measured.rowHeights[rIdx];
-      let cx = x0;
+      // Allow tall comparison/statistics tables to break cleanly between rows across columns/pages
+      if (rIdx > 0 && this.y + rh > MAX_CONTENT_Y) {
+        this.nextColumnOrPage();
+      }
+      const ctx = this.ctx;
+      const drawX0 = this.colX + indentOffsetPt;
+      let cx = drawX0;
+
       rowCells.forEach((lines, cIdx) => {
         const cw = measured.colWidths[cIdx];
-        if (rIdx === 0 || cIdx === 0) {
-          ctx.fillStyle = '#F8FAFC';
+        const isShaded = rIdx === 0 || (!measured.headerRowOnly && cIdx === 0);
+        if (isShaded) {
+          ctx.fillStyle = rIdx === 0 ? '#ECFDF5' : '#F8FAFC';
           ctx.fillRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
         }
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = this.pt(0.55);
+        ctx.strokeStyle = '#64748B';
+        ctx.lineWidth = this.pt(0.5);
         ctx.strokeRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
 
         let ly = this.y + padY;
-        const align: CanvasTextAlign = cIdx === 0 ? 'left' : 'center';
-        const tx = cIdx === 0 ? cx + padX : cx + cw / 2;
-        const weight = rIdx === 0 || cIdx === 0 ? 700 : 400;
+        const isTwoColCompare = measured.colWidths.length === 2 && measured.headerRowOnly;
+        const align: 'left' | 'center' =
+          rIdx === 0 ? 'center' : isTwoColCompare || cIdx === 0 ? 'left' : 'center';
+        const tx = align === 'center' ? cx + cw / 2 : cx + padX;
+        const weight: 400 | 700 = isShaded ? 700 : 400;
+
         for (const line of lines) {
-          this.drawTextLine(line, tx, ly, BODY_PT, weight, '#0F172A', align);
-          ly += BODY_LINE_H - 1;
+          drawMeasuredRichLine(ctx, this.scale, line, tx, ly, measured.fontSizePt, weight, '#0F172A', align);
+          ly += line.heightPt;
         }
         cx += cw;
       });
@@ -1146,34 +1285,7 @@ class A4CanvasPager {
     this.y += 2;
   }
 
-  stampFooters(blueprint: PaperBlueprint, metadata: PaperMetadata): void {
-    const total = this.pages.length;
-    const leftNote = `${metadata.schoolName.trim() || blueprint.standardLabel} • ${formatSubjectDisplayTitle(blueprint)}`;
-    this.pages.forEach((canvas, idx) => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.strokeStyle = '#CBD5E1';
-      ctx.lineWidth = this.pt(0.5);
-      ctx.beginPath();
-      ctx.moveTo(this.pt(MARGIN_X), this.pt(FOOTER_Y - 4));
-      ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(FOOTER_Y - 4));
-      ctx.stroke();
-
-      setFontScaled(ctx, this.scale, 9, 500);
-      ctx.fillStyle = '#64748B';
-      ctx.textBaseline = 'top';
-      ctx.textAlign = 'left';
-      ctx.fillText(leftNote.slice(0, 68), this.pt(MARGIN_X), this.pt(FOOTER_Y));
-      ctx.textAlign = 'right';
-      ctx.fillText(
-        `પૃષ્ઠ ${idx + 1} / ${total}`,
-        this.pt(A4_WIDTH_PT - MARGIN_X),
-        this.pt(FOOTER_Y)
-      );
-      ctx.textAlign = 'left';
-    });
-  }
-
+  // Full-width Emerald Answer Key Header Banner on a fresh A4 page
   drawAnswerKeyHeader(
     blueprint: PaperBlueprint,
     metadata: PaperMetadata,
@@ -1185,72 +1297,59 @@ class A4CanvasPager {
     const subLine = `${formatSubjectDisplayTitle(blueprint)}${metadata.examName.trim() ? ` • ${metadata.examName.trim()}` : ''} • કુલ ગુણ : ${resolvedMarks}`;
 
     const boxTop = this.y;
-    const boxH = 42;
+    const boxH = 38;
     ctx.fillStyle = '#ECFDF5';
-    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(FULL_CONTENT_W), this.pt(boxH));
     ctx.strokeStyle = '#047857';
     ctx.lineWidth = this.pt(1.1);
-    ctx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
+    ctx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(FULL_CONTENT_W), this.pt(boxH));
 
-    this.drawTextLine(title, A4_WIDTH_PT / 2, boxTop + 6, 13, 700, '#065F46', 'center');
-    this.drawTextLine(subLine, A4_WIDTH_PT / 2, boxTop + 23.5, BODY_PT, 600, '#0F172A', 'center');
-    this.y = boxTop + boxH + 8;
+    this.drawPlainTextLine(title, A4_WIDTH_PT / 2, boxTop + 5, 12.5, 700, '#065F46', 'center');
+    this.drawPlainTextLine(subLine, A4_WIDTH_PT / 2, boxTop + 21.5, 10.2, 600, '#0F172A', 'center');
+    this.y = boxTop + boxH + 7;
+    this.beginColumnsBelowCurrentY();
   }
 
   drawAnswerKeySectionBanner(section: ResolvedRenderSection): void {
-    const bannerH = 19;
-    this.ensureSpace(bannerH + 30);
+    const bannerH = 18;
+    this.ensureSpace(bannerH + 28);
     const drawCtx = this.ctx;
+    const x0 = this.colX;
     const top = this.y;
-    drawCtx.fillStyle = '#F1F5F9';
-    drawCtx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
-    drawCtx.strokeStyle = '#334155';
+
+    drawCtx.fillStyle = '#ECFDF5';
+    drawCtx.fillRect(this.pt(x0), this.pt(top), this.pt(this.colW), this.pt(bannerH));
+    drawCtx.strokeStyle = '#047857';
     drawCtx.lineWidth = this.pt(0.75);
     drawCtx.beginPath();
-    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top));
-    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
-    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
-    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
+    drawCtx.moveTo(this.pt(x0), this.pt(top));
+    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top));
+    drawCtx.moveTo(this.pt(x0), this.pt(top + bannerH));
+    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top + bannerH));
     drawCtx.stroke();
 
-    this.drawTextLine(
-      `${section.title} — ઉત્તરો`,
-      A4_WIDTH_PT / 2,
-      top + 3.5,
-      11.5,
-      700,
-      '#0F172A',
-      'center'
-    );
-    this.drawTextLine(
-      section.marksBadge,
-      A4_WIDTH_PT - MARGIN_X - 6,
-      top + 3.5,
-      BODY_PT,
-      700,
-      '#0F172A',
-      'right'
-    );
-    this.y = top + bannerH + 5;
+    this.drawPlainTextLine(`${section.title} — ઉત્તરો`, x0 + this.colW / 2, top + 3, 10.8, 700, '#065F46', 'center');
+    this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3.2, 10, 700, '#065F46', 'right');
+    this.y = top + bannerH + 4;
   }
 
   drawAnswerItem(slot: PaperSlotSpec, question: PaperQuestionItem): void {
-    const ctx = this.ctx;
+    const measureCtx = this.ctx;
+    const aPt = ANS_PT;
+    const aLineH = ANS_LINE_H;
     const prefix = formatSlotNumberLabel(slot);
-    setFontScaled(ctx, this.scale, BODY_PT, 700);
-    const prefixW = ctx.measureText(prefix).width / this.scale;
-    const indentPt = Math.max(24, Math.ceil(prefixW + 6));
-    const textW = CONTENT_W - indentPt;
+    setFontScaled(measureCtx, this.scale, aPt, 700);
+    const prefixW = measureCtx.measureText(prefix).width / this.scale;
+    const indentPt = Math.max(20, Math.ceil(prefixW + 4.5));
+    const textW = this.colW - indentPt;
 
     let rawAnswer = (question.answer ?? '').trim();
-    if (!rawAnswer) {
-      rawAnswer = '—';
-    }
+    if (!rawAnswer) rawAnswer = '—';
 
-    // For matching tables, align numbered lines (1), (2)... to the slot's actual paper question numbers
+    // Align numbered lines in matching answers to the slot's actual paper question numbers
     if (slot.format === 'matching_table' && slot.questionNumbers.length > 1) {
-      const splitLines = rawAnswer.split('\n');
-      rawAnswer = splitLines
+      rawAnswer = rawAnswer
+        .split('\n')
         .map((ln, idx) => {
           const qn = slot.questionNumbers[idx];
           if (qn === undefined) return ln;
@@ -1259,23 +1358,216 @@ class A4CanvasPager {
         .join('\n');
     }
 
-    setFontScaled(ctx, this.scale, BODY_PT, 400);
-    const wrappedLines = wrapTextScaled(ctx, this.scale, rawAnswer, textW);
+    const rawParas = rawAnswer.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim().length > 0);
+    const parsedParas = rawParas.map(classifyAnswerLine);
 
-    // Ensure at least the prefix + first 2 lines stay together cleanly
-    const minKeepH = Math.min(wrappedLines.length, 2) * BODY_LINE_H + 4;
-    this.ensureSpace(minKeepH);
-
-    this.drawTextLine(prefix, MARGIN_X, this.y, BODY_PT, 700, '#065F46');
-    for (let i = 0; i < wrappedLines.length; i++) {
-      if (i > 0 && this.y + BODY_LINE_H > MAX_CONTENT_Y) {
-        this.newPage();
-      }
-      this.drawTextLine(wrappedLines[i], MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
-      this.y += BODY_LINE_H;
+    // Pre-wrap every paragraph with proper hanging indents & rich equation heights
+    interface WrappedParaBlock {
+      kind: ParsedAnswerParagraph['kind'];
+      marker?: string;
+      markerW: number;
+      lines: MeasuredRichLine[];
     }
 
-    this.y += slot.section === 'A' ? 2.4 : 4.5;
+    const blocks: WrappedParaBlock[] = parsedParas.map((p) => {
+      if (p.kind === 'heading') {
+        const lines = wrapRichParagraph(measureCtx, this.scale, p.body, textW, textW, aPt, aLineH, 700);
+        return { kind: p.kind, markerW: 0, lines };
+      }
+      if (p.kind === 'bullet' && p.marker) {
+        const markerW = 8.5;
+        const lines = wrapRichParagraph(
+          measureCtx,
+          this.scale,
+          p.body,
+          textW - markerW,
+          textW - markerW,
+          aPt,
+          aLineH,
+          400
+        );
+        return { kind: p.kind, marker: p.marker, markerW, lines };
+      }
+      if (p.kind === 'step' && p.marker) {
+        setFontScaled(measureCtx, this.scale, aPt, 700);
+        const markerW = Math.min(26, Math.ceil(measureCtx.measureText(p.marker).width / this.scale) + 3.5);
+        const lines = wrapRichParagraph(
+          measureCtx,
+          this.scale,
+          p.body,
+          textW - markerW,
+          textW - markerW,
+          aPt,
+          aLineH,
+          400
+        );
+        return { kind: p.kind, marker: p.marker, markerW, lines };
+      }
+      const lines = wrapRichParagraph(measureCtx, this.scale, p.body, textW, textW, aPt, aLineH, 400);
+      return { kind: 'normal', markerW: 0, lines };
+    });
+
+    // Keep prefix + first 2 lines together cleanly
+    const firstBlock = blocks[0];
+    const firstTwoH = firstBlock
+      ? firstBlock.lines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 4
+      : aLineH + 4;
+    this.ensureSpace(firstTwoH);
+
+    // Draw slot number prefix aligned to baseline of line 1
+    const firstLn = firstBlock?.lines[0];
+    const prefixNode = parseRichNodes(prefix);
+    const prefixBaseOff = firstLn
+      ? Math.max(0, (firstLn.heightPt - (firstLn.ascentPt + firstLn.descentPt)) * 0.45) + firstLn.ascentPt
+      : aPt * 0.84;
+
+    drawMeasuredRichLine(
+      this.ctx,
+      this.scale,
+      {
+        nodes: prefixNode,
+        widthPt: prefixW,
+        ascentPt: prefixBaseOff,
+        descentPt: aPt * 0.25,
+        heightPt: firstLn?.heightPt ?? aLineH,
+      },
+      this.colX,
+      this.y,
+      aPt,
+      700,
+      '#065F46'
+    );
+
+    let isVeryFirstLine = true;
+    for (const blk of blocks) {
+      const weight: 400 | 700 = blk.kind === 'heading' ? 700 : 400;
+      const color = blk.kind === 'heading' ? '#065F46' : '#0F172A';
+
+      for (let li = 0; li < blk.lines.length; li++) {
+        const line = blk.lines[li];
+        if (!isVeryFirstLine && this.y + line.heightPt > MAX_CONTENT_Y) {
+          this.nextColumnOrPage();
+        }
+        const drawCtx = this.ctx;
+        const x0 = this.colX;
+
+        if (li === 0 && blk.marker) {
+          const mColor = blk.kind === 'bullet' ? '#047857' : '#0F172A';
+          const mWeight = 700 as const;
+          const mBaseOff =
+            Math.max(0, (line.heightPt - (line.ascentPt + line.descentPt)) * 0.45) + line.ascentPt;
+          drawMeasuredRichLine(
+            drawCtx,
+            this.scale,
+            {
+              nodes: parseRichNodes(blk.marker),
+              widthPt: blk.markerW,
+              ascentPt: mBaseOff,
+              descentPt: aPt * 0.25,
+              heightPt: line.heightPt,
+            },
+            x0 + indentPt,
+            this.y,
+            aPt,
+            mWeight,
+            mColor
+          );
+        }
+
+        drawMeasuredRichLine(
+          drawCtx,
+          this.scale,
+          line,
+          x0 + indentPt + blk.markerW,
+          this.y,
+          aPt,
+          weight,
+          color
+        );
+        this.y += line.heightPt;
+        isVeryFirstLine = false;
+      }
+
+      if (blk.kind === 'bullet') {
+        this.y += 1.2;
+      }
+    }
+
+    // Render structured Answer Key table (e.g., 2-column તફાવત comparison table or Maths statistics table)
+    if (question.answerTable && question.answerTable.rows.length > 0) {
+      const tblPt = this.columns === 2 ? 8.8 : 9.6;
+      const measuredTbl = measureRichDataTable(
+        this.ctx,
+        this.scale,
+        question.answerTable,
+        textW,
+        tblPt,
+        tblPt + 2.6
+      );
+      // Ensure header + first row stay together
+      const keepH = (measuredTbl.rowHeights[0] ?? 16) + (measuredTbl.rowHeights[1] ?? 16) + 6;
+      this.ensureSpace(keepH);
+      this.y += 2;
+      this.drawRichDataTableBlock(measuredTbl, indentPt);
+    }
+
+    // Subtle divider gap between descriptive answers for crisp visual separation
+    if (slot.section !== 'A') {
+      const drawCtx = this.ctx;
+      const x0 = this.colX;
+      this.y += 2;
+      drawCtx.strokeStyle = '#E2E8F0';
+      drawCtx.lineWidth = this.pt(0.45);
+      drawCtx.beginPath();
+      drawCtx.moveTo(this.pt(x0 + 4), this.pt(this.y));
+      drawCtx.lineTo(this.pt(x0 + this.colW - 4), this.pt(this.y));
+      drawCtx.stroke();
+      this.y += 3.5;
+    } else {
+      this.y += 2;
+    }
+  }
+
+  stampFootersAndDividers(blueprint: PaperBlueprint, metadata: PaperMetadata): void {
+    const total = this.pages.length;
+    const leftNote = `${metadata.schoolName.trim() || blueprint.standardLabel} • ${formatSubjectDisplayTitle(blueprint)}`;
+    const centerX = MARGIN_X + this.colW + COL_GAP / 2;
+
+    this.pages.forEach((canvas, idx) => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Draw crisp center vertical column divider rule on every 2-column page
+      if (this.columns === 2) {
+        const divTop = this.pageColTopY[idx] ?? MARGIN_TOP;
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = this.pt(0.6);
+        ctx.beginPath();
+        ctx.moveTo(this.pt(centerX), this.pt(divTop));
+        ctx.lineTo(this.pt(centerX), this.pt(MAX_CONTENT_Y));
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = this.pt(0.5);
+      ctx.beginPath();
+      ctx.moveTo(this.pt(MARGIN_X), this.pt(FOOTER_Y - 4));
+      ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(FOOTER_Y - 4));
+      ctx.stroke();
+
+      setFontScaled(ctx, this.scale, 8.8, 500);
+      ctx.fillStyle = '#64748B';
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+      ctx.fillText(leftNote.slice(0, 72), this.pt(MARGIN_X), this.pt(FOOTER_Y));
+      ctx.textAlign = 'right';
+      ctx.fillText(
+        `પૃષ્ઠ ${idx + 1} / ${total}`,
+        this.pt(A4_WIDTH_PT - MARGIN_X),
+        this.pt(FOOTER_Y)
+      );
+      ctx.textAlign = 'left';
+    });
   }
 }
 
@@ -1290,21 +1582,22 @@ async function renderPaperToCanvases(
   await ensureAnekGujaratiFontLoaded(scale);
   const plan = resolvePaperLayout(blueprint, bank, input);
   const figureImages = await preloadPlanFigures(plan);
+  const columns: 1 | 2 = metadata.layoutColumns ?? 2;
 
-  const pager = new A4CanvasPager(scale);
+  const pager = new A4CanvasPager(scale, columns);
   pager.drawHeader(blueprint, metadata, plan.totalMarks);
   pager.drawGeneralInstructions(plan.generalInstructions);
 
   for (const section of plan.sections) {
     const firstItem = section.items[0];
-    let firstItemMinH = 42;
+    let firstItemMinH = 38;
     if (firstItem?.question.figureUrl) {
       const fig = figureImages.get(firstItem.question.figureUrl);
       if (fig && fig.naturalWidth > 0 && fig.naturalHeight > 0) {
-        const maxWPt = Math.min(CONTENT_W - 40, 265);
-        const maxHPt = Math.min(Math.max(firstItem.question.figureMaxHeightPt ?? 112, 54), 190);
+        const maxWPt = Math.min(pager.colW - 28, columns === 2 ? 236 : 265);
+        const maxHPt = Math.min(Math.max(firstItem.question.figureMaxHeightPt ?? 108, 52), 178);
         const ratio = Math.min(maxWPt / fig.naturalWidth, maxHPt / fig.naturalHeight);
-        firstItemMinH = Math.max(42, fig.naturalHeight * ratio + 68);
+        firstItemMinH = Math.max(38, fig.naturalHeight * ratio + 62);
       }
     }
     pager.drawSectionHeader(section, firstItemMinH);
@@ -1334,7 +1627,7 @@ async function renderPaperToCanvases(
     }
   }
 
-  pager.stampFooters(blueprint, metadata);
+  pager.stampFootersAndDividers(blueprint, metadata);
   return { pager, plan };
 }
 

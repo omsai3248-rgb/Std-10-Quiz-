@@ -49,6 +49,8 @@ export interface PaperQuestionItem {
   figureMaxHeightPt?: number;
   /** Verbatim book answer — NEVER shown in question selector or answer-free paper; printed ONLY in Answer Key section when requested */
   answer?: string;
+  /** Optional structured table for Answer Key (e.g., 2-column difference tables or Maths statistics step tables) */
+  answerTable?: PaperDataTable;
 }
 
 export type PaperMode = 'board_80' | 'custom_marks';
@@ -112,6 +114,7 @@ export interface PaperMetadata {
   standardLabel: string;
   totalMarks: string;
   showYearTags: boolean;
+  layoutColumns?: 1 | 2;
 }
 
 export interface SubjectPaperBank {
