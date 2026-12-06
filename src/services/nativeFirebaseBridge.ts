@@ -70,6 +70,9 @@ interface AndroidFirebaseBridgeApi {
   saveReleaseConfig?: (callId: string, payloadJson: string) => void;
   toggleStudentQuizAccess?: (callId: string, payloadJson: string) => void;
   toggleStudentPaperAccess?: (callId: string, payloadJson: string) => void;
+  fetchGeneratedPapers?: (callId: string) => void;
+  saveGeneratedPaper?: (callId: string, payloadJson: string) => void;
+  deleteGeneratedPaper?: (callId: string, paperId: string) => void;
   updateStudentSubjectAccess?: (callId: string, payloadJson: string) => void;
   deletePaymentRequest?: (callId: string, payloadJson: string) => void;
   deleteAccessCode?: (callId: string, payloadJson: string) => void;

@@ -1,10 +1,14 @@
 import { jsPDF } from 'jspdf';
 import type {
+  CustomPaperSelectionItem,
   PaperBlueprint,
   PaperDataTable,
   PaperMatchingTable,
   PaperMetadata,
+  PaperMode,
+  PaperQuestionFormat,
   PaperQuestionItem,
+  PaperSectionId,
   PaperSectionSpec,
   PaperSlotSpec,
   SubjectPaperBank,
@@ -13,9 +17,8 @@ import type {
 // A4 geometry in PostScript points (1pt = 1/72 inch; A4 = 210mm x 297mm)
 const A4_WIDTH_PT = 595.28;
 const A4_HEIGHT_PT = 841.89;
-const SCALE = 2.5; // 180 DPI canvas: razor-sharp Gujarati printing & compact PDF size
-const CANVAS_W = Math.round(A4_WIDTH_PT * SCALE);
-const CANVAS_H = Math.round(A4_HEIGHT_PT * SCALE);
+const PDF_SCALE = 2.5; // 180 DPI canvas: razor-sharp Gujarati printing & compact PDF size
+const PREVIEW_SCALE = 1.45; // Fast crisp WYSIWYG A4 preview thumbnails (exact same layout math)
 
 const MARGIN_X = 28;
 const MARGIN_TOP = 24;
@@ -28,11 +31,234 @@ const FONT_FAMILY = '"Anek Gujarati", "Noto Sans Gujarati", sans-serif';
 const BODY_PT = 11; // Strict user spec: 11pt Anek Gujarati
 const BODY_LINE_H = 14.8; // Balanced Gujarati matra spacing (compact, neither cramped nor sparse)
 
+export type PaperBuildInput =
+  | {
+      mode: 'board_80';
+      selections: Record<string, string>;
+    }
+  | {
+      mode: 'custom_marks';
+      customItems: CustomPaperSelectionItem[];
+    };
+
 export interface GeneratedPaperPdfResult {
   fileName: string;
   pageCount: number;
+  totalMarks: number;
+  questionCount: number;
   dataUrl: string;
   blob: Blob;
+}
+
+export interface RenderedPaperPreviewResult {
+  pageDataUrls: string[];
+  pageCount: number;
+  totalMarks: number;
+  questionCount: number;
+}
+
+export interface ResolvedRenderItem {
+  slot: PaperSlotSpec;
+  question: PaperQuestionItem;
+  subGroupHeading?: string;
+}
+
+export interface ResolvedRenderSection {
+  id: PaperSectionId;
+  title: string;
+  marksBadge: string;
+  instruction: string;
+  marksPerQuestion: number;
+  sectionMarks: number;
+  items: ResolvedRenderItem[];
+}
+
+export interface ResolvedPaperPlan {
+  mode: PaperMode;
+  totalMarks: number;
+  questionCount: number;
+  generalInstructions: string[];
+  sections: ResolvedRenderSection[];
+}
+
+const SECTION_ORDER: PaperSectionId[] = ['A', 'B', 'C', 'D'];
+
+const CUSTOM_SUBGROUP_HEADINGS: Partial<Record<PaperQuestionFormat, string>> = {
+  matching_table: '• યોગ્ય જોડકાં જોડો :',
+  mcq: '• નીચે આપેલા વિધાનો માટે યોગ્ય વિકલ્પ પસંદ કરી જવાબ લખો :',
+  fill_blank: '• નીચે આપેલી ખાલી જગ્યા યોગ્ય વિકલ્પ પસંદ કરી પૂરો :',
+  true_false: '• નીચે આપેલા વિધાનો ખરાં છે કે ખોટાં તે જણાવો :',
+  one_word: '• નીચે આપેલા પ્રશ્નોના એક શબ્દ કે એક વાક્યમાં જવાબ લખો :',
+};
+
+const CUSTOM_SECTION_TITLES: Record<PaperSectionId, string> = {
+  A: 'વિભાગ – A',
+  B: 'વિભાગ – B',
+  C: 'વિભાગ – C',
+  D: 'વિભાગ – D',
+};
+
+function getCustomSectionInstruction(sectionId: PaperSectionId, sectionMarks: number): string {
+  switch (sectionId) {
+    case 'A':
+      return `નીચે આપેલા હેતુલક્ષી પ્રશ્નોના સૂચના મુજબ જવાબ લખો. (કુલ ${sectionMarks} ગુણ)`;
+    case 'B':
+      return `નીચે આપેલા પ્રશ્નોના ટૂંકમાં જવાબ આપો. (દરેકના 2 ગુણ • કુલ ${sectionMarks} ગુણ)`;
+    case 'C':
+      return `નીચે આપેલા પ્રશ્નોના માગ્યા મુજબ જવાબ આપો. (દરેકના 3 ગુણ • કુલ ${sectionMarks} ગુણ)`;
+    case 'D':
+      return `નીચે આપેલા પ્રશ્નોના સવિસ્તાર જવાબ આપો. (દરેકના 4 ગુણ • કુલ ${sectionMarks} ગુણ)`;
+  }
+}
+
+export function resolvePaperLayout(
+  blueprint: PaperBlueprint,
+  bank: SubjectPaperBank,
+  input: PaperBuildInput
+): ResolvedPaperPlan {
+  if (input.mode === 'board_80') {
+    const sections: ResolvedRenderSection[] = blueprint.sections.map((section) => {
+      const items: ResolvedRenderItem[] = [];
+      let secMarks = 0;
+      for (const slot of section.slots) {
+        const pool = bank.pools[slot.poolId] ?? [];
+        const selectedId = input.selections[slot.slotKey];
+        const question = pool.find((q) => q.id === selectedId) ?? pool[0];
+        if (!question) continue;
+        items.push({
+          slot,
+          question,
+          subGroupHeading: slot.subGroupHeading,
+        });
+        secMarks += slot.marks;
+      }
+      return {
+        id: section.id,
+        title: section.title,
+        marksBadge: section.marksBadge,
+        instruction: section.instruction,
+        marksPerQuestion: section.marksPerQuestion,
+        sectionMarks: secMarks,
+        items,
+      };
+    });
+
+    const maxQ = blueprint.sections
+      .flatMap((s) => s.slots)
+      .flatMap((sl) => sl.questionNumbers)
+      .reduce((acc, n) => Math.max(acc, n), 0);
+
+    return {
+      mode: 'board_80',
+      totalMarks: blueprint.totalMarks,
+      questionCount: maxQ || 54,
+      generalInstructions: blueprint.generalInstructions,
+      sections,
+    };
+  }
+
+  // Custom Marks mode: preserve canonical blueprint pool order within each Vibhag
+  const poolOrderMap = new Map<string, number>();
+  let orderCounter = 0;
+  for (const sec of blueprint.sections) {
+    for (const sl of sec.slots) {
+      if (!poolOrderMap.has(sl.poolId)) {
+        poolOrderMap.set(sl.poolId, orderCounter++);
+      }
+    }
+  }
+
+  const sections: ResolvedRenderSection[] = [];
+  let runningQNum = 1;
+  let totalMarks = 0;
+
+  for (const sectionId of SECTION_ORDER) {
+    const bpSec = blueprint.sections.find((s) => s.id === sectionId);
+    const rawItems = input.customItems
+      .map((item, originalIdx) => ({ item, originalIdx }))
+      .filter(({ item }) => item.section === sectionId)
+      .sort((a, b) => {
+        const oa = poolOrderMap.get(a.item.poolId) ?? 999;
+        const ob = poolOrderMap.get(b.item.poolId) ?? 999;
+        return oa !== ob ? oa - ob : a.originalIdx - b.originalIdx;
+      });
+
+    if (rawItems.length === 0) continue;
+
+    const resolvedItems: ResolvedRenderItem[] = [];
+    let sectionMarks = 0;
+
+    rawItems.forEach(({ item }, idx) => {
+      const pool = bank.pools[item.poolId] ?? [];
+      const question = pool.find((q) => q.id === item.questionId);
+      if (!question) return;
+
+      const span =
+        item.format === 'matching_table' &&
+        question.matchingTable &&
+        question.matchingTable.leftItems.length > 0
+          ? question.matchingTable.leftItems.length
+          : 1;
+
+      const questionNumbers = Array.from({ length: span }, (_, i) => runningQNum + i);
+      runningQNum += span;
+
+      const itemMarks =
+        item.marks > 0 ? item.marks : span > 1 ? span : (bpSec?.marksPerQuestion ?? 1);
+      sectionMarks += itemMarks;
+
+      const subGroupHeading =
+        sectionId === 'A' ? CUSTOM_SUBGROUP_HEADINGS[item.format] : undefined;
+
+      const syntheticSlot: PaperSlotSpec = {
+        slotKey: `custom_${sectionId}_${idx}_${item.questionId}`,
+        questionNumbers,
+        label:
+          questionNumbers.length === 1
+            ? `પ્રશ્ન ${questionNumbers[0]}`
+            : `પ્રશ્ન ${questionNumbers[0]} થી ${questionNumbers[questionNumbers.length - 1]}`,
+        section: sectionId,
+        subGroupHeading,
+        poolId: item.poolId,
+        format: item.format,
+        marks: itemMarks,
+      };
+
+      resolvedItems.push({
+        slot: syntheticSlot,
+        question,
+        subGroupHeading,
+      });
+    });
+
+    if (resolvedItems.length === 0) continue;
+
+    totalMarks += sectionMarks;
+    sections.push({
+      id: sectionId,
+      title: bpSec?.title ?? CUSTOM_SECTION_TITLES[sectionId],
+      marksBadge: `[${sectionMarks}]`,
+      instruction: getCustomSectionInstruction(sectionId, sectionMarks),
+      marksPerQuestion: bpSec?.marksPerQuestion ?? 1,
+      sectionMarks,
+      items: resolvedItems,
+    });
+  }
+
+  const questionCount = Math.max(0, runningQNum - 1);
+  const generalInstructions = [
+    `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
+    `(2) બધા જ પ્રશ્નોના જવાબ સ્પષ્ટ અને સુવાચ્ય અક્ષરે લખો.`,
+    `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
+  ];
+
+  return {
+    mode: 'custom_marks',
+    totalMarks,
+    questionCount,
+    generalInstructions,
+    sections,
+  };
 }
 
 export function formatSlotNumberLabel(slot: PaperSlotSpec): string {
@@ -47,6 +273,7 @@ export function formatSubjectDisplayTitle(blueprint: PaperBlueprint): string {
   return `${blueprint.subjectNameGu} (${blueprint.subjectCode})`;
 }
 
+// Note: Intentionally NEVER prints question.chapterName — chapters are selector-only.
 export function formatQuestionPrompt(
   slot: PaperSlotSpec,
   question: PaperQuestionItem,
@@ -67,25 +294,22 @@ export function formatQuestionPrompt(
   return base;
 }
 
-function pt(val: number): number {
-  return val * SCALE;
-}
-
-function setFont(
+function setFontScaled(
   ctx: CanvasRenderingContext2D,
+  scale: number,
   sizePt: number,
   weight: 400 | 500 | 600 | 700 | 800 = 400
 ): void {
-  ctx.font = `${weight} ${sizePt * SCALE}px ${FONT_FAMILY}`;
+  ctx.font = `${weight} ${sizePt * scale}px ${FONT_FAMILY}`;
 }
 
-async function ensureAnekGujaratiFontLoaded(): Promise<void> {
+async function ensureAnekGujaratiFontLoaded(scale: number): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
     await Promise.all([
-      document.fonts.load(`400 ${BODY_PT * SCALE}px "Anek Gujarati"`),
-      document.fonts.load(`600 ${BODY_PT * SCALE}px "Anek Gujarati"`),
-      document.fonts.load(`700 ${BODY_PT * SCALE}px "Anek Gujarati"`),
+      document.fonts.load(`400 ${BODY_PT * scale}px "Anek Gujarati"`),
+      document.fonts.load(`600 ${BODY_PT * scale}px "Anek Gujarati"`),
+      document.fonts.load(`700 ${BODY_PT * scale}px "Anek Gujarati"`),
     ]);
     await document.fonts.ready;
   } catch {
@@ -93,12 +317,13 @@ async function ensureAnekGujaratiFontLoaded(): Promise<void> {
   }
 }
 
-function wrapText(
+function wrapTextScaled(
   ctx: CanvasRenderingContext2D,
+  scale: number,
   text: string,
   maxWidthPt: number
 ): string[] {
-  const maxWidthPx = pt(maxWidthPt);
+  const maxWidthPx = maxWidthPt * scale;
   const paragraphs = text.replace(/\r\n/g, '\n').split('\n');
   const lines: string[] = [];
 
@@ -168,17 +393,20 @@ interface McqLayout {
 
 function measureMcqLayout(
   ctx: CanvasRenderingContext2D,
+  scale: number,
   options: string[],
   indentPt: number
 ): McqLayout {
-  setFont(ctx, BODY_PT, 400);
+  setFontScaled(ctx, scale, BODY_PT, 400);
   const labels = ['(A)', '(B)', '(C)', '(D)'];
-  const formatted = options.slice(0, 4).map((opt, idx) => `${labels[idx] ?? `(${idx + 1})`} ${opt}`);
+  const formatted = options
+    .slice(0, 4)
+    .map((opt, idx) => `${labels[idx] ?? `(${idx + 1})`} ${opt}`);
   const availW = CONTENT_W - indentPt;
 
   if (formatted.length === 4) {
     const col4 = (availW - 18) / 4;
-    const fits4 = formatted.every((f) => ctx.measureText(f).width <= pt(col4));
+    const fits4 = formatted.every((f) => ctx.measureText(f).width <= col4 * scale);
     if (fits4) {
       return {
         mode: '1row',
@@ -189,7 +417,7 @@ function measureMcqLayout(
     }
 
     const col2 = (availW - 12) / 2;
-    const fits2 = formatted.every((f) => ctx.measureText(f).width <= pt(col2));
+    const fits2 = formatted.every((f) => ctx.measureText(f).width <= col2 * scale);
     if (fits2) {
       return {
         mode: '2row',
@@ -205,7 +433,7 @@ function measureMcqLayout(
 
   let totalLines = 0;
   for (const item of formatted) {
-    totalLines += wrapText(ctx, item, availW).length;
+    totalLines += wrapTextScaled(ctx, scale, item, availW).length;
   }
   return {
     mode: '4row',
@@ -235,6 +463,7 @@ function formatLeftMatchCell(raw: string, qNum?: number): string {
 
 function measureMatchingTable(
   ctx: CanvasRenderingContext2D,
+  scale: number,
   slot: PaperSlotSpec,
   table: PaperMatchingTable,
   indentPt: number
@@ -246,7 +475,7 @@ function measureMatchingTable(
   const padY = 3;
   const rowCount = Math.max(table.leftItems.length, table.rightItems.length);
 
-  setFont(ctx, BODY_PT, 400);
+  setFontScaled(ctx, scale, BODY_PT, 400);
   const leftLines: string[][] = [];
   const rightLines: string[][] = [];
   const rowHeights: number[] = [];
@@ -256,8 +485,8 @@ function measureMatchingTable(
     const lText = formatLeftMatchCell(lRaw, slot.questionNumbers[i]);
     const rObj = table.rightItems[i];
     const rText = rObj ? `${rObj.label} ${rObj.text}`.trim() : '';
-    const lWrapped = lText ? wrapText(ctx, lText, leftColW - padX * 2) : [''];
-    const rWrapped = rText ? wrapText(ctx, rText, rightColW - padX * 2) : [''];
+    const lWrapped = lText ? wrapTextScaled(ctx, scale, lText, leftColW - padX * 2) : [''];
+    const rWrapped = rText ? wrapTextScaled(ctx, scale, rText, rightColW - padX * 2) : [''];
     leftLines.push(lWrapped);
     rightLines.push(rWrapped);
     const maxLines = Math.max(lWrapped.length, rWrapped.length, 1);
@@ -278,6 +507,7 @@ interface MeasuredDataTable {
 
 function measureDataTable(
   ctx: CanvasRenderingContext2D,
+  scale: number,
   table: PaperDataTable,
   indentPt: number
 ): MeasuredDataTable {
@@ -296,12 +526,12 @@ function measureDataTable(
   const rowHeights: number[] = [];
 
   allRows.forEach((row, rIdx) => {
-    setFont(ctx, BODY_PT, rIdx === 0 ? 700 : 400);
+    setFontScaled(ctx, scale, BODY_PT, rIdx === 0 ? 700 : 400);
     const wrappedRow: string[][] = [];
     let maxLines = 1;
     for (let c = 0; c < numCols; c++) {
       const txt = row[c] ?? '';
-      const lines = wrapText(ctx, txt, Math.max(24, colWidths[c] - padX * 2));
+      const lines = wrapTextScaled(ctx, scale, txt, Math.max(24, colWidths[c] - padX * 2));
       wrappedRow.push(lines);
       if (lines.length > maxLines) maxLines = lines.length;
     }
@@ -318,22 +548,32 @@ function measureDataTable(
 }
 
 class A4CanvasPager {
+  readonly scale: number;
+  readonly canvasW: number;
+  readonly canvasH: number;
   pages: HTMLCanvasElement[] = [];
   ctx!: CanvasRenderingContext2D;
   y = MARGIN_TOP;
 
-  constructor() {
+  constructor(scale = PDF_SCALE) {
+    this.scale = scale;
+    this.canvasW = Math.round(A4_WIDTH_PT * scale);
+    this.canvasH = Math.round(A4_HEIGHT_PT * scale);
     this.newPage();
+  }
+
+  private pt(val: number): number {
+    return val * this.scale;
   }
 
   newPage(): void {
     const canvas = document.createElement('canvas');
-    canvas.width = CANVAS_W;
-    canvas.height = CANVAS_H;
+    canvas.width = this.canvasW;
+    canvas.height = this.canvasH;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context unavailable');
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.fillRect(0, 0, this.canvasW, this.canvasH);
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#0F172A';
     this.pages.push(canvas);
@@ -357,14 +597,18 @@ class A4CanvasPager {
     align: CanvasTextAlign = 'left'
   ): void {
     const ctx = this.ctx;
-    setFont(ctx, sizePt, weight);
+    setFontScaled(ctx, this.scale, sizePt, weight);
     ctx.fillStyle = color;
     ctx.textAlign = align;
-    ctx.fillText(text, pt(xPt), pt(yPt));
+    ctx.fillText(text, this.pt(xPt), this.pt(yPt));
     ctx.textAlign = 'left';
   }
 
-  drawHeader(blueprint: PaperBlueprint, metadata: PaperMetadata): void {
+  drawHeader(
+    blueprint: PaperBlueprint,
+    metadata: PaperMetadata,
+    resolvedMarks: number
+  ): void {
     const ctx = this.ctx;
     const schoolName =
       metadata.schoolName.trim() ||
@@ -374,12 +618,12 @@ class A4CanvasPager {
     const subjectLine = `વિષય : ${formatSubjectDisplayTitle(blueprint)}`;
     const dateLine = `તારીખ : ${formatDateDisplay(metadata.examDate)}`;
     const timeLine = `સમય : ${metadata.examTime.trim() || blueprint.defaultTime}`;
-    const marksLine = `કુલ ગુણ : ${metadata.totalMarks.trim() || blueprint.totalMarks}`;
+    const marksLine = `કુલ ગુણ : ${resolvedMarks}`;
 
-    setFont(ctx, 13, 700);
-    const schoolLines = wrapText(ctx, schoolName, CONTENT_W - 20);
-    setFont(ctx, 11.5, 700);
-    const examLines = wrapText(ctx, examName, CONTENT_W - 20);
+    setFontScaled(ctx, this.scale, 13, 700);
+    const schoolLines = wrapTextScaled(ctx, this.scale, schoolName, CONTENT_W - 20);
+    setFontScaled(ctx, this.scale, 11.5, 700);
+    const examLines = wrapTextScaled(ctx, this.scale, examName, CONTENT_W - 20);
 
     const boxTop = this.y;
     const padY = 6;
@@ -392,10 +636,15 @@ class A4CanvasPager {
       padY;
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(pt(MARGIN_X), pt(boxTop), pt(CONTENT_W), pt(headerContentH));
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(headerContentH));
     ctx.strokeStyle = '#0F172A';
-    ctx.lineWidth = pt(1.1);
-    ctx.strokeRect(pt(MARGIN_X), pt(boxTop), pt(CONTENT_W), pt(headerContentH));
+    ctx.lineWidth = this.pt(1.1);
+    ctx.strokeRect(
+      this.pt(MARGIN_X),
+      this.pt(boxTop),
+      this.pt(CONTENT_W),
+      this.pt(headerContentH)
+    );
 
     let cy = boxTop + padY;
     for (const line of schoolLines) {
@@ -409,19 +658,35 @@ class A4CanvasPager {
 
     cy += 2;
     ctx.beginPath();
-    ctx.moveTo(pt(MARGIN_X + 6), pt(cy));
-    ctx.lineTo(pt(A4_WIDTH_PT - MARGIN_X - 6), pt(cy));
+    ctx.moveTo(this.pt(MARGIN_X + 6), this.pt(cy));
+    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X - 6), this.pt(cy));
     ctx.strokeStyle = '#64748B';
-    ctx.lineWidth = pt(0.6);
+    ctx.lineWidth = this.pt(0.6);
     ctx.stroke();
     cy += 4;
 
     this.drawTextLine(subjectLine, MARGIN_X + 8, cy, BODY_PT, 700, '#0F172A', 'left');
-    this.drawTextLine(marksLine, A4_WIDTH_PT - MARGIN_X - 8, cy, BODY_PT, 700, '#0F172A', 'right');
+    this.drawTextLine(
+      marksLine,
+      A4_WIDTH_PT - MARGIN_X - 8,
+      cy,
+      BODY_PT,
+      700,
+      '#0F172A',
+      'right'
+    );
     cy += BODY_LINE_H;
 
     this.drawTextLine(dateLine, MARGIN_X + 8, cy, BODY_PT, 600, '#0F172A', 'left');
-    this.drawTextLine(timeLine, A4_WIDTH_PT - MARGIN_X - 8, cy, BODY_PT, 600, '#0F172A', 'right');
+    this.drawTextLine(
+      timeLine,
+      A4_WIDTH_PT - MARGIN_X - 8,
+      cy,
+      BODY_PT,
+      600,
+      '#0F172A',
+      'right'
+    );
 
     this.y = boxTop + headerContentH + 6;
   }
@@ -429,9 +694,11 @@ class A4CanvasPager {
   drawGeneralInstructions(instructions: string[]): void {
     if (instructions.length === 0) return;
     const ctx = this.ctx;
-    setFont(ctx, BODY_PT, 400);
+    setFontScaled(ctx, this.scale, BODY_PT, 400);
 
-    const wrappedBullets = instructions.map((inst) => wrapText(ctx, inst, CONTENT_W - 14));
+    const wrappedBullets = instructions.map((inst) =>
+      wrapTextScaled(ctx, this.scale, inst, CONTENT_W - 14)
+    );
     const totalLines = wrappedBullets.reduce((acc, lines) => acc + lines.length, 0);
     const boxH = 5 + BODY_LINE_H + totalLines * (BODY_LINE_H - 0.6) + 5;
 
@@ -439,10 +706,10 @@ class A4CanvasPager {
     const boxTop = this.y;
 
     ctx.fillStyle = '#F8FAFC';
-    ctx.fillRect(pt(MARGIN_X), pt(boxTop), pt(CONTENT_W), pt(boxH));
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
     ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = pt(0.6);
-    ctx.strokeRect(pt(MARGIN_X), pt(boxTop), pt(CONTENT_W), pt(boxH));
+    ctx.lineWidth = this.pt(0.6);
+    ctx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
 
     let cy = boxTop + 5;
     this.drawTextLine('સૂચનાઓ :', MARGIN_X + 7, cy, BODY_PT, 700, '#0F172A');
@@ -458,24 +725,26 @@ class A4CanvasPager {
     this.y = boxTop + boxH + 7;
   }
 
-  drawSectionHeader(section: PaperSectionSpec): void {
+  drawSectionHeader(
+    section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>
+  ): void {
     const ctx = this.ctx;
-    setFont(ctx, BODY_PT, 600);
-    const instLines = wrapText(ctx, section.instruction, CONTENT_W - 4);
+    setFontScaled(ctx, this.scale, BODY_PT, 600);
+    const instLines = wrapTextScaled(ctx, this.scale, section.instruction, CONTENT_W - 4);
     const bannerH = 19;
     const totalNeeded = bannerH + 4 + instLines.length * BODY_LINE_H + 38;
     this.ensureSpace(totalNeeded);
 
     const top = this.y;
     ctx.fillStyle = '#F1F5F9';
-    ctx.fillRect(pt(MARGIN_X), pt(top), pt(CONTENT_W), pt(bannerH));
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
     ctx.strokeStyle = '#334155';
-    ctx.lineWidth = pt(0.8);
+    ctx.lineWidth = this.pt(0.8);
     ctx.beginPath();
-    ctx.moveTo(pt(MARGIN_X), pt(top));
-    ctx.lineTo(pt(A4_WIDTH_PT - MARGIN_X), pt(top));
-    ctx.moveTo(pt(MARGIN_X), pt(top + bannerH));
-    ctx.lineTo(pt(A4_WIDTH_PT - MARGIN_X), pt(top + bannerH));
+    ctx.moveTo(this.pt(MARGIN_X), this.pt(top));
+    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
+    ctx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
+    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
     ctx.stroke();
 
     this.drawTextLine(section.title, A4_WIDTH_PT / 2, top + 3.5, 11.5, 700, '#0F172A', 'center');
@@ -499,8 +768,8 @@ class A4CanvasPager {
 
   drawGroupHeading(heading: string): void {
     const ctx = this.ctx;
-    setFont(ctx, BODY_PT, 700);
-    const lines = wrapText(ctx, heading, CONTENT_W - 4);
+    setFontScaled(ctx, this.scale, BODY_PT, 700);
+    const lines = wrapTextScaled(ctx, this.scale, heading, CONTENT_W - 4);
     this.ensureSpace(lines.length * BODY_LINE_H + 34);
     this.y += 3;
     for (const line of lines) {
@@ -517,50 +786,58 @@ class A4CanvasPager {
   ): void {
     const ctx = this.ctx;
     const prefix = formatSlotNumberLabel(slot);
-    setFont(ctx, BODY_PT, 700);
-    const prefixW = ctx.measureText(prefix).width / SCALE;
+    setFontScaled(ctx, this.scale, BODY_PT, 700);
+    const prefixW = ctx.measureText(prefix).width / this.scale;
     const indentPt = Math.max(22, Math.ceil(prefixW + 5));
     const textW = CONTENT_W - indentPt;
 
     const promptText = formatQuestionPrompt(slot, question, showYearTags);
 
-    setFont(ctx, BODY_PT, 400);
-    const promptLines = wrapText(ctx, promptText, textW);
+    setFontScaled(ctx, this.scale, BODY_PT, 400);
+    const promptLines = wrapTextScaled(ctx, this.scale, promptText, textW);
     let blockH = promptLines.length * BODY_LINE_H;
 
     let mcqLayout: McqLayout | null = null;
     if (question.options && question.options.length > 0 && slot.format === 'mcq') {
-      mcqLayout = measureMcqLayout(ctx, question.options, indentPt);
+      mcqLayout = measureMcqLayout(ctx, this.scale, question.options, indentPt);
       blockH += mcqLayout.heightPt + 1.5;
     }
 
     let matchingMeasured: MeasuredMatchingTable | null = null;
     if (question.matchingTable) {
-      matchingMeasured = measureMatchingTable(ctx, slot, question.matchingTable, indentPt);
+      matchingMeasured = measureMatchingTable(
+        ctx,
+        this.scale,
+        slot,
+        question.matchingTable,
+        indentPt
+      );
       blockH += matchingMeasured.totalH + 2;
     }
 
     let dataTableMeasured: MeasuredDataTable | null = null;
     if (question.dataTable && question.dataTable.rows.length > 0) {
-      dataTableMeasured = measureDataTable(ctx, question.dataTable, indentPt);
+      dataTableMeasured = measureDataTable(ctx, this.scale, question.dataTable, indentPt);
       blockH += dataTableMeasured.totalH + 3;
     }
 
     let subItemTwoCol = false;
     let wrappedSubItems: string[][] = [];
     if (question.subItems && question.subItems.length > 0) {
-      setFont(ctx, BODY_PT, 400);
+      setFontScaled(ctx, this.scale, BODY_PT, 400);
       const halfW = (textW - 12) / 2;
       const canTwoCol =
         question.subItems.length >= 2 &&
         question.subItems.length <= 6 &&
-        question.subItems.every((s) => ctx.measureText(s).width <= pt(halfW));
+        question.subItems.every((s) => ctx.measureText(s).width <= this.pt(halfW));
       if (canTwoCol) {
         subItemTwoCol = true;
         const rowsCount = Math.ceil(question.subItems.length / 2);
         blockH += rowsCount * BODY_LINE_H + 1.5;
       } else {
-        wrappedSubItems = question.subItems.map((s) => wrapText(ctx, s, textW - 8));
+        wrappedSubItems = question.subItems.map((s) =>
+          wrapTextScaled(ctx, this.scale, s, textW - 8)
+        );
         blockH +=
           wrappedSubItems.reduce((acc, ls) => acc + ls.length, 0) * BODY_LINE_H + 1.5;
       }
@@ -593,9 +870,9 @@ class A4CanvasPager {
           this.y += BODY_LINE_H;
         }
       } else {
-        setFont(ctx, BODY_PT, 400);
+        setFontScaled(ctx, this.scale, BODY_PT, 400);
         for (const row of mcqLayout.rows) {
-          const lines = wrapText(ctx, row[0], CONTENT_W - indentPt);
+          const lines = wrapTextScaled(ctx, this.scale, row[0], CONTENT_W - indentPt);
           for (const line of lines) {
             this.drawTextLine(line, MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
             this.y += BODY_LINE_H;
@@ -664,15 +941,20 @@ class A4CanvasPager {
     const padY = 3;
 
     ctx.fillStyle = '#F1F5F9';
-    ctx.fillRect(pt(x0), pt(this.y), pt(totalW), pt(measured.headerH));
+    ctx.fillRect(this.pt(x0), this.pt(this.y), this.pt(totalW), this.pt(measured.headerH));
     ctx.strokeStyle = '#334155';
-    ctx.lineWidth = pt(0.65);
-    ctx.strokeRect(pt(x0), pt(this.y), pt(measured.leftColW), pt(measured.headerH));
+    ctx.lineWidth = this.pt(0.65);
     ctx.strokeRect(
-      pt(x0 + measured.leftColW),
-      pt(this.y),
-      pt(measured.rightColW),
-      pt(measured.headerH)
+      this.pt(x0),
+      this.pt(this.y),
+      this.pt(measured.leftColW),
+      this.pt(measured.headerH)
+    );
+    ctx.strokeRect(
+      this.pt(x0 + measured.leftColW),
+      this.pt(this.y),
+      this.pt(measured.rightColW),
+      this.pt(measured.headerH)
     );
 
     this.drawTextLine(
@@ -698,9 +980,14 @@ class A4CanvasPager {
     for (let r = 0; r < measured.rowHeights.length; r++) {
       const rh = measured.rowHeights[r];
       ctx.strokeStyle = '#475569';
-      ctx.lineWidth = pt(0.55);
-      ctx.strokeRect(pt(x0), pt(this.y), pt(measured.leftColW), pt(rh));
-      ctx.strokeRect(pt(x0 + measured.leftColW), pt(this.y), pt(measured.rightColW), pt(rh));
+      ctx.lineWidth = this.pt(0.55);
+      ctx.strokeRect(this.pt(x0), this.pt(this.y), this.pt(measured.leftColW), this.pt(rh));
+      ctx.strokeRect(
+        this.pt(x0 + measured.leftColW),
+        this.pt(this.y),
+        this.pt(measured.rightColW),
+        this.pt(rh)
+      );
 
       let ly = this.y + padY;
       for (const line of measured.leftLines[r]) {
@@ -732,11 +1019,11 @@ class A4CanvasPager {
         const cw = measured.colWidths[cIdx];
         if (rIdx === 0 || cIdx === 0) {
           ctx.fillStyle = '#F8FAFC';
-          ctx.fillRect(pt(cx), pt(this.y), pt(cw), pt(rh));
+          ctx.fillRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
         }
         ctx.strokeStyle = '#475569';
-        ctx.lineWidth = pt(0.55);
-        ctx.strokeRect(pt(cx), pt(this.y), pt(cw), pt(rh));
+        ctx.lineWidth = this.pt(0.55);
+        ctx.strokeRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
 
         let ly = this.y + padY;
         const align: CanvasTextAlign = cIdx === 0 ? 'left' : 'center';
@@ -760,56 +1047,94 @@ class A4CanvasPager {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.strokeStyle = '#CBD5E1';
-      ctx.lineWidth = pt(0.5);
+      ctx.lineWidth = this.pt(0.5);
       ctx.beginPath();
-      ctx.moveTo(pt(MARGIN_X), pt(FOOTER_Y - 4));
-      ctx.lineTo(pt(A4_WIDTH_PT - MARGIN_X), pt(FOOTER_Y - 4));
+      ctx.moveTo(this.pt(MARGIN_X), this.pt(FOOTER_Y - 4));
+      ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(FOOTER_Y - 4));
       ctx.stroke();
 
-      setFont(ctx, 9, 500);
+      setFontScaled(ctx, this.scale, 9, 500);
       ctx.fillStyle = '#64748B';
       ctx.textBaseline = 'top';
       ctx.textAlign = 'left';
-      ctx.fillText(leftNote.slice(0, 68), pt(MARGIN_X), pt(FOOTER_Y));
+      ctx.fillText(leftNote.slice(0, 68), this.pt(MARGIN_X), this.pt(FOOTER_Y));
       ctx.textAlign = 'right';
-      ctx.fillText(`પૃષ્ઠ ${idx + 1} / ${total}`, pt(A4_WIDTH_PT - MARGIN_X), pt(FOOTER_Y));
+      ctx.fillText(
+        `પૃષ્ઠ ${idx + 1} / ${total}`,
+        this.pt(A4_WIDTH_PT - MARGIN_X),
+        this.pt(FOOTER_Y)
+      );
       ctx.textAlign = 'left';
     });
   }
 }
 
-export async function generatePaperPdfDocument(
+async function renderPaperToCanvases(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
-  selections: Record<string, string>,
-  metadata: PaperMetadata
-): Promise<GeneratedPaperPdfResult> {
-  await ensureAnekGujaratiFontLoaded();
+  input: PaperBuildInput,
+  metadata: PaperMetadata,
+  scale: number
+): Promise<{ pager: A4CanvasPager; plan: ResolvedPaperPlan }> {
+  await ensureAnekGujaratiFontLoaded(scale);
+  const plan = resolvePaperLayout(blueprint, bank, input);
 
-  const pager = new A4CanvasPager();
-  pager.drawHeader(blueprint, metadata);
-  pager.drawGeneralInstructions(blueprint.generalInstructions);
+  const pager = new A4CanvasPager(scale);
+  pager.drawHeader(blueprint, metadata, plan.totalMarks);
+  pager.drawGeneralInstructions(plan.generalInstructions);
 
-  for (const section of blueprint.sections) {
+  for (const section of plan.sections) {
     pager.drawSectionHeader(section);
     let lastGroupHeading = '';
 
-    for (const slot of section.slots) {
-      if (slot.subGroupHeading && slot.subGroupHeading !== lastGroupHeading) {
-        pager.drawGroupHeading(slot.subGroupHeading);
-        lastGroupHeading = slot.subGroupHeading;
+    for (const item of section.items) {
+      if (item.subGroupHeading && item.subGroupHeading !== lastGroupHeading) {
+        pager.drawGroupHeading(item.subGroupHeading);
+        lastGroupHeading = item.subGroupHeading;
       }
-
-      const pool = bank.pools[slot.poolId] ?? [];
-      const selectedId = selections[slot.slotKey];
-      const question = pool.find((q) => q.id === selectedId) ?? pool[0];
-      if (!question) continue;
-
-      pager.drawSlotQuestion(slot, question, Boolean(metadata.showYearTags));
+      pager.drawSlotQuestion(item.slot, item.question, Boolean(metadata.showYearTags));
     }
   }
 
   pager.stampFooters(blueprint, metadata);
+  return { pager, plan };
+}
+
+export async function renderPaperPreviewPages(
+  blueprint: PaperBlueprint,
+  bank: SubjectPaperBank,
+  input: PaperBuildInput,
+  metadata: PaperMetadata
+): Promise<RenderedPaperPreviewResult> {
+  const { pager, plan } = await renderPaperToCanvases(
+    blueprint,
+    bank,
+    input,
+    metadata,
+    PREVIEW_SCALE
+  );
+  const pageDataUrls = pager.pages.map((canvas) => canvas.toDataURL('image/jpeg', 0.88));
+  return {
+    pageDataUrls,
+    pageCount: pager.pages.length,
+    totalMarks: plan.totalMarks,
+    questionCount: plan.questionCount,
+  };
+}
+
+export async function generatePaperPdfDocument(
+  blueprint: PaperBlueprint,
+  bank: SubjectPaperBank,
+  input: PaperBuildInput,
+  metadata: PaperMetadata
+): Promise<GeneratedPaperPdfResult> {
+  const { pager, plan } = await renderPaperToCanvases(
+    blueprint,
+    bank,
+    input,
+    metadata,
+    PDF_SCALE
+  );
 
   const pdf = new jsPDF({
     orientation: 'portrait',
@@ -831,8 +1156,9 @@ export async function generatePaperPdfDocument(
       : blueprint.subjectId === 'science'
         ? 'Std10_Science_11'
         : 'Std10_SocialScience_10';
+  const marksSlug = `${plan.totalMarks}M`;
   const examSlug = sanitizeFileName(metadata.examName || 'Paper');
-  const fileName = `${subjectSlug}_${examSlug || 'Paper'}_${stamp}.pdf`;
+  const fileName = `${subjectSlug}_${marksSlug}_${examSlug || 'Paper'}_${stamp}.pdf`;
 
   const dataUrl = pdf.output('datauristring');
   const blob = pdf.output('blob');
@@ -840,6 +1166,8 @@ export async function generatePaperPdfDocument(
   return {
     fileName,
     pageCount: pager.pages.length,
+    totalMarks: plan.totalMarks,
+    questionCount: plan.questionCount,
     dataUrl,
     blob,
   };
@@ -860,10 +1188,10 @@ function triggerBrowserDownload(blob: Blob, fileName: string): void {
 export async function downloadGeneratedPaperPdf(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
-  selections: Record<string, string>,
+  input: PaperBuildInput,
   metadata: PaperMetadata
 ): Promise<{ fileName: string; pageCount: number }> {
-  const res = await generatePaperPdfDocument(blueprint, bank, selections, metadata);
+  const res = await generatePaperPdfDocument(blueprint, bank, input, metadata);
   if (typeof window !== 'undefined' && window.AndroidBridge?.saveExportedFile) {
     window.AndroidBridge.saveExportedFile(res.fileName, res.dataUrl);
   } else {
@@ -875,15 +1203,15 @@ export async function downloadGeneratedPaperPdf(
 export async function shareGeneratedPaperPdfOnWhatsApp(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
-  selections: Record<string, string>,
+  input: PaperBuildInput,
   metadata: PaperMetadata
 ): Promise<{ fileName: string; pageCount: number }> {
-  const res = await generatePaperPdfDocument(blueprint, bank, selections, metadata);
+  const res = await generatePaperPdfDocument(blueprint, bank, input, metadata);
   const subjectTitle = formatSubjectDisplayTitle(blueprint);
   const message = [
-    metadata.schoolName.trim() || 'ધોરણ 10 બોર્ડ પેપર',
+    metadata.schoolName.trim() || 'ધોરણ 10 પેપર',
     `${subjectTitle}${metadata.examName.trim() ? ` — ${metadata.examName.trim()}` : ''}`,
-    `કુલ ગુણ : ${metadata.totalMarks.trim() || blueprint.totalMarks} | સમય : ${metadata.examTime.trim() || blueprint.defaultTime}`,
+    `કુલ ગુણ : ${res.totalMarks} | સમય : ${metadata.examTime.trim() || blueprint.defaultTime}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -919,10 +1247,10 @@ export async function shareGeneratedPaperPdfOnWhatsApp(
 export async function printGeneratedPaperPdf(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
-  selections: Record<string, string>,
+  input: PaperBuildInput,
   metadata: PaperMetadata
 ): Promise<{ fileName: string; pageCount: number }> {
-  const res = await generatePaperPdfDocument(blueprint, bank, selections, metadata);
+  const res = await generatePaperPdfDocument(blueprint, bank, input, metadata);
   const jobName = `${formatSubjectDisplayTitle(blueprint)} - ${metadata.examName.trim() || 'Paper'}`;
 
   if (typeof window !== 'undefined' && window.AndroidBridge?.printPdfDocument) {

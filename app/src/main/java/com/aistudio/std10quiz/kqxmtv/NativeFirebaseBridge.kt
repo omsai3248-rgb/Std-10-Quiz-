@@ -3377,6 +3377,131 @@ class NativeFirebaseBridge(
     }
 
     @JavascriptInterface
+    fun fetchGeneratedPapers(callId: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Native Firebase is not initialized.")
+            return
+        }
+        val uid = auth?.currentUser?.uid.orEmpty()
+        if (uid.isBlank()) {
+            resolveCallError(callId, "Please sign in first.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val snap = localDb.collection("generated_papers")
+                    .whereEqualTo("userId", uid)
+                    .get()
+                    .awaitResult()
+                val arr = JSONArray()
+                snap.documents.forEach { doc ->
+                    val createdMs = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                    val updatedMs = doc.getTimestamp("updatedAt")?.toDate()?.time ?: createdMs
+                    arr.put(
+                        JSONObject().apply {
+                            put("id", doc.id)
+                            put("userId", doc.getString("userId").orEmpty())
+                            put("subjectId", doc.getString("subjectId") ?: "maths")
+                            put("mode", doc.getString("mode") ?: "board_80")
+                            put("totalMarks", (doc.getLong("totalMarks") ?: 80L).toInt())
+                            put("questionCount", (doc.getLong("questionCount") ?: 0L).toInt())
+                            put("schoolName", doc.getString("schoolName").orEmpty())
+                            put("examName", doc.getString("examName").orEmpty())
+                            put("examDate", doc.getString("examDate").orEmpty())
+                            put("examTime", doc.getString("examTime").orEmpty())
+                            put("showYearTags", doc.getBoolean("showYearTags") == true)
+                            put("payloadJson", doc.getString("payloadJson") ?: "{}")
+                            put("createdAtMs", createdMs)
+                            put("updatedAtMs", updatedMs)
+                        }
+                    )
+                }
+                resolveCallSuccess(callId, arr.toString())
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.LIST, "generated_papers")
+                resolveCallError(callId, e.localizedMessage ?: "Failed to load saved papers")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun saveGeneratedPaper(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Native Firebase is not initialized.")
+            return
+        }
+        val uid = auth?.currentUser?.uid.orEmpty()
+        if (uid.isBlank()) {
+            resolveCallError(callId, "Please sign in first.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val obj = JSONObject(payloadJson)
+                val paperId = obj.optString("id", "").trim()
+                    .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                    .ifBlank { "paper_${System.currentTimeMillis()}" }
+                val isUpdate = obj.optBoolean("isUpdate", false)
+                val ref = localDb.collection("generated_papers").document(paperId)
+
+                val data = hashMapOf<String, Any>(
+                    "userId" to uid,
+                    "subjectId" to obj.optString("subjectId", "maths"),
+                    "mode" to obj.optString("mode", "board_80"),
+                    "totalMarks" to obj.optInt("totalMarks", 80).coerceIn(1, 250),
+                    "questionCount" to obj.optInt("questionCount", 1).coerceIn(1, 150),
+                    "schoolName" to obj.optString("schoolName", "").take(140),
+                    "examName" to obj.optString("examName", "").take(100),
+                    "examDate" to obj.optString("examDate", "").take(32),
+                    "examTime" to obj.optString("examTime", "").take(40),
+                    "showYearTags" to obj.optBoolean("showYearTags", false),
+                    "payloadJson" to obj.optString("payloadJson", "{}").take(40000),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+
+                if (isUpdate) {
+                    ref.update(data).awaitResult()
+                } else {
+                    data["createdAt"] = FieldValue.serverTimestamp()
+                    ref.set(data).awaitResult()
+                }
+                resolveCallSuccess(callId, JSONObject().put("id", paperId).toString())
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.WRITE, "generated_papers")
+                resolveCallError(callId, e.localizedMessage ?: "Failed to save paper")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun deleteGeneratedPaper(callId: String, paperIdRaw: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Native Firebase is not initialized.")
+            return
+        }
+        val uid = auth?.currentUser?.uid.orEmpty()
+        if (uid.isBlank()) {
+            resolveCallError(callId, "Please sign in first.")
+            return
+        }
+        val paperId = paperIdRaw.trim()
+        if (paperId.isBlank()) {
+            resolveCallError(callId, "Invalid paper id")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            val ref = localDb.collection("generated_papers").document(paperId)
+            try {
+                ref.delete().awaitResult()
+                resolveCallSuccess(callId, "true")
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.DELETE, ref.path)
+                resolveCallError(callId, e.localizedMessage ?: "Failed to delete paper")
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun updateStudentSubjectAccess(callId: String, payloadJson: String) {
         val localDb = db ?: run {
             resolveCallError(callId, "Native Firebase is not initialized.")

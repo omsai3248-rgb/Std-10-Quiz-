@@ -1,10 +1,12 @@
 import { loadSubjectWithChapters } from '../curriculum/std10Curriculum';
 import type { QuizChapter, QuizQuestion } from '../../types/models';
+import { getChapterNameForPool } from './chapterMap';
 import { PAPER_BLUEPRINTS } from './paperBlueprints';
 import type { PaperQuestionItem, PaperSubjectId, SubjectPaperBank } from './types';
 
 export * from './types';
 export * from './paperBlueprints';
+export * from './chapterMap';
 
 const bankCache: Partial<Record<PaperSubjectId, SubjectPaperBank>> = {};
 
@@ -128,9 +130,19 @@ export async function loadSubjectPaperBank(subjectId: PaperSubjectId): Promise<S
     }
   }
 
+  // Attach exact book chapter name to every pool item (displayed ONLY in selector, NEVER in generated paper)
+  const enrichedPools: Record<string, PaperQuestionItem[]> = {};
+  for (const [poolId, items] of Object.entries(pools)) {
+    const chName = getChapterNameForPool(poolId);
+    enrichedPools[poolId] = items.map((item) => ({
+      ...item,
+      chapterName: item.chapterName || chName || undefined,
+    }));
+  }
+
   const bank: SubjectPaperBank = {
     subjectId,
-    pools,
+    pools: enrichedPools,
   };
   bankCache[subjectId] = bank;
   return bank;

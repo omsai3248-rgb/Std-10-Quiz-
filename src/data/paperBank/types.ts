@@ -31,6 +31,8 @@ export interface PaperQuestionItem {
   text: string;
   /** Optional board exam year tag shown in selector picker (e.g. "March-2024") */
   yearTag?: string;
+  /** Chapter name shown ONLY in question picker — NEVER printed inside generated paper */
+  chapterName?: string;
   /** Options for MCQ (4) or Fill-in-the-blank (3) */
   options?: string[];
   /** Sub-items like (i), (ii), (iii), (iv) or 4 map locations for Social Q.54 */
@@ -39,6 +41,17 @@ export interface PaperQuestionItem {
   matchingTable?: PaperMatchingTable;
   /** Frequency/data table payload for Maths Q.45 / Q.51-52 */
   dataTable?: PaperDataTable;
+}
+
+export type PaperMode = 'board_80' | 'custom_marks';
+
+export interface CustomPaperSelectionItem {
+  poolId: string;
+  questionId: string;
+  section: PaperSectionId;
+  format: PaperQuestionFormat;
+  marks: number;
+  subGroupHeading?: string;
 }
 
 export interface PaperSlotSpec {
@@ -97,3 +110,18 @@ export interface SubjectPaperBank {
   subjectId: PaperSubjectId;
   pools: Record<string, PaperQuestionItem[]>;
 }
+
+export interface SavedGeneratedPaper {
+  id: string;
+  userId: string;
+  subjectId: PaperSubjectId;
+  mode: PaperMode;
+  totalMarks: number;
+  questionCount: number;
+  metadata: PaperMetadata;
+  selections: Record<string, string>;
+  customItems: CustomPaperSelectionItem[];
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+

@@ -1737,5 +1737,112 @@ test("paperGeneratorAccess on /students is strictly admin-controlled and cannot 
   );
 });
 
+test("/generated_papers requires Admin or paperGeneratorAccess and enforces strict per-user isolation", async () => {
+  const now = new Date();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "omsai3248@gmail.com",
+    email_verified: true,
+  }).firestore();
+
+  const validPaper = (uid) => ({
+    userId: uid,
+    subjectId: "maths",
+    mode: "custom_marks",
+    totalMarks: 25,
+    questionCount: 12,
+    schoolName: "શ્રી સરસ્વતી વિદ્યાલય",
+    examName: "એકમ કસોટી 1",
+    examDate: "2026-12-06",
+    examTime: "1 કલાક",
+    showYearTags: false,
+    payloadJson: JSON.stringify({ selections: {}, customItems: [] }),
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  // Seed Alice (without paperGeneratorAccess) and Bob (with paperGeneratorAccess)
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection("students").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      fullName: "Alice",
+      mobileNumber: "9876543210",
+      email: "alice@example.com",
+      standard: "ધોરણ 10",
+      hasQuizAccess: false,
+      paperGeneratorAccess: false,
+      redeemedCode: "",
+      paymentStatus: "none",
+      totalQuizzesTaken: 0,
+      bestScorePercent: 0,
+      unlockedSubjects: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.collection("students").doc(BOB_UID).set({
+      userId: BOB_UID,
+      fullName: "Bob",
+      mobileNumber: "9876543211",
+      email: "bob@example.com",
+      standard: "ધોરણ 10",
+      hasQuizAccess: false,
+      paperGeneratorAccess: true,
+      redeemedCode: "",
+      paymentStatus: "none",
+      totalQuizzesTaken: 0,
+      bestScorePercent: 0,
+      unlockedSubjects: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  // Alice (paperGeneratorAccess: false) CANNOT create or read generated papers
+  await assertFails(
+    aliceDb.collection("generated_papers").doc("paper_a1").set(validPaper(ALICE_UID))
+  );
+  await assertFails(
+    aliceDb.collection("generated_papers").where("userId", "==", ALICE_UID).get()
+  );
+
+  // Bob (paperGeneratorAccess: true) CAN create, list own, update own, and delete own papers
+  await assertSucceeds(
+    bobDb.collection("generated_papers").doc("paper_b1").set(validPaper(BOB_UID))
+  );
+  await assertSucceeds(
+    bobDb.collection("generated_papers").where("userId", "==", BOB_UID).get()
+  );
+  await assertSucceeds(
+    bobDb.collection("generated_papers").doc("paper_b1").update({
+      examName: "એકમ કસોટી 2",
+      totalMarks: 30,
+      updatedAt: now,
+    })
+  );
+
+  // Bob CANNOT spoof another userId or read Admin's paper
+  await assertFails(
+    bobDb.collection("generated_papers").doc("paper_spoof").set(validPaper(ADMIN_UID))
+  );
+  await assertSucceeds(
+    adminDb.collection("generated_papers").doc("paper_admin1").set(validPaper(ADMIN_UID))
+  );
+  await assertFails(bobDb.collection("generated_papers").doc("paper_admin1").get());
+  await assertFails(bobDb.collection("generated_papers").doc("paper_admin1").delete());
+
+  // Bob CAN delete own paper; Admin CAN delete own paper
+  await assertSucceeds(bobDb.collection("generated_papers").doc("paper_b1").delete());
+  await assertSucceeds(adminDb.collection("generated_papers").doc("paper_admin1").delete());
+});
+
+
 
 

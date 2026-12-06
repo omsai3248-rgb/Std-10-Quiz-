@@ -1114,5 +1114,62 @@ service cloud.firestore {
                                (stockId == request.auth.uid || isSuperAdmin());
       allow delete: if false;
     }
+
+    function hasPaperGeneratorAccess() {
+      return isAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/students/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/students/$(request.auth.uid)).data.paperGeneratorAccess == true
+      );
+    }
+
+    function isValidGeneratedPaper(data) {
+      return data.keys().hasAll([
+               'userId', 'subjectId', 'mode', 'totalMarks', 'questionCount',
+               'schoolName', 'examName', 'examDate', 'examTime', 'showYearTags',
+               'payloadJson', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'subjectId', 'mode', 'totalMarks', 'questionCount',
+               'schoolName', 'examName', 'examDate', 'examTime', 'showYearTags',
+               'payloadJson', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.subjectId in ['maths', 'science', 'social_science'] &&
+             data.mode in ['board_80', 'custom_marks'] &&
+             data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 250 &&
+             data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 150 &&
+             data.schoolName is string && data.schoolName.size() <= 140 &&
+             data.examName is string && data.examName.size() <= 100 &&
+             data.examDate is string && data.examDate.size() <= 32 &&
+             data.examTime is string && data.examTime.size() <= 40 &&
+             data.showYearTags is bool &&
+             data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 40000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Saved Generated Exam Papers (Strictly isolated to Admin or users explicitly granted paperGeneratorAccess)
+    match /generated_papers/{paperId} {
+      allow get, list: if isSignedIn() &&
+                          hasPaperGeneratorAccess() &&
+                          (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paperId) &&
+                       isSignedIn() &&
+                       hasPaperGeneratorAccess() &&
+                       isValidGeneratedPaper(incoming()) &&
+                       incoming().userId == request.auth.uid;
+      allow update: if isValidId(paperId) &&
+                       isSignedIn() &&
+                       hasPaperGeneratorAccess() &&
+                       isValidGeneratedPaper(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(paperId) &&
+                       isSignedIn() &&
+                       hasPaperGeneratorAccess() &&
+                       (existing().userId == request.auth.uid || isAdmin());
+    }
   }
 }

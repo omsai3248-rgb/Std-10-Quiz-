@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -7,12 +7,16 @@ import {
   Download,
   Eye,
   FileText,
+  FolderOpen,
+  Layers,
   Loader2,
   Printer,
   RotateCcw,
+  Save,
   Search,
   Send,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -20,31 +24,45 @@ import {
   PAPER_BLUEPRINTS,
   PAPER_SUBJECT_LIST,
 } from '../data/paperBank/paperBlueprints';
-import { loadSubjectPaperBank } from '../data/paperBank';
+import { getChapterNameForPool, loadSubjectPaperBank } from '../data/paperBank';
 import type {
+  CustomPaperSelectionItem,
   PaperBlueprint,
   PaperMetadata,
-  PaperQuestionItem,
+  PaperMode,
   PaperSectionId,
   PaperSlotSpec,
   PaperSubjectId,
+  SavedGeneratedPaper,
   SubjectPaperBank,
 } from '../data/paperBank/types';
 import {
+  deleteGeneratedPaper,
+  fetchMyGeneratedPapers,
+  loadCachedGeneratedPapers,
+  saveGeneratedPaper,
+} from '../services/generatedPaperRepository';
+import {
   downloadGeneratedPaperPdf,
   formatQuestionPrompt,
-  formatSlotNumberLabel,
   formatSubjectDisplayTitle,
   printGeneratedPaperPdf,
+  resolvePaperLayout,
   shareGeneratedPaperPdfOnWhatsApp,
+  type PaperBuildInput,
 } from '../utils/paperPdfExporter';
+import { PaperCompactPreview } from '../components/PaperCompactPreview';
+import { PaperCustomBuilder } from '../components/PaperCustomBuilder';
+import { PaperSavedList } from '../components/PaperSavedList';
 
 interface PaperGeneratorScreenProps {
+  currentUserId?: string;
   onBack: () => void;
   onNotify?: (message: string, isError?: boolean) => void;
 }
 
 type GeneratorStage = 'subjects' | 'builder' | 'preview';
+type HomeTab = 'create' | 'saved';
 
 const STORAGE_SCHOOL_NAME_KEY = 'std10_paper_gen_school_name_v1';
 const STORAGE_EXAM_NAME_KEY = 'std10_paper_gen_exam_name_v1';
@@ -53,6 +71,7 @@ const EXAM_PRESETS = [
   'પ્રથમ પરીક્ષા',
   'દ્વિતીય પરીક્ષા',
   'પ્રિલિમ પરીક્ષા',
+  'એકમ કસોટી',
   'બોર્ડ પ્રેક્ટિસ પેપર',
 ];
 
@@ -62,21 +81,21 @@ const SUBJECT_ACCENT: Record<
 > = {
   maths: {
     badgeBg: 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200',
-    border: 'border-blue-200 dark:border-blue-900/70 hover:border-blue-500',
+    border: 'border-blue-200 dark:border-blue-900/70',
     iconBg: 'bg-[#1E3A8A] text-white',
-    desc: 'Quick Maths 2027 Book • પ્રશ્ન 1 થી 54 • વિભાગ A, B, C, D',
+    desc: 'Quick Maths 2027 Book • પ્રકરણ 1 થી 14 • વિભાગ A, B, C, D',
   },
   science: {
     badgeBg: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-    border: 'border-emerald-200 dark:border-emerald-900/70 hover:border-emerald-500',
+    border: 'border-emerald-200 dark:border-emerald-900/70',
     iconBg: 'bg-[#047857] text-white',
-    desc: 'Quick Science 2027 Book • પ્રશ્ન 1 થી 54 • વિભાગ A, B, C, D',
+    desc: 'Quick Science 2027 Book • પ્રકરણ 1 થી 13 • વિભાગ A, B, C, D',
   },
   social_science: {
     badgeBg: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-    border: 'border-amber-200 dark:border-amber-900/70 hover:border-amber-500',
+    border: 'border-amber-200 dark:border-amber-900/70',
     iconBg: 'bg-[#B45309] text-white',
-    desc: 'Quick Social Science 2027 Book • પ્રશ્ન 1 થી 54 • નકશા સહિત',
+    desc: 'Quick Social Science 2027 Book • પ્રકરણ 1 થી 21 • નકશા સહિત',
   },
 };
 
@@ -86,12 +105,6 @@ function todayIsoDate(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-}
-
-function formatDateGu(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
-  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
-  return iso.trim() || '____/____/20____';
 }
 
 function loadSavedText(key: string, fallback: string): string {
@@ -110,11 +123,11 @@ function saveText(key: string, val: string): void {
   }
 }
 
-function formatLeftMatchDisplay(raw: string, qNum?: number): string {
-  const clean = raw.trim();
-  if (!clean) return '';
-  if (qNum === undefined || /^\d+\s*[.)]/.test(clean)) return clean;
-  return `${qNum}. ${clean}`;
+function defaultTimeForMarks(marks: number, defaultBoardTime: string): string {
+  if (marks >= 75) return defaultBoardTime;
+  if (marks >= 45) return '2 કલાક';
+  if (marks >= 25) return '1 કલાક';
+  return '45 મિનિટ';
 }
 
 function buildAutoSelections(
@@ -161,17 +174,33 @@ function buildAutoSelections(
 }
 
 export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
+  currentUserId,
   onBack,
   onNotify,
 }) => {
   const [stage, setStage] = useState<GeneratorStage>('subjects');
+  const [homeTab, setHomeTab] = useState<HomeTab>('create');
+
   const [selectedSubject, setSelectedSubject] = useState<PaperSubjectId | null>(null);
+  const [paperMode, setPaperMode] = useState<PaperMode>('board_80');
   const [bank, setBank] = useState<SubjectPaperBank | null>(null);
   const [isLoadingBank, setIsLoadingBank] = useState(false);
+
   const [activeSection, setActiveSection] = useState<PaperSectionId>('A');
   const [selections, setSelections] = useState<Record<string, string>>({});
+  const [customItems, setCustomItems] = useState<CustomPaperSelectionItem[]>([]);
   const [pickerSlot, setPickerSlot] = useState<PaperSlotSpec | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
+
+  // Saved papers state
+  const [savedPapers, setSavedPapers] = useState<SavedGeneratedPaper[]>(() =>
+    loadCachedGeneratedPapers(currentUserId)
+  );
+  const [isLoadingSaved, setIsLoadingSaved] = useState(true);
+  const [activePaperId, setActivePaperId] = useState<string | null>(null);
+  const [isSavingPaper, setIsSavingPaper] = useState(false);
+  const [hasUnsavedMetaChanges, setHasUnsavedMetaChanges] = useState(false);
+  const [busySavedPaperId, setBusySavedPaperId] = useState<string | null>(null);
 
   const [metadata, setMetadata] = useState<PaperMetadata>(() => ({
     schoolName: loadSavedText(STORAGE_SCHOOL_NAME_KEY, ''),
@@ -200,6 +229,23 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     saveText(STORAGE_EXAM_NAME_KEY, metadata.examName);
   }, [metadata.examName]);
 
+  // Fetch saved papers from Firestore
+  useEffect(() => {
+    let active = true;
+    setIsLoadingSaved(true);
+    fetchMyGeneratedPapers(currentUserId)
+      .then((list) => {
+        if (!active) return;
+        setSavedPapers(list);
+      })
+      .finally(() => {
+        if (active) setIsLoadingSaved(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUserId]);
+
   const allSlots = useMemo(
     () => (blueprint ? blueprint.sections.flatMap((s) => s.slots) : []),
     [blueprint]
@@ -225,6 +271,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     return pickerPool.filter((item) => {
       const hay = [
         item.text,
+        item.chapterName ?? '',
         item.yearTag ?? '',
         ...(item.options ?? []),
         ...(item.subItems ?? []),
@@ -247,27 +294,166 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     );
   }, [pickerSlot, allSlots, selections]);
 
-  const handleChooseSubject = async (subjectId: PaperSubjectId) => {
+  const currentBuildInput: PaperBuildInput = useMemo(
+    () =>
+      paperMode === 'board_80'
+        ? { mode: 'board_80', selections }
+        : { mode: 'custom_marks', customItems },
+    [paperMode, selections, customItems]
+  );
+
+  const resolvedPlan = useMemo(() => {
+    if (!blueprint || !bank) return null;
+    return resolvePaperLayout(blueprint, bank, currentBuildInput);
+  }, [blueprint, bank, currentBuildInput]);
+
+  const persistCurrentPaper = useCallback(
+    async (
+      bp: PaperBlueprint,
+      loadedBank: SubjectPaperBank,
+      mode: PaperMode,
+      nextSelections: Record<string, string>,
+      nextCustomItems: CustomPaperSelectionItem[],
+      nextMeta: PaperMetadata,
+      existingId: string | null
+    ): Promise<SavedGeneratedPaper | null> => {
+      const input: PaperBuildInput =
+        mode === 'board_80'
+          ? { mode: 'board_80', selections: nextSelections }
+          : { mode: 'custom_marks', customItems: nextCustomItems };
+      const plan = resolvePaperLayout(bp, loadedBank, input);
+      if (plan.questionCount <= 0) return null;
+
+      setIsSavingPaper(true);
+      try {
+        const saved = await saveGeneratedPaper({
+          id: existingId ?? undefined,
+          isUpdate: Boolean(existingId),
+          uidHint: currentUserId,
+          subjectId: bp.subjectId,
+          mode,
+          totalMarks: plan.totalMarks,
+          questionCount: plan.questionCount,
+          metadata: {
+            ...nextMeta,
+            totalMarks: String(plan.totalMarks),
+          },
+          selections: nextSelections,
+          customItems: nextCustomItems,
+        });
+        setActivePaperId(saved.id);
+        setHasUnsavedMetaChanges(false);
+        setSavedPapers((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
+        return saved;
+      } catch {
+        return null;
+      } finally {
+        setIsSavingPaper(false);
+      }
+    },
+    [currentUserId]
+  );
+
+  const handleStartNewPaper = async (subjectId: PaperSubjectId, mode: PaperMode) => {
     setSelectedSubject(subjectId);
+    setPaperMode(mode);
+    setActivePaperId(null);
     setIsLoadingBank(true);
     setSelections({});
+    setCustomItems([]);
     setActiveSection('A');
     setStatusMessage(null);
+    setHasUnsavedMetaChanges(false);
+
     const bp = PAPER_BLUEPRINTS[subjectId];
     setMetadata((prev) => ({
       ...prev,
-      examTime: bp.defaultTime,
+      examName: mode === 'custom_marks' ? 'એકમ કસોટી' : prev.examName || 'પ્રથમ પરીક્ષા',
+      examTime: mode === 'board_80' ? bp.defaultTime : '1 કલાક',
       standardLabel: bp.standardLabel,
       totalMarks: String(bp.totalMarks),
     }));
+
     try {
       const loaded = await loadSubjectPaperBank(subjectId);
       setBank(loaded);
       setStage('builder');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
       onNotify?.('પુસ્તકના પ્રશ્નો લોડ કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.', true);
     } finally {
       setIsLoadingBank(false);
+    }
+  };
+
+  const handleOpenSavedPaper = async (
+    paper: SavedGeneratedPaper,
+    targetStage: 'preview' | 'builder'
+  ) => {
+    setBusySavedPaperId(paper.id);
+    setStatusMessage(null);
+    try {
+      const loaded = await loadSubjectPaperBank(paper.subjectId);
+      setSelectedSubject(paper.subjectId);
+      setPaperMode(paper.mode);
+      setBank(loaded);
+      setSelections(paper.selections || {});
+      setCustomItems(paper.customItems || []);
+      setActivePaperId(paper.id);
+      setMetadata({
+        ...paper.metadata,
+        totalMarks: String(paper.totalMarks),
+      });
+      setActiveSection('A');
+      setHasUnsavedMetaChanges(false);
+      setStage(targetStage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      onNotify?.('સેવ કરેલું પેપર ખોલવામાં મુશ્કેલી આવી.', true);
+    } finally {
+      setBusySavedPaperId(null);
+    }
+  };
+
+  const handleQuickSavedAction = async (
+    paper: SavedGeneratedPaper,
+    action: 'download' | 'whatsapp' | 'print'
+  ) => {
+    if (busySavedPaperId) return;
+    setBusySavedPaperId(paper.id);
+    try {
+      const bp = PAPER_BLUEPRINTS[paper.subjectId];
+      const loaded = await loadSubjectPaperBank(paper.subjectId);
+      const input: PaperBuildInput =
+        paper.mode === 'board_80'
+          ? { mode: 'board_80', selections: paper.selections }
+          : { mode: 'custom_marks', customItems: paper.customItems };
+
+      if (action === 'download') {
+        const res = await downloadGeneratedPaperPdf(bp, loaded, input, paper.metadata);
+        onNotify?.(`પેપર PDF ડાઉનલોડ થયું (${res.pageCount} A4 પેજ)`, false);
+      } else if (action === 'whatsapp') {
+        const res = await shareGeneratedPaperPdfOnWhatsApp(bp, loaded, input, paper.metadata);
+        onNotify?.(`WhatsApp શેર માટે PDF તૈયાર છે (${res.pageCount} A4 પેજ)`, false);
+      } else {
+        const res = await printGeneratedPaperPdf(bp, loaded, input, paper.metadata);
+        onNotify?.(`પ્રિન્ટ પ્રિવ્યુ ખૂલી રહ્યું છે (${res.pageCount} A4 પેજ)`, false);
+      }
+    } catch {
+      onNotify?.('PDF તૈયાર કરવામાં ખામી આવી.', true);
+    } finally {
+      setBusySavedPaperId(null);
+    }
+  };
+
+  const handleDeleteSavedPaper = async (paper: SavedGeneratedPaper) => {
+    try {
+      await deleteGeneratedPaper(paper.id, currentUserId);
+      setSavedPapers((prev) => prev.filter((item) => item.id !== paper.id));
+      if (activePaperId === paper.id) setActivePaperId(null);
+      onNotify?.('સેવ કરેલું પેપર ડિલીટ થયું.', false);
+    } catch {
+      onNotify?.('પેપર ડિલીટ કરવામાં ખામી આવી.', true);
     }
   };
 
@@ -311,33 +497,109 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     setSelections((prev) => ({ ...prev, [slot.slotKey]: pick.id }));
   };
 
-  const handleOpenPreview = () => {
+  const handleOpenPreviewFromBuilder = () => {
     if (!blueprint || !bank) return;
-    if (!allSelected) {
-      setSelections((prev) => buildAutoSelections(blueprint, bank, prev, 'fill_missing'));
+
+    let finalSelections = selections;
+    if (paperMode === 'board_80' && !allSelected) {
+      finalSelections = buildAutoSelections(blueprint, bank, selections, 'fill_missing');
+      setSelections(finalSelections);
     }
+
+    if (paperMode === 'custom_marks' && customItems.length === 0) {
+      onNotify?.('કૃપા કરીને ઓછામાં ઓછો 1 પ્રશ્ન પસંદ કરો.', true);
+      return;
+    }
+
+    const input: PaperBuildInput =
+      paperMode === 'board_80'
+        ? { mode: 'board_80', selections: finalSelections }
+        : { mode: 'custom_marks', customItems };
+    const plan = resolvePaperLayout(blueprint, bank, input);
+
+    const nextMeta: PaperMetadata = {
+      ...metadata,
+      totalMarks: String(plan.totalMarks),
+      examTime:
+        paperMode === 'custom_marks' && !activePaperId
+          ? defaultTimeForMarks(plan.totalMarks, blueprint.defaultTime)
+          : metadata.examTime,
+    };
+    setMetadata(nextMeta);
     setStatusMessage(null);
     setStage('preview');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Auto-save to Firestore "બનાવેલા પેપર્સ" archive
+    void persistCurrentPaper(
+      blueprint,
+      bank,
+      paperMode,
+      finalSelections,
+      customItems,
+      nextMeta,
+      activePaperId
+    );
+  };
+
+  const handleSaveMetadataNow = async () => {
+    if (!blueprint || !bank) return;
+    const saved = await persistCurrentPaper(
+      blueprint,
+      bank,
+      paperMode,
+      selections,
+      customItems,
+      metadata,
+      activePaperId
+    );
+    if (saved) {
+      setStatusMessage({ text: 'પેપરની વિગતો "બનાવેલા પેપર્સ" માં સેવ થઈ ગઈ છે.' });
+    } else {
+      setStatusMessage({ text: 'પેપર સેવ કરવામાં મુશ્કેલી આવી.', isError: true });
+    }
   };
 
   const handleOutputAction = async (kind: 'download' | 'whatsapp' | 'print') => {
     if (!blueprint || !bank || busyAction) return;
     setBusyAction(kind);
     setStatusMessage(null);
+
+    if (hasUnsavedMetaChanges || !activePaperId) {
+      void persistCurrentPaper(
+        blueprint,
+        bank,
+        paperMode,
+        selections,
+        customItems,
+        metadata,
+        activePaperId
+      );
+    }
+
     try {
       if (kind === 'download') {
-        const res = await downloadGeneratedPaperPdf(blueprint, bank, selections, metadata);
+        const res = await downloadGeneratedPaperPdf(
+          blueprint,
+          bank,
+          currentBuildInput,
+          metadata
+        );
         const msg = `પેપર PDF ડાઉનલોડ થયું (${res.pageCount} A4 પેજ • ${res.fileName})`;
         setStatusMessage({ text: msg });
         onNotify?.(msg, false);
       } else if (kind === 'whatsapp') {
-        const res = await shareGeneratedPaperPdfOnWhatsApp(blueprint, bank, selections, metadata);
+        const res = await shareGeneratedPaperPdfOnWhatsApp(
+          blueprint,
+          bank,
+          currentBuildInput,
+          metadata
+        );
         const msg = `WhatsApp શેર માટે પેપર PDF તૈયાર છે (${res.pageCount} A4 પેજ)`;
         setStatusMessage({ text: msg });
         onNotify?.(msg, false);
       } else {
-        const res = await printGeneratedPaperPdf(blueprint, bank, selections, metadata);
+        const res = await printGeneratedPaperPdf(blueprint, bank, currentBuildInput, metadata);
         const msg = `પ્રિન્ટ પ્રિવ્યુ ખૂલી રહ્યું છે (${res.pageCount} A4 પેજ)`;
         setStatusMessage({ text: msg });
         onNotify?.(msg, false);
@@ -351,106 +613,212 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     }
   };
 
-  // ================= STAGE 1: SUBJECT PICKER =================
+  const updateMetaField = <K extends keyof PaperMetadata>(key: K, value: PaperMetadata[K]) => {
+    setMetadata((prev) => ({ ...prev, [key]: value }));
+    setHasUnsavedMetaChanges(true);
+  };
+
+  // ================= STAGE 1: HOME (NEW PAPER + SAVED PAPERS) =================
   if (stage === 'subjects' || !blueprint || !bank) {
     return (
       <div className="min-h-[100dvh] bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] pb-12">
         <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
-          <div className="max-w-4xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  data-testid="paper_gen_back_home_btn"
+                  onClick={onBack}
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  aria-label="પાછા જાઓ"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="text-sm sm:text-base font-extrabold truncate">
+                    પેપર જનરેટર (ધોરણ 10)
+                  </h1>
+                  <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
+                    બોર્ડ 80 ગુણ + કસ્ટમ માર્ક્સ • A4 • 11pt Anek Gujarati PDF
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-2.5 py-1 text-[11px] font-extrabold">
+                Admin Studio
+              </span>
+            </div>
+
+            {/* Home 2-Tab Switcher */}
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                data-testid="paper_gen_back_home_btn"
-                onClick={onBack}
-                className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                aria-label="પાછા જાઓ"
+                data-testid="paper_home_tab_create"
+                onClick={() => setHomeTab('create')}
+                className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                  homeTab === 'create'
+                    ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] shadow-sm'
+                    : 'bg-[#FAF9F5] dark:bg-[#0F172A] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
+                }`}
               >
-                <ArrowLeft className="h-5 w-5" />
+                <Sparkles className="h-4 w-4" />
+                <span>નવું પેપર બનાવો</span>
               </button>
-              <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-extrabold truncate">
-                  પેપર જનરેટર (ધોરણ 10)
-                </h1>
-                <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
-                  Quick Book પ્રશ્નબેંક • A4 • 11pt Anek Gujarati PDF
-                </p>
-              </div>
+              <button
+                type="button"
+                data-testid="paper_home_tab_saved"
+                onClick={() => setHomeTab('saved')}
+                className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                  homeTab === 'saved'
+                    ? 'bg-[#6D28D9] text-white border-[#6D28D9] shadow-sm'
+                    : 'bg-[#FAF9F5] dark:bg-[#0F172A] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
+                }`}
+              >
+                <FolderOpen className="h-4 w-4" />
+                <span>બનાવેલા પેપર્સ ({savedPapers.length})</span>
+              </button>
             </div>
-            <span className="shrink-0 rounded-full bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-2.5 py-1 text-[11px] font-extrabold">
-              GSEB 80 ગુણ
-            </span>
           </div>
         </header>
 
-        <main className="max-w-4xl mx-auto px-3 sm:px-5 pt-5 space-y-5">
-          <div className="rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#312E81] to-[#5B21B6] text-white p-5 shadow-md space-y-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Admin Authorized Paper Studio</span>
-            </div>
-            <h2 className="text-lg sm:text-xl font-extrabold leading-snug">
-              વિષય પસંદ કરો અને બોર્ડ પેપર તૈયાર કરો
-            </h2>
-            <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
-              દરેક પ્રશ્ન ક્રમાંક (Q.1 થી Q.54) માટે Quick Book માંથી જ પ્રશ્નો પસંદ કરો, Preview માં શાળાની વિગતો ભરો અને સીધું A4 PDF ડાઉનલોડ, WhatsApp શેર અથવા Print કરો.
-            </p>
-          </div>
-
-          {isLoadingBank ? (
-            <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-10 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="h-8 w-8 animate-spin text-[#6D28D9]" />
-              <p className="text-sm font-bold">Quick Book પ્રશ્નબેંક લોડ થઈ રહી છે…</p>
-            </div>
+        <main className="max-w-5xl mx-auto px-3 sm:px-5 pt-5 space-y-5">
+          {homeTab === 'saved' ? (
+            <PaperSavedList
+              papers={savedPapers}
+              isLoading={isLoadingSaved}
+              busyPaperId={busySavedPaperId}
+              onOpenPreview={(paper) => void handleOpenSavedPaper(paper, 'preview')}
+              onEditPaper={(paper) => void handleOpenSavedPaper(paper, 'builder')}
+              onQuickAction={(paper, act) => void handleQuickSavedAction(paper, act)}
+              onDeletePaper={(paper) => void handleDeleteSavedPaper(paper)}
+              onStartNew={() => setHomeTab('create')}
+            />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {PAPER_SUBJECT_LIST.map((bp) => {
-                const style = SUBJECT_ACCENT[bp.subjectId];
-                const slotCount = bp.sections.reduce((acc, s) => acc + s.slots.length, 0);
-                return (
-                  <button
-                    key={bp.subjectId}
-                    type="button"
-                    data-testid={`paper_subject_${bp.subjectId}`}
-                    onClick={() => void handleChooseSubject(bp.subjectId)}
-                    className={`text-left rounded-2xl bg-white dark:bg-[#1E293B] border-2 ${style.border} p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer`}
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div
-                          className={`h-11 w-11 rounded-xl ${style.iconBg} flex items-center justify-center shadow-sm`}
-                        >
-                          <BookOpen className="h-5 w-5" />
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${style.badgeBg}`}
-                        >
-                          કોડ ({bp.subjectCode})
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="text-base sm:text-lg font-extrabold leading-tight">
-                          {bp.subjectNameGu}
-                        </h3>
-                        <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                          {style.desc}
-                        </p>
-                      </div>
-                    </div>
+            <>
+              <div className="rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#312E81] to-[#5B21B6] text-white p-5 shadow-md space-y-1.5">
+                <h2 className="text-base sm:text-xl font-extrabold leading-snug">
+                  વિષય અને પેપરનો પ્રકાર પસંદ કરો
+                </h2>
+                <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
+                  દરેક વિષયમાં 2 વિકલ્પ છે — <strong>બોર્ડ બ્લુપ્રિન્ટ (80 ગુણ)</strong> અથવા{' '}
+                  <strong>કસ્ટમ માર્ક્સ</strong> (તમે જેટલા પ્રશ્નો પસંદ કરો તેટલા જ ગુણનું પેપર). પસંદગી વખતે દરેક પ્રશ્નનો પાઠ દેખાશે, પણ પેપરમાં પાઠનું નામ નહીં આવે.
+                </p>
+              </div>
 
-                    <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
-                        <span>કુલ ગુણ : {bp.totalMarks}</span>
-                        <span>{slotCount} પ્રશ્ન સ્લોટ</span>
+              {isLoadingBank ? (
+                <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-10 flex flex-col items-center justify-center gap-3">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#6D28D9]" />
+                  <p className="text-sm font-bold">Quick Book પ્રશ્નબેંક લોડ થઈ રહી છે…</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {PAPER_SUBJECT_LIST.map((bp) => {
+                    const style = SUBJECT_ACCENT[bp.subjectId];
+                    return (
+                      <div
+                        key={bp.subjectId}
+                        data-testid={`paper_subject_${bp.subjectId}`}
+                        className={`rounded-2xl bg-white dark:bg-[#1E293B] border-2 ${style.border} p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div
+                              className={`h-11 w-11 rounded-xl ${style.iconBg} flex items-center justify-center shadow-sm`}
+                            >
+                              <BookOpen className="h-5 w-5" />
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${style.badgeBg}`}
+                            >
+                              કોડ ({bp.subjectCode})
+                            </span>
+                          </div>
+                          <div>
+                            <h3 className="text-base sm:text-lg font-extrabold leading-tight">
+                              {bp.subjectNameGu}
+                            </h3>
+                            <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
+                              {style.desc}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* 2 Mode Buttons per Subject */}
+                        <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            data-testid={`paper_subject_${bp.subjectId}_board80`}
+                            onClick={() => void handleStartNewPaper(bp.subjectId, 'board_80')}
+                            className="w-full min-h-[44px] rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                          >
+                            <Layers className="h-4 w-4" />
+                            <span>બોર્ડ બ્લુપ્રિન્ટ (80 ગુણ)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid={`paper_subject_${bp.subjectId}_custom`}
+                            onClick={() => void handleStartNewPaper(bp.subjectId, 'custom_marks')}
+                            className="w-full min-h-[44px] rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] hover:bg-blue-100 dark:hover:bg-slate-800 border border-[#CBD5E1] dark:border-[#334155] text-[#1E3A8A] dark:text-[#93C5FD] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <SlidersHorizontal className="h-4 w-4" />
+                            <span>કસ્ટમ માર્ક્સ પેપર</span>
+                          </button>
+                        </div>
                       </div>
-                      <div className="w-full min-h-[42px] rounded-xl bg-[#6D28D9] text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
-                        <FileText className="h-4 w-4" />
-                        <span>પેપર બનાવો</span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Compact Recent Generated Papers Strip */}
+              {savedPapers.length > 0 && (
+                <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-4 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                      <FolderOpen className="h-4 w-4 text-[#6D28D9]" />
+                      <span>તાજેતરમાં બનાવેલા પેપર્સ</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setHomeTab('saved')}
+                      className="text-xs font-extrabold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline cursor-pointer"
+                    >
+                      બધા જુઓ ({savedPapers.length}) →
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {savedPapers.slice(0, 3).map((paper) => {
+                      const bp = PAPER_BLUEPRINTS[paper.subjectId];
+                      return (
+                        <button
+                          key={paper.id}
+                          type="button"
+                          onClick={() => void handleOpenSavedPaper(paper, 'preview')}
+                          className="text-left rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] hover:border-[#6D28D9] p-3 transition-colors cursor-pointer space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-extrabold text-[#1E3A8A] dark:text-[#93C5FD] truncate">
+                              {bp.subjectNameGu}
+                            </span>
+                            <span className="rounded bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-1.5 py-0.5 text-[10px] font-extrabold shrink-0">
+                              {paper.totalMarks} ગુણ
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold truncate">
+                            {paper.metadata.examName || 'ધોરણ 10 પેપર'}
+                          </div>
+                          <div className="text-[10px] text-[#64748B] truncate">
+                            {paper.metadata.schoolName || 'પ્રિવ્યુ / PDF માટે ખોલો'}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </main>
       </div>
@@ -458,8 +826,9 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   }
 
   const subjectDisplayTitle = formatSubjectDisplayTitle(blueprint);
+  const resolvedMarks = resolvedPlan?.totalMarks ?? blueprint.totalMarks;
 
-  // ================= STAGE 3: PAPER PREVIEW & PDF OUTPUT =================
+  // ================= STAGE 3: COMPACT WYSIWYG A4 PREVIEW & OUTPUT =================
   if (stage === 'preview') {
     return (
       <div className="min-h-[100dvh] bg-[#EFF4FA] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] pb-16">
@@ -480,24 +849,61 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   પેપર પ્રિવ્યુ — {blueprint.subjectNameGu}
                 </h1>
                 <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
-                  A4 સાઇઝ • 11pt Anek Gujarati • કુલ ગુણ {blueprint.totalMarks}
+                  {paperMode === 'board_80' ? 'બોર્ડ બ્લુપ્રિન્ટ' : 'કસ્ટમ માર્ક્સ'} • કુલ ગુણ{' '}
+                  {resolvedMarks} • 11pt Anek Gujarati
                 </p>
               </div>
             </div>
+
+            <button
+              type="button"
+              data-testid="paper_preview_goto_saved_btn"
+              onClick={() => {
+                setHomeTab('saved');
+                setStage('subjects');
+              }}
+              className="min-h-[38px] px-2.5 rounded-xl bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">બનાવેલા પેપર્સ</span>
+            </button>
           </div>
         </header>
 
         <main className="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
-          {/* Paper Header Details Form */}
+          {/* Paper Header Details Form + Save + 3 PDF Actions */}
           <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-4 shadow-sm space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm sm:text-base font-extrabold flex items-center gap-2">
                 <FileText className="h-4 w-4 text-[#6D28D9]" />
                 <span>પેપરની વિગતો ભરો</span>
               </h2>
-              <span className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
-                વિષય ઓટો સેટ છે
-              </span>
+              <button
+                type="button"
+                disabled={isSavingPaper}
+                data-testid="paper_save_record_btn"
+                onClick={() => void handleSaveMetadataNow()}
+                className={`min-h-[34px] px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
+                  hasUnsavedMetaChanges
+                    ? 'bg-[#6D28D9] text-white'
+                    : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                }`}
+              >
+                {isSavingPaper ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : hasUnsavedMetaChanges ? (
+                  <Save className="h-3.5 w-3.5" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {isSavingPaper
+                    ? 'સેવ થઈ રહ્યું છે…'
+                    : hasUnsavedMetaChanges
+                      ? 'ફેરફાર સેવ કરો'
+                      : 'બનાવેલા પેપર્સમાં સેવ ✓'}
+                </span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -509,9 +915,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   type="text"
                   data-testid="paper_meta_school_input"
                   value={metadata.schoolName}
-                  onChange={(e) =>
-                    setMetadata((prev) => ({ ...prev, schoolName: e.target.value }))
-                  }
+                  onChange={(e) => updateMetaField('schoolName', e.target.value)}
                   placeholder="દા.ત. શ્રી સરસ્વતી વિદ્યાલય, અમદાવાદ"
                   className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] px-3 text-sm font-semibold outline-none focus:border-[#6D28D9]"
                 />
@@ -519,13 +923,13 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-[#475569] dark:text-[#94A3B8] mb-1">
-                  વિષય (Subject — Auto)
+                  વિષય અને ગુણ (Auto)
                 </label>
                 <input
                   type="text"
                   readOnly
-                  value={subjectDisplayTitle}
-                  className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-slate-100 dark:bg-slate-800/80 px-3 text-sm font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]"
+                  value={`${subjectDisplayTitle} • ${resolvedMarks} ગુણ`}
+                  className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-slate-100 dark:bg-slate-800/80 px-3 text-xs sm:text-sm font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]"
                 />
               </div>
 
@@ -537,9 +941,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   type="text"
                   data-testid="paper_meta_exam_input"
                   value={metadata.examName}
-                  onChange={(e) =>
-                    setMetadata((prev) => ({ ...prev, examName: e.target.value }))
-                  }
+                  onChange={(e) => updateMetaField('examName', e.target.value)}
                   placeholder="દા.ત. પ્રથમ પરીક્ષા"
                   className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] px-3 text-sm font-semibold outline-none focus:border-[#6D28D9]"
                 />
@@ -548,7 +950,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setMetadata((prev) => ({ ...prev, examName: preset }))}
+                      onClick={() => updateMetaField('examName', preset)}
                       className={`rounded-md px-2 py-0.5 text-[10px] font-bold border cursor-pointer ${
                         metadata.examName === preset
                           ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
@@ -569,7 +971,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   type="date"
                   data-testid="paper_meta_date_input"
                   value={metadata.examDate}
-                  onChange={(e) => setMetadata((prev) => ({ ...prev, examDate: e.target.value }))}
+                  onChange={(e) => updateMetaField('examDate', e.target.value)}
                   className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] px-3 text-sm font-semibold outline-none focus:border-[#6D28D9]"
                 />
               </div>
@@ -582,7 +984,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   type="text"
                   data-testid="paper_meta_time_input"
                   value={metadata.examTime}
-                  onChange={(e) => setMetadata((prev) => ({ ...prev, examTime: e.target.value }))}
+                  onChange={(e) => updateMetaField('examTime', e.target.value)}
                   placeholder="3 કલાક"
                   className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] px-3 text-sm font-semibold outline-none focus:border-[#6D28D9]"
                 />
@@ -593,9 +995,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               <input
                 type="checkbox"
                 checked={Boolean(metadata.showYearTags)}
-                onChange={(e) =>
-                  setMetadata((prev) => ({ ...prev, showYearTags: e.target.checked }))
-                }
+                onChange={(e) => updateMetaField('showYearTags', e.target.checked)}
                 className="h-4 w-4 accent-[#6D28D9] rounded"
               />
               <span>પ્રશ્નની સાથે બોર્ડ વર્ષ ટેગ બતાવો (દા.ત. March-2024)</span>
@@ -663,94 +1063,33 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             )}
           </section>
 
-          {/* Live A4 Paper Sheet Preview (11pt Anek Gujarati) */}
-          <section className="overflow-x-auto pb-4">
-            <div
-              data-testid="paper_a4_live_preview"
-              style={{
-                fontFamily: '"Anek Gujarati", "Noto Sans Gujarati", sans-serif',
-                fontSize: '11pt',
-                lineHeight: 1.38,
-              }}
-              className="mx-auto w-full max-w-[794px] bg-white text-[#0F172A] border border-slate-300 shadow-lg rounded-md p-5 sm:p-8 space-y-3"
-            >
-              {/* Exam Paper Header Box */}
-              <div className="border-[1.5px] border-[#0F172A] px-3.5 py-2.5 space-y-1.5">
-                <div className="text-center font-bold text-[13pt] leading-tight">
-                  {metadata.schoolName.trim() ||
-                    'ગુજરાત માધ્યમિક અને ઉચ્ચતર માધ્યમિક શિક્ષણ બોર્ડ, ગાંધીનગર'}
-                </div>
-                <div className="text-center font-bold text-[11.5pt] text-[#1E293B]">
-                  {metadata.examName.trim() || `વાર્ષિક / પ્રિલિમ પરીક્ષા — ${blueprint.standardLabel}`}
-                </div>
-                <hr className="border-slate-400" />
-                <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
-                  <span>વિષય : {subjectDisplayTitle}</span>
-                  <span>કુલ ગુણ : {metadata.totalMarks.trim() || blueprint.totalMarks}</span>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
-                  <span>તારીખ : {formatDateGu(metadata.examDate)}</span>
-                  <span>સમય : {metadata.examTime.trim() || blueprint.defaultTime}</span>
-                </div>
-              </div>
-
-              {/* General Instructions */}
-              <div className="border border-slate-400 bg-slate-50 px-3 py-2 space-y-0.5">
-                <div className="font-bold">સૂચનાઓ :</div>
-                {blueprint.generalInstructions.map((inst, idx) => (
-                  <div key={idx} className="text-[#1E293B]">
-                    {inst}
-                  </div>
-                ))}
-              </div>
-
-              {/* Sections A, B, C, D */}
-              {blueprint.sections.map((section) => {
-                let lastHeading = '';
-                return (
-                  <div key={section.id} className="space-y-1.5 pt-1">
-                    <div className="border-y border-slate-700 bg-slate-100 px-2.5 py-1 flex items-center justify-between font-bold">
-                      <span className="flex-1 text-center text-[11.5pt]">{section.title}</span>
-                      <span className="shrink-0">{section.marksBadge}</span>
-                    </div>
-                    <p className="font-semibold">{section.instruction}</p>
-
-                    <div className="space-y-1.5">
-                      {section.slots.map((slot) => {
-                        const showHeading =
-                          Boolean(slot.subGroupHeading) && slot.subGroupHeading !== lastHeading;
-                        if (slot.subGroupHeading) lastHeading = slot.subGroupHeading;
-
-                        const pool = bank.pools[slot.poolId] ?? [];
-                        const q =
-                          pool.find((item) => item.id === selections[slot.slotKey]) ?? pool[0];
-                        if (!q) return null;
-
-                        return (
-                          <React.Fragment key={slot.slotKey}>
-                            {showHeading && (
-                              <div className="font-bold pt-1.5">{slot.subGroupHeading}</div>
-                            )}
-                            <PreviewQuestionBlock
-                              slot={slot}
-                              question={q}
-                              showYearTags={Boolean(metadata.showYearTags)}
-                            />
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+          {/* Compact WYSIWYG A4 Page Thumbnail Preview (100% matching PDF!) */}
+          <PaperCompactPreview
+            blueprint={blueprint}
+            bank={bank}
+            buildInput={currentBuildInput}
+            metadata={metadata}
+          />
         </main>
       </div>
     );
   }
 
-  // ================= STAGE 2: SLOT-BY-SLOT QUESTION BUILDER =================
+  // ================= STAGE 2B: CUSTOM MARKS BUILDER =================
+  if (paperMode === 'custom_marks') {
+    return (
+      <PaperCustomBuilder
+        blueprint={blueprint}
+        bank={bank}
+        customItems={customItems}
+        onChangeItems={setCustomItems}
+        onBack={() => setStage('subjects')}
+        onGeneratePreview={handleOpenPreviewFromBuilder}
+      />
+    );
+  }
+
+  // ================= STAGE 2A: BOARD 80-MARK SLOT BUILDER =================
   const currentSection =
     blueprint.sections.find((s) => s.id === activeSection) ?? blueprint.sections[0];
 
@@ -773,7 +1112,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               </button>
               <div className="min-w-0">
                 <h1 className="text-sm sm:text-base font-extrabold truncate">
-                  {subjectDisplayTitle}
+                  {subjectDisplayTitle} — બોર્ડ 80 ગુણ
                 </h1>
                 <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
                   {selectedCount} / {totalSlotCount} પ્રશ્નો પસંદ • કુલ ગુણ {blueprint.totalMarks}
@@ -852,7 +1191,6 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
       </header>
 
       <main className="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-3">
-        {/* Active Section Instruction Banner */}
         <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-3.5 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]">
@@ -867,7 +1205,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
           </p>
         </div>
 
-        {/* Slot Cards */}
+        {/* Slot Cards with Verbatim Chapter Name Badge (Selector-Only!) */}
         <div className="space-y-2.5">
           {currentSection.slots.map((slot) => {
             const showGroupHeader =
@@ -877,6 +1215,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             const pool = bank.pools[slot.poolId] ?? [];
             const pickedId = selections[slot.slotKey];
             const pickedQuestion = pool.find((q) => q.id === pickedId) ?? null;
+            const slotChapterName =
+              pickedQuestion?.chapterName || getChapterNameForPool(slot.poolId) || '';
 
             return (
               <React.Fragment key={slot.slotKey}>
@@ -894,23 +1234,32 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                       : 'border-[#E2E8F0] dark:border-[#334155]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${
-                          pickedQuestion
-                            ? 'bg-[#047857] text-white'
-                            : 'bg-[#1E3A8A] text-white'
-                        }`}
-                      >
-                        {slot.label}
-                      </span>
-                      <span className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
-                        {slot.marks} ગુણ • Book માં {pool.length} પ્રશ્નો
-                      </span>
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                            pickedQuestion
+                              ? 'bg-[#047857] text-white'
+                              : 'bg-[#1E3A8A] text-white'
+                          }`}
+                        >
+                          {slot.label}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
+                          {slot.marks} ગુણ • Book માં {pool.length} પ્રશ્નો
+                        </span>
+                      </div>
+
+                      {slotChapterName && (
+                        <div className="inline-flex items-center gap-1 rounded-md bg-[#EDE9FE] dark:bg-[#2E1065]/70 text-[#5B21B6] dark:text-[#DDD6FE] px-2 py-0.5 text-[11px] font-extrabold max-w-full">
+                          <BookOpen className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{slotChapterName}</span>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleShuffleSingleSlot(slot)}
@@ -997,114 +1346,132 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
       </main>
 
       {/* Sticky Bottom Generate Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-30 pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-t border-[#CBD5E1] dark:border-[#334155] shadow-lg">
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-t border-[#CBD5E1] dark:border-[#334155] pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-extrabold">
-              {selectedCount} / {totalSlotCount} પ્રશ્નો પસંદ
+            <div className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+              {allSelected
+                ? 'બધા વિભાગ તૈયાર છે!'
+                : `${selectedCount} / ${totalSlotCount} પ્રશ્નો પસંદ થયા`}
             </div>
             <div className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
               {allSelected
-                ? 'બધા વિભાગ તૈયાર છે — Preview ખોલો'
-                : 'બાકીના પ્રશ્નો ઓટો પસંદ કરી Preview જોઈ શકાશે'}
+                ? 'હવે Paper Generate દબાવી A4 પ્રિવ્યુ જુઓ'
+                : 'બાકીના સ્લોટ આપોઆપ Book માંથી ભરાઈ જશે'}
             </div>
           </div>
 
           <button
             type="button"
             data-testid="paper_generate_preview_btn"
-            onClick={handleOpenPreview}
-            className="min-h-[48px] px-4 sm:px-6 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-md cursor-pointer shrink-0"
+            onClick={handleOpenPreviewFromBuilder}
+            className="min-h-[46px] px-4 sm:px-6 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-md cursor-pointer shrink-0"
           >
             <Eye className="h-4 w-4" />
-            <span>{allSelected ? 'Paper Generate' : 'Auto Fill & Generate'}</span>
+            <span>Paper Generate</span>
           </button>
         </div>
       </div>
 
-      {/* Book Question Pool Picker Modal */}
+      {/* Book Question Picker Modal (Shows Chapter Name on Every Question!) */}
       {pickerSlot && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-2xl max-h-[88dvh] rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-[#334155] flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-extrabold truncate">
-                  {pickerSlot.label} — Quick Book પ્રશ્નો ({pickerPool.length})
-                </h3>
-                <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
-                  {pickerSlot.marks} ગુણ • કોઈપણ 1 પ્રશ્ન પસંદ કરો
-                </p>
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-2xl max-h-[88dvh] bg-white dark:bg-[#1E293B] rounded-t-3xl sm:rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-2xl flex flex-col overflow-hidden">
+            <div className="p-4 border-b border-[#E2E8F0] dark:border-[#334155] space-y-2.5 shrink-0">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold truncate">
+                    {pickerSlot.label} — Quick Book પ્રશ્નો ({pickerPool.length})
+                  </h2>
+                  {getChapterNameForPool(pickerSlot.poolId) && (
+                    <div className="inline-flex items-center gap-1 mt-1 rounded-md bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-2 py-0.5 text-[11px] font-extrabold">
+                      <BookOpen className="h-3 w-3 shrink-0" />
+                      <span className="truncate">
+                        {getChapterNameForPool(pickerSlot.poolId)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPickerSlot(null)}
+                  className="min-h-[40px] min-w-[40px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  aria-label="બંધ કરો"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setPickerSlot(null)}
-                aria-label="બંધ કરો"
-                className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
 
-            <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] px-3 h-10">
-                <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+              <div className="relative">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
-                  placeholder="પ્રશ્ન અથવા બોર્ડ વર્ષ શોધો (દા.ત. March-2024)..."
-                  className="w-full bg-transparent text-xs sm:text-sm outline-none"
+                  placeholder="પ્રશ્ન, પાઠનું નામ કે વર્ષ શોધો..."
+                  className="w-full h-10 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] pl-9 pr-3 text-xs sm:text-sm font-semibold outline-none focus:border-[#6D28D9]"
                 />
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5">
+            <div className="overflow-y-auto p-3 sm:p-4 space-y-2.5 flex-1">
               {filteredPickerPool.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#64748B]">
-                  કોઈ પ્રશ્ન મળ્યો નથી.
-                </div>
+                <p className="text-center text-xs text-slate-500 py-8">
+                  આ શોધ મુજબ કોઈ પ્રશ્ન મળ્યો નથી.
+                </p>
               ) : (
                 filteredPickerPool.map((item, idx) => {
-                  const isSelected = selections[pickerSlot.slotKey] === item.id;
-                  const isUsedElsewhere = siblingSelectedIds.has(item.id);
+                  const isCurrent = selections[pickerSlot.slotKey] === item.id;
+                  const usedElsewhere = siblingSelectedIds.has(item.id);
+                  const itemChapter =
+                    item.chapterName || getChapterNameForPool(pickerSlot.poolId) || '';
+
                   return (
                     <button
                       key={item.id}
                       type="button"
+                      data-testid={`picker_option_${idx}`}
                       onClick={() => {
-                        setSelections((prev) => ({ ...prev, [pickerSlot.slotKey]: item.id }));
+                        setSelections((prev) => ({
+                          ...prev,
+                          [pickerSlot.slotKey]: item.id,
+                        }));
                         setPickerSlot(null);
                       }}
-                      className={`w-full text-left rounded-2xl border p-3.5 space-y-1.5 transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#D1FAE5]/50 dark:bg-[#064E3B]/40 border-[#047857] ring-2 ring-[#047857]/25'
-                          : isUsedElsewhere
-                            ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800'
-                            : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#334155] hover:border-[#6D28D9]'
+                      className={`w-full text-left rounded-2xl border p-3 transition-all cursor-pointer space-y-1.5 ${
+                        isCurrent
+                          ? 'bg-[#EDE9FE] dark:bg-[#2E1065]/60 border-[#6D28D9]'
+                          : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#E2E8F0] dark:border-[#334155] hover:border-[#6D28D9]'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="rounded-md bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums">
+                          <span className="text-[11px] font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]">
                             #{idx + 1}
                           </span>
-                          {item.yearTag && (
-                            <span className="rounded-md bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-bold">
-                              {item.yearTag}
-                            </span>
-                          )}
-                          {isUsedElsewhere && (
-                            <span className="rounded-md bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300 px-1.5 py-0.5 text-[10px] font-bold">
-                              અન્ય પ્રશ્નમાં પસંદ છે
+                          {itemChapter && (
+                            <span className="rounded bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200 px-1.5 py-0.5 text-[10px] font-extrabold">
+                              {itemChapter}
                             </span>
                           )}
                         </div>
-                        {isSelected && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#047857] text-white px-2 py-0.5 text-[10px] font-extrabold shrink-0">
-                            <Check className="h-3 w-3" />
-                            <span>પસંદ</span>
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {item.yearTag && (
+                            <span className="rounded bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-bold">
+                              {item.yearTag}
+                            </span>
+                          )}
+                          {usedElsewhere && (
+                            <span className="rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-1.5 py-0.5 text-[10px] font-bold">
+                              અન્ય સ્લોટમાં પસંદ
+                            </span>
+                          )}
+                          {isCurrent && (
+                            <span className="rounded bg-[#047857] text-white px-2 py-0.5 text-[10px] font-extrabold">
+                              પસંદ થયેલ ✓
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <p className="text-xs sm:text-sm font-semibold leading-relaxed text-[#0F172A] dark:text-[#F8FAFC]">
@@ -1122,66 +1489,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                       )}
 
                       {item.matchingTable && (
-                        <div className="overflow-x-auto pt-1">
-                          <table className="w-full text-[11px] border-collapse border border-slate-300 dark:border-slate-700">
-                            <thead>
-                              <tr className="bg-slate-100 dark:bg-slate-800">
-                                <th className="border border-slate-300 dark:border-slate-700 px-2 py-1 text-left">
-                                  {item.matchingTable.leftHeader}
-                                </th>
-                                <th className="border border-slate-300 dark:border-slate-700 px-2 py-1 text-left">
-                                  {item.matchingTable.rightHeader}
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {Array.from({
-                                length: Math.max(
-                                  item.matchingTable.leftItems.length,
-                                  item.matchingTable.rightItems.length
-                                ),
-                              }).map((_, rIdx) => {
-                                const rObj = item.matchingTable?.rightItems[rIdx];
-                                return (
-                                  <tr key={rIdx}>
-                                    <td className="border border-slate-300 dark:border-slate-700 px-2 py-1">
-                                      {formatLeftMatchDisplay(
-                                        item.matchingTable?.leftItems[rIdx] ?? '',
-                                        pickerSlot.questionNumbers[rIdx]
-                                      )}
-                                    </td>
-                                    <td className="border border-slate-300 dark:border-slate-700 px-2 py-1">
-                                      {rObj ? `${rObj.label} ${rObj.text}` : ''}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-
-                      {item.dataTable && item.dataTable.rows.length > 0 && (
-                        <div className="overflow-x-auto pt-1">
-                          <table className="w-full text-[11px] border-collapse border border-slate-300 dark:border-slate-700">
-                            <tbody>
-                              {item.dataTable.rows.map((row, rIdx) => (
-                                <tr
-                                  key={rIdx}
-                                  className={rIdx === 0 ? 'bg-slate-100 dark:bg-slate-800 font-bold' : ''}
-                                >
-                                  {row.map((cell, cIdx) => (
-                                    <td
-                                      key={cIdx}
-                                      className="border border-slate-300 dark:border-slate-700 px-1.5 py-1 text-center"
-                                    >
-                                      {cell}
-                                    </td>
-                                  ))}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                        <div className="text-[11px] text-[#475569] dark:text-[#94A3B8] space-y-0.5">
+                          {item.matchingTable.leftItems.slice(0, 3).map((l, lIdx) => (
+                            <div key={lIdx}>• {l}</div>
+                          ))}
                         </div>
                       )}
 
@@ -1200,100 +1511,6 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
           </div>
         </div>
       )}
-    </div>
-  );
-};
-
-const PreviewQuestionBlock: React.FC<{
-  slot: PaperSlotSpec;
-  question: PaperQuestionItem;
-  showYearTags: boolean;
-}> = ({ slot, question, showYearTags }) => {
-  return (
-    <div className="flex items-start gap-2">
-      <span className="font-bold shrink-0 min-w-[26px]">{formatSlotNumberLabel(slot)}</span>
-      <div className="flex-1 min-w-0 space-y-1">
-        <div>{formatQuestionPrompt(slot, question, showYearTags)}</div>
-
-        {slot.format === 'mcq' && question.options && question.options.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-0.5">
-            {question.options.slice(0, 4).map((opt, idx) => (
-              <div key={idx}>
-                ({['A', 'B', 'C', 'D'][idx] ?? idx + 1}) {opt}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {question.matchingTable && (
-          <table className="w-full border-collapse border border-slate-600 mt-1">
-            <thead>
-              <tr className="bg-slate-100">
-                <th className="border border-slate-600 px-2 py-1 text-center font-bold w-[46%]">
-                  {question.matchingTable.leftHeader}
-                </th>
-                <th className="border border-slate-600 px-2 py-1 text-center font-bold w-[54%]">
-                  {question.matchingTable.rightHeader}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({
-                length: Math.max(
-                  question.matchingTable.leftItems.length,
-                  question.matchingTable.rightItems.length
-                ),
-              }).map((_, rIdx) => {
-                const rObj = question.matchingTable?.rightItems[rIdx];
-                return (
-                  <tr key={rIdx}>
-                    <td className="border border-slate-600 px-2 py-0.5 align-top">
-                      {formatLeftMatchDisplay(
-                        question.matchingTable?.leftItems[rIdx] ?? '',
-                        slot.questionNumbers[rIdx]
-                      )}
-                    </td>
-                    <td className="border border-slate-600 px-2 py-0.5 align-top">
-                      {rObj ? `${rObj.label} ${rObj.text}` : ''}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-
-        {question.dataTable && question.dataTable.rows.length > 0 && (
-          <div className="overflow-x-auto mt-1">
-            <table className="w-full border-collapse border border-slate-600">
-              <tbody>
-                {question.dataTable.rows.map((row, rIdx) => (
-                  <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : ''}>
-                    {row.map((cell, cIdx) => (
-                      <td
-                        key={cIdx}
-                        className={`border border-slate-600 px-1.5 py-0.5 ${
-                          cIdx === 0 ? 'text-left font-bold bg-slate-50' : 'text-center'
-                        }`}
-                      >
-                        {cell}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {question.subItems && question.subItems.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 pl-1">
-            {question.subItems.map((sub, idx) => (
-              <div key={idx}>{sub}</div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 };

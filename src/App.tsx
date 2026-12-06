@@ -2762,6 +2762,7 @@ const AppContent: React.FC = () => {
     bodyNode = (
       <Suspense fallback={routeSpinner}>
         <LazyPaperGeneratorScreen
+          currentUserId={authUser?.uid ?? ''}
           onBack={() =>
             setRoute(
               route.returnTo === 'admin' && isAdmin
