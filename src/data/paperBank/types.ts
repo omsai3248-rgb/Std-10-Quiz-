@@ -39,8 +39,14 @@ export interface PaperQuestionItem {
   subItems?: string[];
   /** Matching table payload for matching_table slots */
   matchingTable?: PaperMatchingTable;
-  /** Frequency/data table payload for Maths Q.45 / Q.51-52 */
+  /** Frequency/data table payload for Maths Q.45 / Q.51-52 / Science resistivity table */
   dataTable?: PaperDataTable;
+  /** Optional static diagram/figure asset URL shown in question picker & printed inside generated paper */
+  figureUrl?: string;
+  /** Accessible alt text describing the diagram */
+  figureAlt?: string;
+  /** Preferred max height in A4 points (1pt = 1/72") for balanced proportional sizing in PDF */
+  figureMaxHeightPt?: number;
   /** Verbatim book answer — NEVER shown in question selector or answer-free paper; printed ONLY in Answer Key section when requested */
   answer?: string;
 }

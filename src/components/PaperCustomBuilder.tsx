@@ -474,6 +474,11 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                                 {entry.question.yearTag}
                               </span>
                             )}
+                            {entry.question.figureUrl && (
+                              <span className="rounded-md bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 px-2 py-0.5 text-[10px] font-extrabold">
+                                આકૃતિ સહિત
+                              </span>
+                            )}
                           </div>
 
                           <span
@@ -501,6 +506,17 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                           {entry.question.text}
                         </p>
 
+                        {entry.question.figureUrl && (
+                          <div className="rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-2 inline-flex items-center justify-center max-w-full">
+                            <img
+                              src={entry.question.figureUrl}
+                              alt={entry.question.figureAlt || 'પ્રશ્નની આકૃતિ'}
+                              loading="lazy"
+                              className="max-h-44 sm:max-h-52 w-auto max-w-full object-contain rounded"
+                            />
+                          </div>
+                        )}
+
                         {entry.format === 'mcq' &&
                           entry.question.options &&
                           entry.question.options.length > 0 && (
@@ -525,6 +541,34 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                           <div className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
                             જોડકાં કોષ્ટક ({entry.question.matchingTable.leftItems.length} જોડી •{' '}
                             {entry.marks} ગુણ)
+                          </div>
+                        )}
+
+                        {entry.question.dataTable && entry.question.dataTable.rows.length > 0 && (
+                          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                            <table className="w-full text-[11px] border-collapse">
+                              <tbody>
+                                {entry.question.dataTable.rows.map((row, rIdx) => (
+                                  <tr
+                                    key={rIdx}
+                                    className={
+                                      rIdx === 0
+                                        ? 'bg-slate-100 dark:bg-slate-800 font-bold'
+                                        : 'bg-white dark:bg-[#0F172A]'
+                                    }
+                                  >
+                                    {row.map((cell, cIdx) => (
+                                      <td
+                                        key={cIdx}
+                                        className="border border-slate-200 dark:border-slate-700 px-2 py-1 text-center whitespace-nowrap"
+                                      >
+                                        {cell}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
                           </div>
                         )}
 

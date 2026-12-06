@@ -317,6 +317,54 @@ async function ensureAnekGujaratiFontLoaded(scale: number): Promise<void> {
   }
 }
 
+const figureImageCache = new Map<string, Promise<HTMLImageElement | null>>();
+
+function loadFigureImage(url: string): Promise<HTMLImageElement | null> {
+  const cached = figureImageCache.get(url);
+  if (cached) return cached;
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
+    if (typeof Image === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      figureImageCache.delete(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+  figureImageCache.set(url, promise);
+  return promise;
+}
+
+async function preloadPlanFigures(
+  plan: ResolvedPaperPlan
+): Promise<Map<string, HTMLImageElement>> {
+  const urls = new Set<string>();
+  for (const section of plan.sections) {
+    for (const item of section.items) {
+      if (item.question.figureUrl) {
+        urls.add(item.question.figureUrl);
+      }
+    }
+  }
+  const map = new Map<string, HTMLImageElement>();
+  if (urls.size === 0) return map;
+
+  await Promise.all(
+    Array.from(urls).map(async (url) => {
+      const img = await loadFigureImage(url);
+      if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        map.set(url, img);
+      }
+    })
+  );
+  return map;
+}
+
 function wrapTextScaled(
   ctx: CanvasRenderingContext2D,
   scale: number,
@@ -782,7 +830,8 @@ class A4CanvasPager {
   drawSlotQuestion(
     slot: PaperSlotSpec,
     question: PaperQuestionItem,
-    showYearTags: boolean
+    showYearTags: boolean,
+    figureImages?: Map<string, HTMLImageElement>
   ): void {
     const ctx = this.ctx;
     const prefix = formatSlotNumberLabel(slot);
@@ -796,6 +845,23 @@ class A4CanvasPager {
     setFontScaled(ctx, this.scale, BODY_PT, 400);
     const promptLines = wrapTextScaled(ctx, this.scale, promptText, textW);
     let blockH = promptLines.length * BODY_LINE_H;
+
+    // Measure question diagram/figure proportionally in A4 points
+    let figureBox: { img: HTMLImageElement; wPt: number; hPt: number } | null = null;
+    if (question.figureUrl && figureImages) {
+      const loadedImg = figureImages.get(question.figureUrl);
+      if (loadedImg && loadedImg.naturalWidth > 0 && loadedImg.naturalHeight > 0) {
+        const maxWPt = Math.min(textW - 14, 265);
+        const maxHPt = Math.min(Math.max(question.figureMaxHeightPt ?? 112, 54), 190);
+        const ratio = Math.min(maxWPt / loadedImg.naturalWidth, maxHPt / loadedImg.naturalHeight);
+        figureBox = {
+          img: loadedImg,
+          wPt: Math.max(28, loadedImg.naturalWidth * ratio),
+          hPt: Math.max(28, loadedImg.naturalHeight * ratio),
+        };
+        blockH += figureBox.hPt + 8;
+      }
+    }
 
     let mcqLayout: McqLayout | null = null;
     if (question.options && question.options.length > 0 && slot.format === 'mcq') {
@@ -843,7 +909,8 @@ class A4CanvasPager {
       }
     }
 
-    const gapAfter = slot.format === 'matching_table' || question.dataTable ? 5 : 3.2;
+    const gapAfter =
+      slot.format === 'matching_table' || question.dataTable || figureBox ? 5 : 3.2;
 
     this.ensureSpace(Math.min(blockH + gapAfter, MAX_CONTENT_Y - MARGIN_TOP));
 
@@ -851,6 +918,41 @@ class A4CanvasPager {
     for (const line of promptLines) {
       this.drawTextLine(line, MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
       this.y += BODY_LINE_H;
+    }
+
+    if (figureBox) {
+      this.y += 3;
+      const figX = MARGIN_X + indentPt + 4;
+      const pad = 2;
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      const prevQuality = ctx.imageSmoothingQuality;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(
+        this.pt(figX - pad),
+        this.pt(this.y - pad),
+        this.pt(figureBox.wPt + pad * 2),
+        this.pt(figureBox.hPt + pad * 2)
+      );
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        figureBox.img,
+        this.pt(figX),
+        this.pt(this.y),
+        this.pt(figureBox.wPt),
+        this.pt(figureBox.hPt)
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+      ctx.imageSmoothingQuality = prevQuality;
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = this.pt(0.5);
+      ctx.strokeRect(
+        this.pt(figX - pad),
+        this.pt(this.y - pad),
+        this.pt(figureBox.wPt + pad * 2),
+        this.pt(figureBox.hPt + pad * 2)
+      );
+      this.y += figureBox.hPt + 5;
     }
 
     if (mcqLayout) {
@@ -1183,6 +1285,7 @@ async function renderPaperToCanvases(
 ): Promise<{ pager: A4CanvasPager; plan: ResolvedPaperPlan }> {
   await ensureAnekGujaratiFontLoaded(scale);
   const plan = resolvePaperLayout(blueprint, bank, input);
+  const figureImages = await preloadPlanFigures(plan);
 
   const pager = new A4CanvasPager(scale);
   pager.drawHeader(blueprint, metadata, plan.totalMarks);
@@ -1197,7 +1300,12 @@ async function renderPaperToCanvases(
         pager.drawGroupHeading(item.subGroupHeading);
         lastGroupHeading = item.subGroupHeading;
       }
-      pager.drawSlotQuestion(item.slot, item.question, Boolean(metadata.showYearTags));
+      pager.drawSlotQuestion(
+        item.slot,
+        item.question,
+        Boolean(metadata.showYearTags),
+        figureImages
+      );
     }
   }
 

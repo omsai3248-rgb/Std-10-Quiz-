@@ -57,33 +57,54 @@ function buildFillBlankThreeOptions(q: QuizQuestion): string[] {
   return [...combined.slice(shift), ...combined.slice(0, shift)];
 }
 
+const VIBHAG_A_FIGURE_MAP: Record<
+  string,
+  { figureUrl: string; figureAlt: string; figureMaxHeightPt: number }
+> = {
+  m_q14_01: { figureUrl: '/paper-figures/m_q14_01.png', figureAlt: 'બહુપદી x = p(y) નો આલેખ (1)', figureMaxHeightPt: 68 },
+  m_q14_02: { figureUrl: '/paper-figures/m_q14_02.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (2)', figureMaxHeightPt: 68 },
+  m_q14_03: { figureUrl: '/paper-figures/m_q14_03.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (3)', figureMaxHeightPt: 68 },
+  m_q14_04: { figureUrl: '/paper-figures/m_q14_04.png', figureAlt: 'બહુપદી x = p(y) નો આલેખ (4)', figureMaxHeightPt: 68 },
+  m_q14_05: { figureUrl: '/paper-figures/m_q14_05.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (5)', figureMaxHeightPt: 68 },
+  m_q14_06: { figureUrl: '/paper-figures/m_q14_06.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (6)', figureMaxHeightPt: 68 },
+  m_q14_07: { figureUrl: '/paper-figures/m_q14_07.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (7)', figureMaxHeightPt: 68 },
+  m_q14_08: { figureUrl: '/paper-figures/m_q14_08.png', figureAlt: 'બહુપદી x = p(y) નો આલેખ (8)', figureMaxHeightPt: 68 },
+  m_q14_09: { figureUrl: '/paper-figures/m_q14_09.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (9)', figureMaxHeightPt: 68 },
+  m_q14_10: { figureUrl: '/paper-figures/m_q14_10.png', figureAlt: 'બહુપદી x = p(y) નો આલેખ (10)', figureMaxHeightPt: 68 },
+  m_q14_11: { figureUrl: '/paper-figures/m_q14_11.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (11)', figureMaxHeightPt: 68 },
+  m_q14_12: { figureUrl: '/paper-figures/m_q14_12.png', figureAlt: 'બહુપદી y = p(x) નો આલેખ (12)', figureMaxHeightPt: 68 },
+  sci_q01_04: { figureUrl: '/paper-figures/sci_q01_04.png', figureAlt: 'pH માપક્રમ પર દ્રાવણો P, Q, R અને S', figureMaxHeightPt: 66 },
+  sci_q03_46: { figureUrl: '/paper-figures/sci_q03_46.png', figureAlt: 'અમીબાની આકૃતિમાં નિર્દેશિત ભાગ P', figureMaxHeightPt: 68 },
+  sci_q05_52: { figureUrl: '/paper-figures/sci_q05_52.png', figureAlt: 'બહિર્ગોળ લેન્સ સામે 2F1 અને F1 વચ્ચે વસ્તુ', figureMaxHeightPt: 64 },
+};
+
 function mapQuizChapterToPaperItems(
   chapter: QuizChapter,
   format: 'mcq' | 'fill_blank' | 'true_false' | 'one_word'
 ): PaperQuestionItem[] {
-  return chapter.questions
-    .filter((q) => !q.graphPattern) // keep text-printable book questions cleanly formatted
-    .map((q) => {
-      const { text, yearTag } = normalizeVibhagAText(q.questionText);
-      const item: PaperQuestionItem = {
-        id: q.id,
-        text,
-        yearTag,
-      };
-      const correctRaw = q.options[q.correctIndex] ?? q.options[0] ?? '';
-      const correctClean = cleanOptionText(correctRaw);
-      if (format === 'mcq') {
-        item.options = q.options.slice(0, 4).map(cleanOptionText);
-        const letter = ['A', 'B', 'C', 'D'][q.correctIndex] ?? String(q.correctIndex + 1);
-        item.answer = correctClean ? `(${letter}) ${correctClean}` : '';
-      } else if (format === 'fill_blank') {
-        item.options = buildFillBlankThreeOptions(q);
-        item.answer = correctClean;
-      } else {
-        item.answer = correctClean;
-      }
-      return item;
-    });
+  return chapter.questions.map((q) => {
+    const { text, yearTag } = normalizeVibhagAText(q.questionText);
+    const fig = VIBHAG_A_FIGURE_MAP[q.id];
+    const item: PaperQuestionItem = {
+      id: q.id,
+      text,
+      yearTag,
+      ...(fig ?? {}),
+    };
+    const correctRaw = q.options[q.correctIndex] ?? q.options[0] ?? '';
+    const correctClean = cleanOptionText(correctRaw);
+    if (format === 'mcq') {
+      item.options = q.options.slice(0, 4).map(cleanOptionText);
+      const letter = ['A', 'B', 'C', 'D'][q.correctIndex] ?? String(q.correctIndex + 1);
+      item.answer = correctClean ? `(${letter}) ${correctClean}` : '';
+    } else if (format === 'fill_blank') {
+      item.options = buildFillBlankThreeOptions(q);
+      item.answer = correctClean;
+    } else {
+      item.answer = correctClean;
+    }
+    return item;
+  });
 }
 
 function findChapterByNum(chapters: QuizChapter[], prefix: string, qNum: number): QuizChapter | undefined {

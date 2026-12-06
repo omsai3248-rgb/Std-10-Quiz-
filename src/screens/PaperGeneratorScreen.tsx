@@ -1367,7 +1367,22 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                             {pickedQuestion.yearTag}
                           </span>
                         )}
+                        {pickedQuestion.figureUrl && (
+                          <span className="ml-1.5 inline-block rounded bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 px-1.5 py-0.5 text-[10px] font-extrabold">
+                            આકૃતિ સહિત
+                          </span>
+                        )}
                       </p>
+                      {pickedQuestion.figureUrl && (
+                        <div className="rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-2 inline-flex items-center justify-center max-w-full">
+                          <img
+                            src={pickedQuestion.figureUrl}
+                            alt={pickedQuestion.figureAlt || 'પ્રશ્નની આકૃતિ'}
+                            loading="lazy"
+                            className="max-h-40 sm:max-h-48 w-auto max-w-full object-contain rounded"
+                          />
+                        </div>
+                      )}
                       {slot.format === 'mcq' &&
                         pickedQuestion.options &&
                         pickedQuestion.options.length > 0 && (
@@ -1526,7 +1541,12 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {item.figureUrl && (
+                            <span className="rounded bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 px-1.5 py-0.5 text-[10px] font-extrabold">
+                              આકૃતિ સહિત
+                            </span>
+                          )}
                           {item.yearTag && (
                             <span className="rounded bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-bold">
                               {item.yearTag}
@@ -1548,6 +1568,17 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                       <p className="text-xs sm:text-sm font-semibold leading-relaxed text-[#0F172A] dark:text-[#F8FAFC]">
                         {formatQuestionPrompt(pickerSlot, item, false)}
                       </p>
+
+                      {item.figureUrl && (
+                        <div className="rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-2 inline-flex items-center justify-center max-w-full">
+                          <img
+                            src={item.figureUrl}
+                            alt={item.figureAlt || 'પ્રશ્નની આકૃતિ'}
+                            loading="lazy"
+                            className="max-h-40 sm:max-h-48 w-auto max-w-full object-contain rounded"
+                          />
+                        </div>
+                      )}
 
                       {pickerSlot.format === 'mcq' && item.options && item.options.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-[#334155] dark:text-[#CBD5E1]">
