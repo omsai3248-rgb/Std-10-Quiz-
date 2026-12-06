@@ -41,6 +41,8 @@ export interface PaperQuestionItem {
   matchingTable?: PaperMatchingTable;
   /** Frequency/data table payload for Maths Q.45 / Q.51-52 */
   dataTable?: PaperDataTable;
+  /** Verbatim book answer — NEVER shown in question selector or answer-free paper; printed ONLY in Answer Key section when requested */
+  answer?: string;
 }
 
 export type PaperMode = 'board_80' | 'custom_marks';

@@ -213,6 +213,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   }));
 
   const [busyAction, setBusyAction] = useState<'download' | 'whatsapp' | 'print' | null>(null);
+  const [includeAnswers, setIncludeAnswers] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; isError?: boolean } | null>(
     null
   );
@@ -430,13 +431,37 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
           : { mode: 'custom_marks', customItems: paper.customItems };
 
       if (action === 'download') {
-        const res = await downloadGeneratedPaperPdf(bp, loaded, input, paper.metadata);
-        onNotify?.(`પેપર PDF ડાઉનલોડ થયું (${res.pageCount} A4 પેજ)`, false);
+        const res = await downloadGeneratedPaperPdf(
+          bp,
+          loaded,
+          input,
+          paper.metadata,
+          includeAnswers
+        );
+        onNotify?.(
+          `પેપર PDF ડાઉનલોડ થયું${includeAnswers ? ' (Answers સાથે)' : ''} (${res.pageCount} A4 પેજ)`,
+          false
+        );
       } else if (action === 'whatsapp') {
-        const res = await shareGeneratedPaperPdfOnWhatsApp(bp, loaded, input, paper.metadata);
-        onNotify?.(`WhatsApp શેર માટે PDF તૈયાર છે (${res.pageCount} A4 પેજ)`, false);
+        const res = await shareGeneratedPaperPdfOnWhatsApp(
+          bp,
+          loaded,
+          input,
+          paper.metadata,
+          includeAnswers
+        );
+        onNotify?.(
+          `WhatsApp શેર માટે PDF તૈયાર છે${includeAnswers ? ' (Answers સાથે)' : ''} (${res.pageCount} A4 પેજ)`,
+          false
+        );
       } else {
-        const res = await printGeneratedPaperPdf(bp, loaded, input, paper.metadata);
+        const res = await printGeneratedPaperPdf(
+          bp,
+          loaded,
+          input,
+          paper.metadata,
+          includeAnswers
+        );
         onNotify?.(`પ્રિન્ટ પ્રિવ્યુ ખૂલી રહ્યું છે (${res.pageCount} A4 પેજ)`, false);
       }
     } catch {
@@ -583,9 +608,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
           blueprint,
           bank,
           currentBuildInput,
-          metadata
+          metadata,
+          includeAnswers
         );
-        const msg = `પેપર PDF ડાઉનલોડ થયું (${res.pageCount} A4 પેજ • ${res.fileName})`;
+        const msg = `પેપર PDF ડાઉનલોડ થયું${includeAnswers ? ' (Answers સાથે)' : ' (Answer Key વિના)'} (${res.pageCount} A4 પેજ • ${res.fileName})`;
         setStatusMessage({ text: msg });
         onNotify?.(msg, false);
       } else if (kind === 'whatsapp') {
@@ -593,13 +619,20 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
           blueprint,
           bank,
           currentBuildInput,
-          metadata
+          metadata,
+          includeAnswers
         );
-        const msg = `WhatsApp શેર માટે પેપર PDF તૈયાર છે (${res.pageCount} A4 પેજ)`;
+        const msg = `WhatsApp શેર માટે પેપર PDF તૈયાર છે${includeAnswers ? ' (Answers સાથે)' : ''} (${res.pageCount} A4 પેજ)`;
         setStatusMessage({ text: msg });
         onNotify?.(msg, false);
       } else {
-        const res = await printGeneratedPaperPdf(blueprint, bank, currentBuildInput, metadata);
+        const res = await printGeneratedPaperPdf(
+          blueprint,
+          bank,
+          currentBuildInput,
+          metadata,
+          includeAnswers
+        );
         const msg = `પ્રિન્ટ પ્રિવ્યુ ખૂલી રહ્યું છે (${res.pageCount} A4 પેજ)`;
         setStatusMessage({ text: msg });
         onNotify?.(msg, false);
@@ -687,6 +720,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               papers={savedPapers}
               isLoading={isLoadingSaved}
               busyPaperId={busySavedPaperId}
+              includeAnswers={includeAnswers}
+              onToggleIncludeAnswers={setIncludeAnswers}
               onOpenPreview={(paper) => void handleOpenSavedPaper(paper, 'preview')}
               onEditPaper={(paper) => void handleOpenSavedPaper(paper, 'builder')}
               onQuickAction={(paper, act) => void handleQuickSavedAction(paper, act)}
@@ -1001,6 +1036,41 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               <span>પ્રશ્નની સાથે બોર્ડ વર્ષ ટેગ બતાવો (દા.ત. March-2024)</span>
             </label>
 
+            {/* Answer Key Option: Without Answers vs With Answers (from Quick Book) */}
+            <div className="rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] p-2.5 space-y-2">
+              <div className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                PDF વિકલ્પ પસંદ કરો (Answer Key) :
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="paper_pdf_mode_without_answers"
+                  onClick={() => setIncludeAnswers(false)}
+                  className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer text-center ${
+                    !includeAnswers
+                      ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] shadow-sm'
+                      : 'bg-white dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
+                  }`}
+                >
+                  <div>Answer Key વિના</div>
+                  <div className="text-[10px] font-semibold opacity-85">ફક્ત પ્રશ્નપત્ર PDF</div>
+                </button>
+                <button
+                  type="button"
+                  data-testid="paper_pdf_mode_with_answers"
+                  onClick={() => setIncludeAnswers(true)}
+                  className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer text-center ${
+                    includeAnswers
+                      ? 'bg-[#047857] text-white border-[#047857] shadow-sm'
+                      : 'bg-white dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
+                  }`}
+                >
+                  <div>Answers સાથે</div>
+                  <div className="text-[10px] font-semibold opacity-85">પેપર + પુસ્તકના ઉત્તરો</div>
+                </button>
+              </div>
+            </div>
+
             {/* 3 Primary Output Buttons: Download PDF, WhatsApp Share, Print */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
               <button
@@ -1015,7 +1085,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                 ) : (
                   <Download className="h-4 w-4" />
                 )}
-                <span>Paper Download (PDF)</span>
+                <span>{includeAnswers ? 'PDF ડાઉનલોડ (Answers સાથે)' : 'Paper Download (PDF)'}</span>
               </button>
 
               <button
@@ -1069,6 +1139,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             bank={bank}
             buildInput={currentBuildInput}
             metadata={metadata}
+            includeAnswers={includeAnswers}
           />
         </main>
       </div>

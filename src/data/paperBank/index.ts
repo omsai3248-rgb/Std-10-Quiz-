@@ -70,10 +70,17 @@ function mapQuizChapterToPaperItems(
         text,
         yearTag,
       };
+      const correctRaw = q.options[q.correctIndex] ?? q.options[0] ?? '';
+      const correctClean = cleanOptionText(correctRaw);
       if (format === 'mcq') {
         item.options = q.options.slice(0, 4).map(cleanOptionText);
+        const letter = ['A', 'B', 'C', 'D'][q.correctIndex] ?? String(q.correctIndex + 1);
+        item.answer = correctClean ? `(${letter}) ${correctClean}` : '';
       } else if (format === 'fill_blank') {
         item.options = buildFillBlankThreeOptions(q);
+        item.answer = correctClean;
+      } else {
+        item.answer = correctClean;
       }
       return item;
     });

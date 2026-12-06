@@ -1067,6 +1067,110 @@ class A4CanvasPager {
       ctx.textAlign = 'left';
     });
   }
+
+  drawAnswerKeyHeader(
+    blueprint: PaperBlueprint,
+    metadata: PaperMetadata,
+    resolvedMarks: number
+  ): void {
+    this.newPage();
+    const ctx = this.ctx;
+    const title = 'ઉત્તરવહી (ANSWER KEY)';
+    const subLine = `${formatSubjectDisplayTitle(blueprint)}${metadata.examName.trim() ? ` • ${metadata.examName.trim()}` : ''} • કુલ ગુણ : ${resolvedMarks}`;
+
+    const boxTop = this.y;
+    const boxH = 42;
+    ctx.fillStyle = '#ECFDF5';
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
+    ctx.strokeStyle = '#047857';
+    ctx.lineWidth = this.pt(1.1);
+    ctx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
+
+    this.drawTextLine(title, A4_WIDTH_PT / 2, boxTop + 6, 13, 700, '#065F46', 'center');
+    this.drawTextLine(subLine, A4_WIDTH_PT / 2, boxTop + 23.5, BODY_PT, 600, '#0F172A', 'center');
+    this.y = boxTop + boxH + 8;
+  }
+
+  drawAnswerKeySectionBanner(section: ResolvedRenderSection): void {
+    const ctx = this.ctx;
+    const bannerH = 19;
+    this.ensureSpace(bannerH + 30);
+    const top = this.y;
+    ctx.fillStyle = '#F1F5F9';
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = this.pt(0.75);
+    ctx.beginPath();
+    ctx.moveTo(this.pt(MARGIN_X), this.pt(top));
+    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
+    ctx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
+    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
+    ctx.stroke();
+
+    this.drawTextLine(
+      `${section.title} — ઉત્તરો`,
+      A4_WIDTH_PT / 2,
+      top + 3.5,
+      11.5,
+      700,
+      '#0F172A',
+      'center'
+    );
+    this.drawTextLine(
+      section.marksBadge,
+      A4_WIDTH_PT - MARGIN_X - 6,
+      top + 3.5,
+      BODY_PT,
+      700,
+      '#0F172A',
+      'right'
+    );
+    this.y = top + bannerH + 5;
+  }
+
+  drawAnswerItem(slot: PaperSlotSpec, question: PaperQuestionItem): void {
+    const ctx = this.ctx;
+    const prefix = formatSlotNumberLabel(slot);
+    setFontScaled(ctx, this.scale, BODY_PT, 700);
+    const prefixW = ctx.measureText(prefix).width / this.scale;
+    const indentPt = Math.max(24, Math.ceil(prefixW + 6));
+    const textW = CONTENT_W - indentPt;
+
+    let rawAnswer = (question.answer ?? '').trim();
+    if (!rawAnswer) {
+      rawAnswer = '—';
+    }
+
+    // For matching tables, align numbered lines (1), (2)... to the slot's actual paper question numbers
+    if (slot.format === 'matching_table' && slot.questionNumbers.length > 1) {
+      const splitLines = rawAnswer.split('\n');
+      rawAnswer = splitLines
+        .map((ln, idx) => {
+          const qn = slot.questionNumbers[idx];
+          if (qn === undefined) return ln;
+          return ln.replace(/^\(\d+\)\s*/, `(${qn}) `);
+        })
+        .join('\n');
+    }
+
+    setFontScaled(ctx, this.scale, BODY_PT, 400);
+    const wrappedLines = wrapTextScaled(ctx, this.scale, rawAnswer, textW);
+
+    // Ensure at least the prefix + first 2 lines stay together cleanly
+    const minKeepH = Math.min(wrappedLines.length, 2) * BODY_LINE_H + 4;
+    this.ensureSpace(minKeepH);
+
+    this.drawTextLine(prefix, MARGIN_X, this.y, BODY_PT, 700, '#065F46');
+    for (let i = 0; i < wrappedLines.length; i++) {
+      if (i > 0 && this.y + BODY_LINE_H > MAX_CONTENT_Y) {
+        this.newPage();
+      }
+      this.drawTextLine(wrappedLines[i], MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
+      this.y += BODY_LINE_H;
+    }
+
+    this.y += slot.section === 'A' ? 2.4 : 4.5;
+  }
 }
 
 async function renderPaperToCanvases(
@@ -1074,7 +1178,8 @@ async function renderPaperToCanvases(
   bank: SubjectPaperBank,
   input: PaperBuildInput,
   metadata: PaperMetadata,
-  scale: number
+  scale: number,
+  includeAnswers = false
 ): Promise<{ pager: A4CanvasPager; plan: ResolvedPaperPlan }> {
   await ensureAnekGujaratiFontLoaded(scale);
   const plan = resolvePaperLayout(blueprint, bank, input);
@@ -1096,6 +1201,16 @@ async function renderPaperToCanvases(
     }
   }
 
+  if (includeAnswers && plan.sections.length > 0) {
+    pager.drawAnswerKeyHeader(blueprint, metadata, plan.totalMarks);
+    for (const section of plan.sections) {
+      pager.drawAnswerKeySectionBanner(section);
+      for (const item of section.items) {
+        pager.drawAnswerItem(item.slot, item.question);
+      }
+    }
+  }
+
   pager.stampFooters(blueprint, metadata);
   return { pager, plan };
 }
@@ -1104,14 +1219,16 @@ export async function renderPaperPreviewPages(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
   input: PaperBuildInput,
-  metadata: PaperMetadata
+  metadata: PaperMetadata,
+  includeAnswers = false
 ): Promise<RenderedPaperPreviewResult> {
   const { pager, plan } = await renderPaperToCanvases(
     blueprint,
     bank,
     input,
     metadata,
-    PREVIEW_SCALE
+    PREVIEW_SCALE,
+    includeAnswers
   );
   const pageDataUrls = pager.pages.map((canvas) => canvas.toDataURL('image/jpeg', 0.88));
   return {
@@ -1126,14 +1243,16 @@ export async function generatePaperPdfDocument(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
   input: PaperBuildInput,
-  metadata: PaperMetadata
+  metadata: PaperMetadata,
+  includeAnswers = false
 ): Promise<GeneratedPaperPdfResult> {
   const { pager, plan } = await renderPaperToCanvases(
     blueprint,
     bank,
     input,
     metadata,
-    PDF_SCALE
+    PDF_SCALE,
+    includeAnswers
   );
 
   const pdf = new jsPDF({
@@ -1157,8 +1276,9 @@ export async function generatePaperPdfDocument(
         ? 'Std10_Science_11'
         : 'Std10_SocialScience_10';
   const marksSlug = `${plan.totalMarks}M`;
+  const ansSlug = includeAnswers ? '_WithAnswers' : '';
   const examSlug = sanitizeFileName(metadata.examName || 'Paper');
-  const fileName = `${subjectSlug}_${marksSlug}_${examSlug || 'Paper'}_${stamp}.pdf`;
+  const fileName = `${subjectSlug}_${marksSlug}${ansSlug}_${examSlug || 'Paper'}_${stamp}.pdf`;
 
   const dataUrl = pdf.output('datauristring');
   const blob = pdf.output('blob');
@@ -1189,9 +1309,16 @@ export async function downloadGeneratedPaperPdf(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
   input: PaperBuildInput,
-  metadata: PaperMetadata
+  metadata: PaperMetadata,
+  includeAnswers = false
 ): Promise<{ fileName: string; pageCount: number }> {
-  const res = await generatePaperPdfDocument(blueprint, bank, input, metadata);
+  const res = await generatePaperPdfDocument(
+    blueprint,
+    bank,
+    input,
+    metadata,
+    includeAnswers
+  );
   if (typeof window !== 'undefined' && window.AndroidBridge?.saveExportedFile) {
     window.AndroidBridge.saveExportedFile(res.fileName, res.dataUrl);
   } else {
@@ -1204,13 +1331,20 @@ export async function shareGeneratedPaperPdfOnWhatsApp(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
   input: PaperBuildInput,
-  metadata: PaperMetadata
+  metadata: PaperMetadata,
+  includeAnswers = false
 ): Promise<{ fileName: string; pageCount: number }> {
-  const res = await generatePaperPdfDocument(blueprint, bank, input, metadata);
+  const res = await generatePaperPdfDocument(
+    blueprint,
+    bank,
+    input,
+    metadata,
+    includeAnswers
+  );
   const subjectTitle = formatSubjectDisplayTitle(blueprint);
   const message = [
     metadata.schoolName.trim() || 'ધોરણ 10 પેપર',
-    `${subjectTitle}${metadata.examName.trim() ? ` — ${metadata.examName.trim()}` : ''}`,
+    `${subjectTitle}${metadata.examName.trim() ? ` — ${metadata.examName.trim()}` : ''}${includeAnswers ? ' (ઉત્તરવહી સાથે)' : ''}`,
     `કુલ ગુણ : ${res.totalMarks} | સમય : ${metadata.examTime.trim() || blueprint.defaultTime}`,
   ]
     .filter(Boolean)
@@ -1248,10 +1382,17 @@ export async function printGeneratedPaperPdf(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
   input: PaperBuildInput,
-  metadata: PaperMetadata
+  metadata: PaperMetadata,
+  includeAnswers = false
 ): Promise<{ fileName: string; pageCount: number }> {
-  const res = await generatePaperPdfDocument(blueprint, bank, input, metadata);
-  const jobName = `${formatSubjectDisplayTitle(blueprint)} - ${metadata.examName.trim() || 'Paper'}`;
+  const res = await generatePaperPdfDocument(
+    blueprint,
+    bank,
+    input,
+    metadata,
+    includeAnswers
+  );
+  const jobName = `${formatSubjectDisplayTitle(blueprint)} - ${metadata.examName.trim() || 'Paper'}${includeAnswers ? ' (With Answers)' : ''}`;
 
   if (typeof window !== 'undefined' && window.AndroidBridge?.printPdfDocument) {
     window.AndroidBridge.printPdfDocument(jobName, res.dataUrl);

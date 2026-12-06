@@ -18,6 +18,8 @@ interface PaperSavedListProps {
   papers: SavedGeneratedPaper[];
   isLoading: boolean;
   busyPaperId: string | null;
+  includeAnswers: boolean;
+  onToggleIncludeAnswers: (next: boolean) => void;
   onOpenPreview: (paper: SavedGeneratedPaper) => void;
   onEditPaper: (paper: SavedGeneratedPaper) => void;
   onQuickAction: (
@@ -51,6 +53,8 @@ export const PaperSavedList: React.FC<PaperSavedListProps> = ({
   papers,
   isLoading,
   busyPaperId,
+  includeAnswers,
+  onToggleIncludeAnswers,
   onOpenPreview,
   onEditPaper,
   onQuickAction,
@@ -76,33 +80,60 @@ export const PaperSavedList: React.FC<PaperSavedListProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Subject Filter Chips */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {(
-          [
-            { id: 'all', label: `બધા (${papers.length})` },
-            { id: 'maths', label: 'ગણિત (બેઝિક)' },
-            { id: 'science', label: 'વિજ્ઞાન' },
-            { id: 'social_science', label: 'સામાજિક વિજ્ઞાન' },
-          ] as const
-        ).map((tab) => {
-          const active = subjectFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              data-testid={`saved_papers_filter_${tab.id}`}
-              onClick={() => setSubjectFilter(tab.id)}
-              className={`min-h-[38px] px-3 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
-                  : 'bg-white dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Subject Filter Chips + Answer Key PDF Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'all', label: `બધા (${papers.length})` },
+              { id: 'maths', label: 'ગણિત (બેઝિક)' },
+              { id: 'science', label: 'વિજ્ઞાન' },
+              { id: 'social_science', label: 'સામાજિક વિજ્ઞાન' },
+            ] as const
+          ).map((tab) => {
+            const active = subjectFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-testid={`saved_papers_filter_${tab.id}`}
+                onClick={() => setSubjectFilter(tab.id)}
+                className={`min-h-[38px] px-3 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                    : 'bg-white dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] border-[#CBD5E1] dark:border-[#334155]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="inline-flex rounded-xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-0.5">
+          <button
+            type="button"
+            onClick={() => onToggleIncludeAnswers(false)}
+            className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-extrabold cursor-pointer ${
+              !includeAnswers
+                ? 'bg-[#1E3A8A] text-white'
+                : 'text-[#475569] dark:text-[#CBD5E1]'
+            }`}
+          >
+            Answer વિના
+          </button>
+          <button
+            type="button"
+            onClick={() => onToggleIncludeAnswers(true)}
+            className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-extrabold cursor-pointer ${
+              includeAnswers
+                ? 'bg-[#047857] text-white'
+                : 'text-[#475569] dark:text-[#CBD5E1]'
+            }`}
+          >
+            Answers સાથે
+          </button>
+        </div>
       </div>
 
       {filteredPapers.length === 0 ? (

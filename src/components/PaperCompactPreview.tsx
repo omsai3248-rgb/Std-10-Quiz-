@@ -11,6 +11,7 @@ interface PaperCompactPreviewProps {
   bank: SubjectPaperBank;
   buildInput: PaperBuildInput;
   metadata: PaperMetadata;
+  includeAnswers?: boolean;
 }
 
 export const PaperCompactPreview: React.FC<PaperCompactPreviewProps> = ({
@@ -18,6 +19,7 @@ export const PaperCompactPreview: React.FC<PaperCompactPreviewProps> = ({
   bank,
   buildInput,
   metadata,
+  includeAnswers = false,
 }) => {
   const [pages, setPages] = useState<string[]>([]);
   const [summary, setSummary] = useState<{
@@ -39,7 +41,7 @@ export const PaperCompactPreview: React.FC<PaperCompactPreviewProps> = ({
     setRenderError(null);
 
     const timer = window.setTimeout(() => {
-      renderPaperPreviewPages(blueprint, bank, buildInput, metadata)
+      renderPaperPreviewPages(blueprint, bank, buildInput, metadata, includeAnswers)
         .then((res) => {
           if (cancelled) return;
           setPages(res.pageDataUrls);
@@ -61,7 +63,7 @@ export const PaperCompactPreview: React.FC<PaperCompactPreviewProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [blueprint, bank, buildInput, metadata]);
+  }, [blueprint, bank, buildInput, metadata, includeAnswers]);
 
   return (
     <section
