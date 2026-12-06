@@ -741,23 +741,23 @@ class A4CanvasPager {
 
   drawGeneralInstructions(instructions: string[]): void {
     if (instructions.length === 0) return;
-    const ctx = this.ctx;
-    setFontScaled(ctx, this.scale, BODY_PT, 400);
+    setFontScaled(this.ctx, this.scale, BODY_PT, 400);
 
     const wrappedBullets = instructions.map((inst) =>
-      wrapTextScaled(ctx, this.scale, inst, CONTENT_W - 14)
+      wrapTextScaled(this.ctx, this.scale, inst, CONTENT_W - 14)
     );
     const totalLines = wrappedBullets.reduce((acc, lines) => acc + lines.length, 0);
     const boxH = 5 + BODY_LINE_H + totalLines * (BODY_LINE_H - 0.6) + 5;
 
     this.ensureSpace(boxH);
+    const drawCtx = this.ctx;
     const boxTop = this.y;
 
-    ctx.fillStyle = '#F8FAFC';
-    ctx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = this.pt(0.6);
-    ctx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
+    drawCtx.fillStyle = '#F8FAFC';
+    drawCtx.fillRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
+    drawCtx.strokeStyle = '#94A3B8';
+    drawCtx.lineWidth = this.pt(0.6);
+    drawCtx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(CONTENT_W), this.pt(boxH));
 
     let cy = boxTop + 5;
     this.drawTextLine('સૂચનાઓ :', MARGIN_X + 7, cy, BODY_PT, 700, '#0F172A');
@@ -774,26 +774,27 @@ class A4CanvasPager {
   }
 
   drawSectionHeader(
-    section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>
+    section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>,
+    firstItemMinHeightPt = 38
   ): void {
-    const ctx = this.ctx;
-    setFontScaled(ctx, this.scale, BODY_PT, 600);
-    const instLines = wrapTextScaled(ctx, this.scale, section.instruction, CONTENT_W - 4);
+    setFontScaled(this.ctx, this.scale, BODY_PT, 600);
+    const instLines = wrapTextScaled(this.ctx, this.scale, section.instruction, CONTENT_W - 4);
     const bannerH = 19;
-    const totalNeeded = bannerH + 4 + instLines.length * BODY_LINE_H + 38;
-    this.ensureSpace(totalNeeded);
+    const totalNeeded = bannerH + 4 + instLines.length * BODY_LINE_H + Math.max(38, firstItemMinHeightPt);
+    this.ensureSpace(Math.min(totalNeeded, MAX_CONTENT_Y - MARGIN_TOP));
 
+    const drawCtx = this.ctx;
     const top = this.y;
-    ctx.fillStyle = '#F1F5F9';
-    ctx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = this.pt(0.8);
-    ctx.beginPath();
-    ctx.moveTo(this.pt(MARGIN_X), this.pt(top));
-    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
-    ctx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
-    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
-    ctx.stroke();
+    drawCtx.fillStyle = '#F1F5F9';
+    drawCtx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
+    drawCtx.strokeStyle = '#334155';
+    drawCtx.lineWidth = this.pt(0.8);
+    drawCtx.beginPath();
+    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top));
+    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
+    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
+    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
+    drawCtx.stroke();
 
     this.drawTextLine(section.title, A4_WIDTH_PT / 2, top + 3.5, 11.5, 700, '#0F172A', 'center');
     this.drawTextLine(
@@ -914,6 +915,9 @@ class A4CanvasPager {
 
     this.ensureSpace(Math.min(blockH + gapAfter, MAX_CONTENT_Y - MARGIN_TOP));
 
+    // IMPORTANT: Always grab the active page's context AFTER ensureSpace() in case a new page was created!
+    const drawCtx = this.ctx;
+
     this.drawTextLine(prefix, MARGIN_X, this.y, BODY_PT, 700, '#0F172A');
     for (const line of promptLines) {
       this.drawTextLine(line, MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
@@ -924,29 +928,29 @@ class A4CanvasPager {
       this.y += 3;
       const figX = MARGIN_X + indentPt + 4;
       const pad = 2;
-      const prevSmooth = ctx.imageSmoothingEnabled;
-      const prevQuality = ctx.imageSmoothingQuality;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(
+      const prevSmooth = drawCtx.imageSmoothingEnabled;
+      const prevQuality = drawCtx.imageSmoothingQuality;
+      drawCtx.fillStyle = '#FFFFFF';
+      drawCtx.fillRect(
         this.pt(figX - pad),
         this.pt(this.y - pad),
         this.pt(figureBox.wPt + pad * 2),
         this.pt(figureBox.hPt + pad * 2)
       );
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(
+      drawCtx.imageSmoothingEnabled = true;
+      drawCtx.imageSmoothingQuality = 'high';
+      drawCtx.drawImage(
         figureBox.img,
         this.pt(figX),
         this.pt(this.y),
         this.pt(figureBox.wPt),
         this.pt(figureBox.hPt)
       );
-      ctx.imageSmoothingEnabled = prevSmooth;
-      ctx.imageSmoothingQuality = prevQuality;
-      ctx.strokeStyle = '#CBD5E1';
-      ctx.lineWidth = this.pt(0.5);
-      ctx.strokeRect(
+      drawCtx.imageSmoothingEnabled = prevSmooth;
+      drawCtx.imageSmoothingQuality = prevQuality;
+      drawCtx.strokeStyle = '#CBD5E1';
+      drawCtx.lineWidth = this.pt(0.5);
+      drawCtx.strokeRect(
         this.pt(figX - pad),
         this.pt(this.y - pad),
         this.pt(figureBox.wPt + pad * 2),
@@ -972,9 +976,9 @@ class A4CanvasPager {
           this.y += BODY_LINE_H;
         }
       } else {
-        setFontScaled(ctx, this.scale, BODY_PT, 400);
+        setFontScaled(drawCtx, this.scale, BODY_PT, 400);
         for (const row of mcqLayout.rows) {
-          const lines = wrapTextScaled(ctx, this.scale, row[0], CONTENT_W - indentPt);
+          const lines = wrapTextScaled(drawCtx, this.scale, row[0], CONTENT_W - indentPt);
           for (const line of lines) {
             this.drawTextLine(line, MARGIN_X + indentPt, this.y, BODY_PT, 400, '#0F172A');
             this.y += BODY_LINE_H;
@@ -1194,20 +1198,20 @@ class A4CanvasPager {
   }
 
   drawAnswerKeySectionBanner(section: ResolvedRenderSection): void {
-    const ctx = this.ctx;
     const bannerH = 19;
     this.ensureSpace(bannerH + 30);
+    const drawCtx = this.ctx;
     const top = this.y;
-    ctx.fillStyle = '#F1F5F9';
-    ctx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = this.pt(0.75);
-    ctx.beginPath();
-    ctx.moveTo(this.pt(MARGIN_X), this.pt(top));
-    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
-    ctx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
-    ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
-    ctx.stroke();
+    drawCtx.fillStyle = '#F1F5F9';
+    drawCtx.fillRect(this.pt(MARGIN_X), this.pt(top), this.pt(CONTENT_W), this.pt(bannerH));
+    drawCtx.strokeStyle = '#334155';
+    drawCtx.lineWidth = this.pt(0.75);
+    drawCtx.beginPath();
+    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top));
+    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top));
+    drawCtx.moveTo(this.pt(MARGIN_X), this.pt(top + bannerH));
+    drawCtx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(top + bannerH));
+    drawCtx.stroke();
 
     this.drawTextLine(
       `${section.title} — ઉત્તરો`,
@@ -1292,7 +1296,18 @@ async function renderPaperToCanvases(
   pager.drawGeneralInstructions(plan.generalInstructions);
 
   for (const section of plan.sections) {
-    pager.drawSectionHeader(section);
+    const firstItem = section.items[0];
+    let firstItemMinH = 42;
+    if (firstItem?.question.figureUrl) {
+      const fig = figureImages.get(firstItem.question.figureUrl);
+      if (fig && fig.naturalWidth > 0 && fig.naturalHeight > 0) {
+        const maxWPt = Math.min(CONTENT_W - 40, 265);
+        const maxHPt = Math.min(Math.max(firstItem.question.figureMaxHeightPt ?? 112, 54), 190);
+        const ratio = Math.min(maxWPt / fig.naturalWidth, maxHPt / fig.naturalHeight);
+        firstItemMinH = Math.max(42, fig.naturalHeight * ratio + 68);
+      }
+    }
+    pager.drawSectionHeader(section, firstItemMinH);
     let lastGroupHeading = '';
 
     for (const item of section.items) {
