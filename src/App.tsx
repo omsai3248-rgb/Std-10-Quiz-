@@ -106,6 +106,7 @@ import {
   syncAdminDeltaSince,
   syncAdminProfileAndPushToken,
   toggleBookOrderPaymentStatusAdmin,
+  toggleStudentPaperAccess,
   toggleStudentQuizAccess,
   updateAdminNotificationPrefs,
   updateBookStockAdmin,
@@ -189,11 +190,15 @@ const LazySubjectChaptersScreen = lazy(() =>
 const LazyQuizPlayScreen = lazy(() =>
   import('./screens/QuizPlayScreen').then((m) => ({ default: m.QuizPlayScreen }))
 );
+const LazyPaperGeneratorScreen = lazy(() =>
+  import('./screens/PaperGeneratorScreen').then((m) => ({ default: m.PaperGeneratorScreen }))
+);
 
 type AppRoute =
   | { name: 'public'; tab: PublicTabId }
   | { name: 'subject'; subjectId: SubjectId }
-  | { name: 'quiz'; subjectId: SubjectId; chapterId: string };
+  | { name: 'quiz'; subjectId: SubjectId; chapterId: string }
+  | { name: 'paper_generator'; returnTo?: 'quiz' | 'admin' };
 
 const LOCAL_UNLOCKS_KEY = 'std10_unlocked_subjects_v2';
 const LEGACY_UNLOCKS_KEY = 'std10_unlocked_subjects_v1';
@@ -593,6 +598,13 @@ const AppContent: React.FC = () => {
   }, [adminProfile?.role, authUser]);
 
   const isAdmin = isFirebaseAdmin;
+  const canUsePaperGenerator = isAdmin || Boolean(student?.paperGeneratorAccess);
+
+  useEffect(() => {
+    if (route.name === 'paper_generator' && !canUsePaperGenerator) {
+      setRoute({ name: 'public', tab: 'quiz' });
+    }
+  }, [route.name, canUsePaperGenerator]);
 
   const currentNotificationPrefs = useMemo<AdminNotificationPrefs | null>(() => {
     if (!authUser) return null;
@@ -2457,6 +2469,30 @@ const AppContent: React.FC = () => {
     }
   };
 
+  const handleToggleStudentPaperAccess = async (st: StudentProfile, grantAccess: boolean) => {
+    setIsBusy(true);
+    try {
+      await toggleStudentPaperAccess(st, grantAccess);
+      setBanner({
+        isError: false,
+        message: grantAccess
+          ? lang === 'en'
+            ? `Paper Generator access granted to ${st.fullName}`
+            : `${st.fullName} ને પેપર જનરેટર એક્સેસ આપવામાં આવ્યું`
+          : lang === 'en'
+            ? `Paper Generator access revoked for ${st.fullName}`
+            : `${st.fullName} નું પેપર જનરેટર એક્સેસ બંધ કરવામાં આવ્યું`,
+      });
+    } catch (err) {
+      setBanner({
+        isError: true,
+        message: formatAppError(err, 'Paper access update failed'),
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const handleUpdateStudentSubjectAccess = async (
     st: StudentProfile,
     subjectId: SubjectId,
@@ -2722,7 +2758,22 @@ const AppContent: React.FC = () => {
 
   let bodyNode: React.ReactNode;
 
-  if (route.name === 'public' && route.tab === 'admin' && isAdmin) {
+  if (route.name === 'paper_generator' && canUsePaperGenerator) {
+    bodyNode = (
+      <Suspense fallback={routeSpinner}>
+        <LazyPaperGeneratorScreen
+          onBack={() =>
+            setRoute(
+              route.returnTo === 'admin' && isAdmin
+                ? { name: 'public', tab: 'admin' }
+                : { name: 'public', tab: 'quiz' }
+            )
+          }
+          onNotify={(msg, isErr) => setBanner({ isError: Boolean(isErr), message: msg })}
+        />
+      </Suspense>
+    );
+  } else if (route.name === 'public' && route.tab === 'admin' && isAdmin) {
     bodyNode = (
       <Suspense fallback={routeSpinner}>
         <LazyAdminPanelScreen
@@ -2768,6 +2819,10 @@ const AppContent: React.FC = () => {
           onApprovePayment={(r, n, s) => void handleApprovePayment(r, n, s)}
           onRejectPayment={(r, reason) => void handleRejectPayment(r, reason)}
           onToggleStudentAccess={(st, grant) => void handleToggleStudentAccess(st, grant)}
+          onToggleStudentPaperAccess={(st, grant) =>
+            void handleToggleStudentPaperAccess(st, grant)
+          }
+          onOpenPaperGenerator={() => setRoute({ name: 'paper_generator', returnTo: 'admin' })}
           onUpdateStudentSubjectAccess={(st, subId, grant) =>
             void handleUpdateStudentSubjectAccess(st, subId, grant)
           }
@@ -3028,6 +3083,12 @@ const AppContent: React.FC = () => {
           studentEmail={userProfile?.email || authUser?.email || ''}
           mobileVerified={Boolean(userProfile?.mobileVerified)}
           isAdmin={isAdmin}
+          canUsePaperGenerator={canUsePaperGenerator}
+          onOpenPaperGenerator={
+            canUsePaperGenerator
+              ? () => setRoute({ name: 'paper_generator', returnTo: 'quiz' })
+              : undefined
+          }
           adminBadgeCount={unreadNotifBadge + unreadChatBadge + pendingBadge || liveAlerts.length}
           isDarkTheme={isDarkTheme}
           onSelectTab={(tab) => setRoute({ name: 'public', tab })}

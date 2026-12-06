@@ -143,7 +143,7 @@ service cloud.firestore {
              ]) &&
              data.keys().hasOnly([
                'userId', 'fullName', 'mobileNumber', 'email', 'standard',
-               'hasQuizAccess', 'redeemedCode', 'paymentStatus',
+               'hasQuizAccess', 'paperGeneratorAccess', 'redeemedCode', 'paymentStatus',
                'totalQuizzesTaken', 'bestScorePercent', 'unlockedSubjects',
                'freeMockUsedSubjects', 'paymentRequestIds', 'activeDeviceId', 'activeDeviceName',
                'createdAt', 'updatedAt'
@@ -154,6 +154,7 @@ service cloud.firestore {
              data.email is string && data.email.size() <= 120 &&
              data.standard is string && data.standard.size() >= 1 && data.standard.size() <= 30 &&
              data.hasQuizAccess is bool &&
+             (!('paperGeneratorAccess' in data) || data.paperGeneratorAccess is bool) &&
              data.redeemedCode is string && data.redeemedCode.size() <= 32 &&
              data.paymentStatus in ['none', 'pending', 'approved', 'rejected'] &&
              data.totalQuizzesTaken is int && data.totalQuizzesTaken >= 0 && data.totalQuizzesTaken <= 100000 &&
@@ -647,6 +648,7 @@ service cloud.firestore {
                        (isAdmin() || isStudentDocOwnerOnCreate(userId, incoming())) &&
                        incoming().userId == userId &&
                        incoming().hasQuizAccess == false &&
+                       (!('paperGeneratorAccess' in incoming()) || incoming().paperGeneratorAccess == false) &&
                        incoming().redeemedCode == '' &&
                        incoming().paymentStatus == 'none' &&
                        incoming().totalQuizzesTaken == 0 &&

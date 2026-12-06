@@ -63,6 +63,8 @@ interface AndroidBridgeApi {
   openUpiPayment?: (upiUrl: string, fallbackUpiUrl: string) => void;
   openExternalUrl?: (url: string) => void;
   shareScreenshotOnWhatsApp?: (phoneDigits: string, message: string, dataUrl: string) => void;
+  sharePdfOnWhatsApp?: (suggestedName: string, message: string, dataUrl: string) => void;
+  printPdfDocument?: (jobName: string, dataUrl: string) => void;
 }
 
 declare global {

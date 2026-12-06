@@ -48,6 +48,7 @@ export interface StudentProfile {
   email: string;
   standard: string;
   hasQuizAccess: boolean;
+  paperGeneratorAccess?: boolean;
   redeemedCode: string;
   paymentStatus: 'none' | 'pending' | 'approved' | 'rejected';
   totalQuizzesTaken: number;

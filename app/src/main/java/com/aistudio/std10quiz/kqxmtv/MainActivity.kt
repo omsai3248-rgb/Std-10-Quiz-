@@ -10,7 +10,14 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.provider.MediaStore
 import android.util.Base64
 import android.util.Log
@@ -98,6 +105,8 @@ import com.aistudio.std10quiz.kqxmtv.ui.theme.Std10QuizTheme
 import kotlinx.coroutines.delay
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 
 private const val APP_HOST = "appassets.androidplatform.net"
@@ -506,6 +515,155 @@ private class AndroidExportBridge(
                     "https://wa.me/?text=${Uri.encode(message)}"
                 }
                 openExternalUrl(waUrl)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun sharePdfOnWhatsApp(suggestedName: String, message: String, dataUrl: String) {
+        activity.runOnUiThread {
+            try {
+                val commaIdx = dataUrl.indexOf(',')
+                if (commaIdx <= 0) return@runOnUiThread
+                val base64Part = dataUrl.substring(commaIdx + 1)
+                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+
+                val safeBase = suggestedName
+                    .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                    .ifBlank { "Std10_Paper_${System.currentTimeMillis()}.pdf" }
+                val safeName = if (safeBase.endsWith(".pdf", ignoreCase = true)) safeBase else "$safeBase.pdf"
+
+                val exportDir = File(activity.cacheDir, "exports").apply { mkdirs() }
+                val outFile = File(exportDir, safeName)
+                outFile.writeBytes(bytes)
+
+                val uri = FileProvider.getUriForFile(
+                    activity,
+                    "${activity.packageName}.fileprovider",
+                    outFile
+                )
+
+                val packages = listOf("com.whatsapp", "com.whatsapp.w4b")
+                for (pkg in packages) {
+                    val waIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        setPackage(pkg)
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        if (message.isNotBlank()) {
+                            putExtra(Intent.EXTRA_TEXT, message)
+                        }
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    try {
+                        activity.startActivity(waIntent)
+                        return@runOnUiThread
+                    } catch (_: ActivityNotFoundException) {
+                        // Try next WhatsApp package
+                    }
+                }
+
+                val fallbackIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    if (message.isNotBlank()) {
+                        putExtra(Intent.EXTRA_TEXT, message)
+                    }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                activity.startActivity(
+                    Intent.createChooser(
+                        fallbackIntent,
+                        activity.getString(R.string.share_paper_pdf_title)
+                    )
+                )
+            } catch (_: Exception) {
+                Toast.makeText(
+                    activity,
+                    activity.getString(R.string.error_no_app),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun printPdfDocument(jobName: String, dataUrl: String) {
+        activity.runOnUiThread {
+            try {
+                val commaIdx = dataUrl.indexOf(',')
+                if (commaIdx <= 0) return@runOnUiThread
+                val base64Part = dataUrl.substring(commaIdx + 1)
+                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+
+                val exportDir = File(activity.cacheDir, "exports").apply { mkdirs() }
+                val pdfFile = File(exportDir, "print_paper_${System.currentTimeMillis()}.pdf")
+                pdfFile.writeBytes(bytes)
+
+                val printManager = activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                if (printManager == null) {
+                    Toast.makeText(
+                        activity,
+                        activity.getString(R.string.error_print_pdf),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@runOnUiThread
+                }
+
+                val cleanJobName = jobName.trim().ifBlank { "Std 10 Board Exam Paper" }
+                val adapter = object : PrintDocumentAdapter() {
+                    override fun onLayout(
+                        oldAttributes: PrintAttributes?,
+                        newAttributes: PrintAttributes,
+                        cancellationSignal: CancellationSignal?,
+                        callback: LayoutResultCallback,
+                        extras: Bundle?
+                    ) {
+                        if (cancellationSignal?.isCanceled == true) {
+                            callback.onLayoutCancelled()
+                            return
+                        }
+                        val info = PrintDocumentInfo.Builder("$cleanJobName.pdf")
+                            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                            .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+                            .build()
+                        callback.onLayoutFinished(info, true)
+                    }
+
+                    override fun onWrite(
+                        pages: Array<out PageRange>,
+                        destination: ParcelFileDescriptor,
+                        cancellationSignal: CancellationSignal?,
+                        callback: WriteResultCallback
+                    ) {
+                        try {
+                            FileInputStream(pdfFile).use { input ->
+                                FileOutputStream(destination.fileDescriptor).use { output ->
+                                    input.copyTo(output)
+                                }
+                            }
+                            if (cancellationSignal?.isCanceled == true) {
+                                callback.onWriteCancelled()
+                            } else {
+                                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                            }
+                        } catch (e: Exception) {
+                            callback.onWriteFailed(e.localizedMessage ?: "Print write failed")
+                        }
+                    }
+                }
+
+                val printAttrs = PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+
+                printManager.print(cleanJobName, adapter, printAttrs)
+            } catch (_: Exception) {
+                Toast.makeText(
+                    activity,
+                    activity.getString(R.string.error_print_pdf),
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }

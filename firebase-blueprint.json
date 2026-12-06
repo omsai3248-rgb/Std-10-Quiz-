@@ -41,6 +41,7 @@
         "email": { "type": "string" },
         "standard": { "type": "string" },
         "hasQuizAccess": { "type": "boolean" },
+        "paperGeneratorAccess": { "type": "boolean" },
         "redeemedCode": { "type": "string" },
         "paymentStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
         "totalQuizzesTaken": { "type": "integer" },

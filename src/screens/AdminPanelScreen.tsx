@@ -10,6 +10,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FileText,
   FolderKanban,
   Languages,
   LogOut,
@@ -142,6 +143,8 @@ interface AdminPanelScreenProps {
   onApprovePayment: (req: PaymentRequest, adminNote: string, subjectId: string) => void;
   onRejectPayment: (req: PaymentRequest, reason: string) => void;
   onToggleStudentAccess: (student: StudentProfile, grantAccess: boolean) => void;
+  onToggleStudentPaperAccess?: (student: StudentProfile, grantAccess: boolean) => void;
+  onOpenPaperGenerator?: () => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
     subjectId: SubjectId,
@@ -253,6 +256,8 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
   onApprovePayment,
   onRejectPayment,
   onToggleStudentAccess,
+  onToggleStudentPaperAccess,
+  onOpenPaperGenerator,
   onUpdateStudentSubjectAccess,
   onPublishAppUpdate,
   onDeleteReleaseHistory,
@@ -535,6 +540,21 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
                 </span>
               )}
             </button>
+
+            {onOpenPaperGenerator && (
+              <button
+                type="button"
+                data-testid="admin_open_paper_generator_btn"
+                onClick={onOpenPaperGenerator}
+                title={lang === 'en' ? 'Open Paper Generator' : 'પેપર જનરેટર ખોલો'}
+                className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3.5 text-sm' : 'h-10 px-2.5 text-xs'} rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer`}
+              >
+                <FileText className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">
+                  {lang === 'en' ? 'Paper Gen' : 'પેપર બનાવો'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -942,6 +962,7 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
             focusedTarget={focusedTarget?.tab === 'students' ? focusedTarget : null}
             onClearFocusedTarget={onClearFocusedTarget}
             onToggleStudentAccess={onToggleStudentAccess}
+            onToggleStudentPaperAccess={onToggleStudentPaperAccess}
             onUpdateStudentSubjectAccess={onUpdateStudentSubjectAccess}
             onDeleteStudent={(st) =>
               openDeleteModal({

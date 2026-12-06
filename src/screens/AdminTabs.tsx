@@ -2008,6 +2008,7 @@ export const AdminStudentsTab: React.FC<{
   focusedTarget?: AdminFocusedTarget | null;
   onClearFocusedTarget?: () => void;
   onToggleStudentAccess: (student: StudentProfile, grantAccess: boolean) => void;
+  onToggleStudentPaperAccess?: (student: StudentProfile, grantAccess: boolean) => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
     subjectId: SubjectId,
@@ -2023,6 +2024,7 @@ export const AdminStudentsTab: React.FC<{
   focusedTarget = null,
   onClearFocusedTarget,
   onToggleStudentAccess,
+  onToggleStudentPaperAccess,
   onUpdateStudentSubjectAccess,
   onDeleteStudent,
 }) => {
@@ -2188,6 +2190,44 @@ export const AdminStudentsTab: React.FC<{
                     );
                   })}
                 </div>
+
+                {onToggleStudentPaperAccess && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    data-testid={`toggle_paper_access_${st.id || st.userId}`}
+                    onClick={() =>
+                      onToggleStudentPaperAccess(st, !Boolean(st.paperGeneratorAccess))
+                    }
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
+                      st.paperGeneratorAccess
+                        ? 'bg-[#EDE9FE] dark:bg-[#2E1065]/70 border-[#7C3AED] text-[#5B21B6] dark:text-[#DDD6FE]'
+                        : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8] hover:border-[#7C3AED]/60'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <FileText className="h-4 w-4 shrink-0" />
+                      <span>
+                        {lang === 'en' ? 'Paper Generator Access' : 'પેપર જનરેટર એક્સેસ'}
+                      </span>
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        st.paperGeneratorAccess
+                          ? 'bg-[#7C3AED] text-white'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {st.paperGeneratorAccess
+                        ? lang === 'en'
+                          ? 'ON'
+                          : 'ચાલુ (ON)'
+                        : lang === 'en'
+                          ? 'OFF'
+                          : 'બંધ (OFF)'}
+                    </span>
+                  </button>
+                )}
 
                 <div className="flex items-center gap-2">
                   <button

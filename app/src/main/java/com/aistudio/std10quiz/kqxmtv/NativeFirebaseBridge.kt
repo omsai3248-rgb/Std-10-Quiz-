@@ -3347,6 +3347,36 @@ class NativeFirebaseBridge(
     }
 
     @JavascriptInterface
+    fun toggleStudentPaperAccess(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Native Firebase is not initialized.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            if (!isCurrentUserAdmin()) {
+                resolveCallError(callId, "Authentication session not ready.")
+                return@launch
+            }
+            val obj = JSONObject(payloadJson)
+            val studentId = obj.getString("studentId")
+            val grantAccess = obj.getBoolean("grantAccess")
+            val ref = localDb.collection("students").document(studentId)
+            try {
+                ref.update(
+                    mapOf(
+                        "paperGeneratorAccess" to grantAccess,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).awaitResult()
+                resolveCallSuccess(callId, "true")
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.UPDATE, ref.path)
+                resolveCallError(callId, e.localizedMessage ?: "Failed to update paper generator access")
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun updateStudentSubjectAccess(callId: String, payloadJson: String) {
         val localDb = db ?: run {
             resolveCallError(callId, "Native Firebase is not initialized.")
@@ -4774,6 +4804,7 @@ class NativeFirebaseBridge(
             put("email", doc.getString("email").orEmpty())
             put("standard", doc.getString("standard") ?: "ધોરણ 10")
             put("hasQuizAccess", doc.getBoolean("hasQuizAccess") == true)
+            put("paperGeneratorAccess", doc.getBoolean("paperGeneratorAccess") == true)
             put("redeemedCode", doc.getString("redeemedCode").orEmpty())
             put("paymentStatus", doc.getString("paymentStatus") ?: "none")
             put("totalQuizzesTaken", (doc.getLong("totalQuizzesTaken") ?: 0L).toInt())

@@ -1669,4 +1669,73 @@ test("Book Order Management (/book_orders and /book_stock) is strictly Admin-onl
   await assertSucceeds(adminDb.collection("book_orders").doc("ord_1").delete());
 });
 
+test("paperGeneratorAccess on /students is strictly admin-controlled and cannot be self-granted", async () => {
+  const now = new Date();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "omsai3248@gmail.com",
+    email_verified: true,
+  }).firestore();
+
+  const baseStudent = {
+    userId: ALICE_UID,
+    fullName: "Alice Patel",
+    mobileNumber: "9876543210",
+    email: "alice@example.com",
+    standard: "ધોરણ 10",
+    hasQuizAccess: false,
+    redeemedCode: "",
+    paymentStatus: "none",
+    totalQuizzesTaken: 0,
+    bestScorePercent: 0,
+    unlockedSubjects: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  // Student CANNOT self-grant paperGeneratorAccess on create
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).set({
+      ...baseStudent,
+      paperGeneratorAccess: true,
+    })
+  );
+
+  // Student CAN create normal student profile with paperGeneratorAccess omitted or false
+  await assertSucceeds(
+    aliceDb.collection("students").doc(ALICE_UID).set({
+      ...baseStudent,
+      paperGeneratorAccess: false,
+    })
+  );
+
+  // Student CANNOT self-grant paperGeneratorAccess via update
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      paperGeneratorAccess: true,
+      updatedAt: now,
+    })
+  );
+
+  // Admin CAN grant paperGeneratorAccess
+  await assertSucceeds(
+    adminDb.collection("students").doc(ALICE_UID).update({
+      paperGeneratorAccess: true,
+      updatedAt: now,
+    })
+  );
+
+  // Admin CAN revoke paperGeneratorAccess
+  await assertSucceeds(
+    adminDb.collection("students").doc(ALICE_UID).update({
+      paperGeneratorAccess: false,
+      updatedAt: now,
+    })
+  );
+});
+
+
 

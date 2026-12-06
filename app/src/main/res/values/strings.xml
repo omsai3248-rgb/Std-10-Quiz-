@@ -10,4 +10,6 @@
     <string name="startup_load_error_title">એપ લોડ થવામાં સમય લાગી રહ્યો છે</string>
     <string name="startup_load_error_desc">કૃપા કરીને નીચેના બટન પર ક્લિક કરીને Quick Quiz ફરી લોડ કરો.</string>
     <string name="startup_reload_button">ફરી લોડ કરો / Reload</string>
+    <string name="share_paper_pdf_title">પેપર PDF WhatsApp માં શેર કરો</string>
+    <string name="error_print_pdf">આ ઉપકરણ પર પ્રિન્ટ સેવા ઉપલબ્ધ નથી. PDF ડાઉનલોડ કરીને પ્રિન્ટ કરો.</string>
 </resources>

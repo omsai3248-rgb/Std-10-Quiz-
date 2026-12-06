@@ -1,0 +1,99 @@
+export type PaperSubjectId = 'maths' | 'science' | 'social_science';
+
+export type PaperSectionId = 'A' | 'B' | 'C' | 'D';
+
+export type PaperQuestionFormat =
+  | 'mcq'
+  | 'fill_blank'
+  | 'true_false'
+  | 'one_word'
+  | 'matching_table'
+  | 'descriptive'
+  | 'map_question';
+
+export interface PaperMatchingTable {
+  leftHeader: string;
+  rightHeader: string;
+  /** Left items labeled sequentially by slot numbers (e.g. Q.1..Q.5 or Q.21..Q.22) */
+  leftItems: string[];
+  /** Right items with letter labels e.g. "(A) ...", "(a) ..." */
+  rightItems: Array<{ label: string; text: string }>;
+}
+
+export interface PaperDataTable {
+  /** e.g. ["વર્ગ", "0-10", "10-20", ...] */
+  rows: string[][];
+}
+
+export interface PaperQuestionItem {
+  id: string;
+  /** Clean question text without trailing year tag */
+  text: string;
+  /** Optional board exam year tag shown in selector picker (e.g. "March-2024") */
+  yearTag?: string;
+  /** Options for MCQ (4) or Fill-in-the-blank (3) */
+  options?: string[];
+  /** Sub-items like (i), (ii), (iii), (iv) or 4 map locations for Social Q.54 */
+  subItems?: string[];
+  /** Matching table payload for matching_table slots */
+  matchingTable?: PaperMatchingTable;
+  /** Frequency/data table payload for Maths Q.45 / Q.51-52 */
+  dataTable?: PaperDataTable;
+}
+
+export interface PaperSlotSpec {
+  /** Unique slot key e.g. "1", "21_22", "1_5", "25" */
+  slotKey: string;
+  /** Display question number range in the printed paper, e.g. [1] or [1,2,3,4,5] or [21,22] */
+  questionNumbers: number[];
+  /** Label shown in selector e.g. "પ્રશ્ન 1" or "પ્રશ્ન 1 થી 5 (જોડકાં)" */
+  label: string;
+  /** Section A / B / C / D */
+  section: PaperSectionId;
+  /** Sub-group instruction heading printed before the first slot of this sub-group */
+  subGroupHeading?: string;
+  /** Book pool ID in the subject bank (shared for paired book chapters like "25_26") */
+  poolId: string;
+  /** Format for rendering */
+  format: PaperQuestionFormat;
+  /** Marks for this slot (1, 2, 3, 4, or 5 for Q.1-5 matching block) */
+  marks: number;
+  /** Short chapter/topic hint shown in selector */
+  topicHint?: string;
+}
+
+export interface PaperSectionSpec {
+  id: PaperSectionId;
+  title: string;
+  marksBadge: string;
+  instruction: string;
+  marksPerQuestion: number;
+  slots: PaperSlotSpec[];
+}
+
+export interface PaperBlueprint {
+  subjectId: PaperSubjectId;
+  subjectCode: string;
+  subjectNameGu: string;
+  subjectShortGu: string;
+  standardLabel: string;
+  totalMarks: number;
+  defaultTime: string;
+  generalInstructions: string[];
+  sections: PaperSectionSpec[];
+}
+
+export interface PaperMetadata {
+  schoolName: string;
+  examName: string;
+  examDate: string;
+  examTime: string;
+  standardLabel: string;
+  totalMarks: string;
+  showYearTags: boolean;
+}
+
+export interface SubjectPaperBank {
+  subjectId: PaperSubjectId;
+  pools: Record<string, PaperQuestionItem[]>;
+}

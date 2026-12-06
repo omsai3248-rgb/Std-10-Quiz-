@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Bell,
   BellOff,
+  FileText,
   Languages,
   LogOut,
   Monitor,
@@ -24,6 +25,8 @@ interface TopNavHeaderProps {
   studentEmail?: string;
   mobileVerified?: boolean;
   isAdmin: boolean;
+  canUsePaperGenerator?: boolean;
+  onOpenPaperGenerator?: () => void;
   adminBadgeCount: number;
   isDarkTheme: boolean;
   onSelectTab: (tab: PublicTabId) => void;
@@ -45,6 +48,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   studentEmail = '',
   mobileVerified = false,
   isAdmin,
+  canUsePaperGenerator = false,
+  onOpenPaperGenerator,
   adminBadgeCount,
   isDarkTheme,
   onSelectTab,
@@ -113,6 +118,21 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {canUsePaperGenerator && onOpenPaperGenerator && (
+            <button
+              type="button"
+              data-testid="open_paper_generator_btn"
+              onClick={onOpenPaperGenerator}
+              title={lang === 'en' ? 'Generate Exam Paper' : 'બોર્ડ પેપર બનાવો'}
+              className={`${controlHeightCls} rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-extrabold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer`}
+            >
+              <FileText className="h-4 w-4 shrink-0" />
+              <span className="hidden xs:inline sm:inline">
+                {lang === 'en' ? 'Paper' : 'પેપર'}
+              </span>
+            </button>
+          )}
+
           {isAdmin && (
             <button
               type="button"

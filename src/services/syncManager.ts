@@ -526,6 +526,7 @@ export function mergeStudentProfilesConflictSafe(
   return {
     ...remote,
     hasQuizAccess: hasFull,
+    paperGeneratorAccess: Boolean(remote.paperGeneratorAccess),
     unlockedSubjects: Array.from(unlocked).slice(0, 10),
     freeMockUsedSubjects: mergedFreeMocks,
     redeemedCode: remote.redeemedCode || local.redeemedCode,

@@ -807,6 +807,7 @@ function mapStudentDoc(id: string, d: Record<string, unknown>): StudentProfile {
     email: String(d.email ?? ''),
     standard: String(d.standard ?? 'ધોરણ 10'),
     hasQuizAccess: Boolean(d.hasQuizAccess),
+    paperGeneratorAccess: Boolean(d.paperGeneratorAccess),
     redeemedCode: String(d.redeemedCode ?? ''),
     paymentStatus: (d.paymentStatus as StudentProfile['paymentStatus']) ?? 'none',
     totalQuizzesTaken: Number(d.totalQuizzesTaken ?? 0),
@@ -2896,6 +2897,40 @@ export async function toggleStudentQuizAccess(
         redeemedCode: student.redeemedCode || '',
       });
     }
+    handleFirestoreError(error, OperationType.UPDATE, studentRef.path);
+  }
+}
+
+export async function toggleStudentPaperAccess(
+  student: StudentProfile,
+  grantAccess: boolean
+): Promise<void> {
+  if (Boolean(student.paperGeneratorAccess) === grantAccess) {
+    return;
+  }
+  const studentId = (student.id || student.userId).trim();
+  if (hasNativeFirebaseBridge()) {
+    await invokeNativeBridgeCall((callId) => {
+      window.AndroidFirebaseBridge?.toggleStudentPaperAccess?.(
+        callId,
+        JSON.stringify({
+          studentId,
+          grantAccess,
+        })
+      );
+    });
+    return;
+  }
+  requireUserId();
+  const studentRef = doc(db, COLLECTION_STUDENTS, studentId);
+  try {
+    await updateDoc(studentRef, {
+      paperGeneratorAccess: grantAccess,
+      updatedAt: serverTimestamp(),
+    });
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
     handleFirestoreError(error, OperationType.UPDATE, studentRef.path);
   }
 }
