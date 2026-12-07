@@ -11,7 +11,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { getChapterNameForPool, getChaptersForSubject } from '../data/paperBank';
+import {
+  getChapterNameForPool,
+  getChapterOrderKey,
+  getChaptersForSubject,
+} from '../data/paperBank';
 import { MathFormattedText } from './MathFormattedText';
 import type {
   CustomPaperSelectionItem,
@@ -68,10 +72,6 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
   const [targetMarksInput, setTargetMarksInput] = useState('25');
 
   const subjectTitle = formatSubjectDisplayTitle(blueprint);
-  const allChapters = useMemo(
-    () => getChaptersForSubject(blueprint.subjectId),
-    [blueprint.subjectId]
-  );
 
   // Deduplicated full catalog across all pools in canonical blueprint order
   const catalogBySection = useMemo(() => {
@@ -109,6 +109,25 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
     }
     return map;
   }, [blueprint, bank]);
+
+  // Combine loaded catalog chapter names (e.g., per-chapter Gujarati prose/poetry) with blueprint fallback chapters
+  const allChapters = useMemo(() => {
+    const unique = new Set<string>();
+    for (const secId of ['A', 'B', 'C', 'D'] as const) {
+      for (const entry of catalogBySection[secId]) {
+        if (entry.chapterName) unique.add(entry.chapterName);
+      }
+    }
+    if (unique.size === 0) {
+      for (const ch of getChaptersForSubject(blueprint.subjectId)) {
+        unique.add(ch);
+      }
+    }
+    return Array.from(unique).sort((a, b) => {
+      const diff = getChapterOrderKey(a) - getChapterOrderKey(b);
+      return diff !== 0 ? diff : a.localeCompare(b, 'gu');
+    });
+  }, [catalogBySection, blueprint.subjectId]);
 
   const selectedKeySet = useMemo(
     () => new Set(customItems.map((it) => `${it.poolId}__${it.questionId}`)),
@@ -211,16 +230,6 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
       return copy;
     };
 
-    const poolA = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
-    const poolB = shuffle(filterByChapter(catalogBySection.B));
-    const poolC = shuffle(filterByChapter(catalogBySection.C));
-    const poolD = shuffle(filterByChapter(catalogBySection.D));
-
-    // Proportional GSEB-like weightage: ~30% A, ~25% B, ~25% C, ~20% D
-    const wantD = Math.floor((target * 0.2) / 4);
-    const wantC = Math.floor((target * 0.25) / 3);
-    const wantB = Math.floor((target * 0.25) / 2);
-
     const picked: CustomPaperSelectionItem[] = [];
     const usedKeys = new Set<string>();
     let remaining = target;
@@ -243,17 +252,64 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
       }
     };
 
-    addFrom(poolD, wantD);
-    addFrom(poolC, wantC);
-    addFrom(poolB, wantB);
-    addFrom(poolA, remaining);
+    if (blueprint.subjectId === 'gujarati') {
+      // Gujarati blueprint: A (ગદ્ય 1-4M), B (પદ્ય 1-4M), C (વ્યાકરણ 1M), D (લેખન 4M/8M)
+      const gA1 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
+      const gA23 = shuffle(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks === 2 || e.marks === 3)
+      );
+      const gA4 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 4));
+      const gB1 = shuffle(filterByChapter(catalogBySection.B).filter((e) => e.marks === 1));
+      const gB23 = shuffle(
+        filterByChapter(catalogBySection.B).filter((e) => e.marks === 2 || e.marks === 3)
+      );
+      const gB4 = shuffle(filterByChapter(catalogBySection.B).filter((e) => e.marks === 4));
+      const gC1 = shuffle(filterByChapter(catalogBySection.C).filter((e) => e.marks === 1));
+      const gD4 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks === 4));
+      const gD8 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks === 8));
 
-    // If any marks still remain (e.g., narrow single-chapter filter), top up from remaining B/C/D/A
-    if (remaining > 0) {
-      addFrom(poolB, Math.floor(remaining / 2));
-      addFrom(poolC, Math.floor(remaining / 3));
-      addFrom(poolD, Math.floor(remaining / 4));
+      // Allocate ~25% each to A, B, C, D when full-syllabus; fall back gracefully if filtered
+      if (target >= 40) addFrom(gD8, 1);
+      addFrom(gD4, Math.max(1, Math.floor((target * 0.2) / 4)));
+      addFrom(gA4, target >= 40 ? 1 : 0);
+      addFrom(gB4, target >= 40 ? 1 : 0);
+      addFrom(gA23, Math.max(1, Math.floor((target * 0.18) / 2.5)));
+      addFrom(gB23, Math.max(1, Math.floor((target * 0.18) / 2.5)));
+      addFrom(gC1, Math.max(2, Math.floor(target * 0.25)));
+      addFrom(gA1, Math.max(1, Math.floor(remaining / 2)));
+      addFrom(gB1, remaining);
+
+      if (remaining > 0) {
+        addFrom(gC1, remaining);
+        addFrom(gA1, remaining);
+        addFrom(gB1, remaining);
+        addFrom(gA23, remaining);
+        addFrom(gB23, remaining);
+        addFrom(gD4, remaining);
+      }
+    } else {
+      const poolA = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
+      const poolB = shuffle(filterByChapter(catalogBySection.B));
+      const poolC = shuffle(filterByChapter(catalogBySection.C));
+      const poolD = shuffle(filterByChapter(catalogBySection.D));
+
+      // Proportional GSEB-like weightage: ~30% A, ~25% B, ~25% C, ~20% D
+      const wantD = Math.floor((target * 0.2) / 4);
+      const wantC = Math.floor((target * 0.25) / 3);
+      const wantB = Math.floor((target * 0.25) / 2);
+
+      addFrom(poolD, wantD);
+      addFrom(poolC, wantC);
+      addFrom(poolB, wantB);
       addFrom(poolA, remaining);
+
+      // If any marks still remain (e.g., narrow single-chapter filter), top up from remaining B/C/D/A
+      if (remaining > 0) {
+        addFrom(poolB, Math.floor(remaining / 2));
+        addFrom(poolC, Math.floor(remaining / 3));
+        addFrom(poolD, Math.floor(remaining / 4));
+        addFrom(poolA, remaining);
+      }
     }
 
     if (picked.length > 0) {
@@ -367,7 +423,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                   <div className="text-[10px] font-bold opacity-90 tabular-nums">
                     {stats.count > 0
                       ? `${stats.count} પ્રશ્ન (${stats.marks} ગુણ)`
-                      : `${sec.marksPerQuestion} ગુણ / પ્રશ્ન`}
+                      : (sec.customTabSubtitle ?? `${sec.marksPerQuestion} ગુણ / પ્રશ્ન`)}
                   </div>
                 </button>
               );

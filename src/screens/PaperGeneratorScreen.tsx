@@ -98,6 +98,12 @@ const SUBJECT_ACCENT: Record<
     iconBg: 'bg-[#B45309] text-white',
     desc: 'Quick Social Science 2027 Book • પ્રકરણ 1 થી 21 • નકશા સહિત',
   },
+  gujarati: {
+    badgeBg: 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200',
+    border: 'border-rose-200 dark:border-rose-900/70',
+    iconBg: 'bg-[#BE123C] text-white',
+    desc: 'Most IMP પ્રશ્નબેંક • ગદ્ય, પદ્ય, વ્યાકરણ અને લેખન • પ્રશ્ન 1 થી 56',
+  },
 };
 
 function todayIsoDate(): string {
@@ -748,7 +754,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   <p className="text-sm font-bold">Quick Book પ્રશ્નબેંક લોડ થઈ રહી છે…</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {PAPER_SUBJECT_LIST.map((bp) => {
                     const style = SUBJECT_ACCENT[bp.subjectId];
                     return (

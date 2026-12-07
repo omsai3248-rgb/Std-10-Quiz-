@@ -108,7 +108,23 @@ const CUSTOM_SECTION_TITLES: Record<PaperSectionId, string> = {
   D: 'વિભાગ – D',
 };
 
-function getCustomSectionInstruction(sectionId: PaperSectionId, sectionMarks: number): string {
+function getCustomSectionInstruction(
+  sectionId: PaperSectionId,
+  sectionMarks: number,
+  subjectId?: PaperBlueprint['subjectId']
+): string {
+  if (subjectId === 'gujarati') {
+    switch (sectionId) {
+      case 'A':
+        return `ગદ્ય વિભાગ : નીચે આપેલા પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'B':
+        return `પદ્ય વિભાગ : નીચે આપેલા પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'C':
+        return `વ્યાકરણ વિભાગ : નીચે આપેલા વ્યાકરણના પ્રશ્નોના માગ્યા મુજબ ઉત્તર લખો. (દરેકનો 1 ગુણ • કુલ ${sectionMarks} ગુણ)`;
+      case 'D':
+        return `લેખન વિભાગ : નીચે આપેલા લેખન વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+    }
+  }
   switch (sectionId) {
     case 'A':
       return `નીચે આપેલા હેતુલક્ષી પ્રશ્નોના સૂચના મુજબ જવાબ લખો. (કુલ ${sectionMarks} ગુણ)`;
@@ -217,8 +233,15 @@ export function resolvePaperLayout(
         item.marks > 0 ? item.marks : span > 1 ? span : (bpSec?.marksPerQuestion ?? 1);
       sectionMarks += itemMarks;
 
+      const bpPoolSlot = bpSec?.slots.find((sl) => sl.poolId === item.poolId);
       const subGroupHeading =
-        sectionId === 'A' ? CUSTOM_SUBGROUP_HEADINGS[item.format] : undefined;
+        blueprint.subjectId === 'gujarati'
+          ? item.subGroupHeading ??
+            bpPoolSlot?.subGroupHeading ??
+            (bpPoolSlot?.topicHint ? `• ${bpPoolSlot.topicHint} :` : undefined)
+          : sectionId === 'A'
+            ? CUSTOM_SUBGROUP_HEADINGS[item.format]
+            : undefined;
 
       const syntheticSlot: PaperSlotSpec = {
         slotKey: `custom_${sectionId}_${idx}_${item.questionId}`,
@@ -248,7 +271,7 @@ export function resolvePaperLayout(
       id: sectionId,
       title: bpSec?.title ?? CUSTOM_SECTION_TITLES[sectionId],
       marksBadge: `[${sectionMarks}]`,
-      instruction: getCustomSectionInstruction(sectionId, sectionMarks),
+      instruction: getCustomSectionInstruction(sectionId, sectionMarks, blueprint.subjectId),
       marksPerQuestion: bpSec?.marksPerQuestion ?? 1,
       sectionMarks,
       items: resolvedItems,
@@ -658,6 +681,8 @@ class A4CanvasPager {
   readonly canvasH: number;
   pages: HTMLCanvasElement[] = [];
   pageColTopY: number[] = [];
+  pageMaxY: number[] = [];
+  pageHasRightCol: boolean[] = [];
   ctx!: CanvasRenderingContext2D;
   col = 0; // 0 = left (or single), 1 = right
   colTopY = MARGIN_TOP;
@@ -676,12 +701,25 @@ class A4CanvasPager {
     return val * this.scale;
   }
 
+  private trackY(): void {
+    const idx = this.pages.length - 1;
+    if (idx >= 0) {
+      if (this.y > (this.pageMaxY[idx] ?? 0)) {
+        this.pageMaxY[idx] = Math.min(this.y, MAX_CONTENT_Y);
+      }
+      if (this.col === 1) {
+        this.pageHasRightCol[idx] = true;
+      }
+    }
+  }
+
   get colX(): number {
     if (this.columns === 1 || this.col === 0) return MARGIN_X;
     return MARGIN_X + this.colW + COL_GAP;
   }
 
   newPage(): void {
+    this.trackY();
     const canvas = document.createElement('canvas');
     canvas.width = this.canvasW;
     canvas.height = this.canvasH;
@@ -693,6 +731,8 @@ class A4CanvasPager {
     ctx.fillStyle = '#0F172A';
     this.pages.push(canvas);
     this.pageColTopY.push(MARGIN_TOP);
+    this.pageMaxY.push(MARGIN_TOP);
+    this.pageHasRightCol.push(false);
     this.ctx = ctx;
     this.col = 0;
     this.colTopY = MARGIN_TOP;
@@ -700,6 +740,7 @@ class A4CanvasPager {
   }
 
   beginColumnsBelowCurrentY(): void {
+    this.trackY();
     this.col = 0;
     this.colTopY = this.y;
     if (this.pageColTopY.length > 0) {
@@ -708,16 +749,19 @@ class A4CanvasPager {
   }
 
   nextColumnOrPage(): void {
+    this.trackY();
     if (this.columns === 2 && this.col === 0) {
       this.col = 1;
       this.y = this.colTopY;
+      const idx = this.pages.length - 1;
+      if (idx >= 0) this.pageHasRightCol[idx] = true;
     } else {
       this.newPage();
     }
   }
 
   ensureSpace(requiredPt: number): void {
-    if (this.y + requiredPt > MAX_CONTENT_Y && this.y > this.colTopY + 5) {
+    if (this.y + requiredPt > MAX_CONTENT_Y && this.y > this.colTopY + 4) {
       this.nextColumnOrPage();
     }
   }
@@ -850,11 +894,10 @@ class A4CanvasPager {
   }
 
   drawSectionHeader(
-    section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>,
-    firstItemMinHeightPt = 36
+    section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>
   ): void {
     const instPt = this.columns === 2 ? 9.8 : BODY_PT;
-    const instLineH = this.columns === 2 ? 12.8 : BODY_LINE_H;
+    const instLineH = this.columns === 2 ? 12.6 : BODY_LINE_H;
     const instLines = wrapRichParagraph(
       this.ctx,
       this.scale,
@@ -865,9 +908,10 @@ class A4CanvasPager {
       instLineH,
       600
     );
-    const bannerH = 18;
+    const bannerH = 17.5;
     const instH = instLines.reduce((s, l) => s + l.heightPt, 0);
-    const totalNeeded = bannerH + 3 + instH + Math.max(36, firstItemMinHeightPt);
+    // Keep only banner + instruction + ~2 lines of first item together so ZERO large blank gaps form
+    const totalNeeded = bannerH + 2.5 + instH + 26;
     this.ensureSpace(Math.min(totalNeeded, MAX_CONTENT_Y - MARGIN_TOP));
 
     const drawCtx = this.ctx;
@@ -885,32 +929,34 @@ class A4CanvasPager {
     drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top + bannerH));
     drawCtx.stroke();
 
-    this.drawPlainTextLine(section.title, x0 + this.colW / 2, top + 3, 11, 700, '#0F172A', 'center');
-    this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3.2, 10.5, 700, '#0F172A', 'right');
+    this.drawPlainTextLine(section.title, x0 + this.colW / 2, top + 2.8, 11, 700, '#0F172A', 'center');
+    this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3, 10.5, 700, '#0F172A', 'right');
 
-    this.y = top + bannerH + 3;
+    this.y = top + bannerH + 2.5;
     for (const line of instLines) {
       drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 2, this.y, instPt, 600, '#1E293B');
       this.y += line.heightPt;
     }
-    this.y += 2;
+    this.y += 1.5;
+    this.trackY();
   }
 
   drawGroupHeading(heading: string): void {
     const hPt = this.columns === 2 ? 10 : BODY_PT;
-    const hLineH = this.columns === 2 ? 13.2 : BODY_LINE_H;
+    const hLineH = this.columns === 2 ? 13 : BODY_LINE_H;
     const lines = wrapRichParagraph(this.ctx, this.scale, heading, this.colW - 2, this.colW - 2, hPt, hLineH, 700);
     const h = lines.reduce((s, l) => s + l.heightPt, 0);
-    this.ensureSpace(h + 30);
+    this.ensureSpace(h + 20);
 
     const drawCtx = this.ctx;
     const x0 = this.colX;
-    this.y += 2.5;
+    this.y += 2;
     for (const line of lines) {
       drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 1, this.y, hPt, 700, '#0F172A');
       this.y += line.heightPt;
     }
-    this.y += 1.2;
+    this.y += 1;
+    this.trackY();
   }
 
   drawSlotQuestion(
@@ -929,8 +975,19 @@ class A4CanvasPager {
     const textW = this.colW - indentPt;
 
     const promptText = formatQuestionPrompt(slot, question, showYearTags);
-    const promptLines = wrapRichParagraph(measureCtx, this.scale, promptText, textW, textW, qPt, qLineH, 400);
-    let blockH = promptLines.reduce((s, l) => s + l.heightPt, 0);
+    const promptParagraphs = promptText
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0);
+    const promptLines: MeasuredRichLine[] =
+      promptParagraphs.length > 0
+        ? promptParagraphs.flatMap((para) =>
+            wrapRichParagraph(measureCtx, this.scale, para, textW, textW, qPt, qLineH, 400)
+          )
+        : [];
+    const promptH = promptLines.reduce((s, l) => s + l.heightPt, 0);
+    let blockH = promptH;
 
     // Measure question diagram/figure proportionally inside active column width
     let figureBox: { img: HTMLImageElement; wPt: number; hPt: number } | null = null;
@@ -1025,21 +1082,45 @@ class A4CanvasPager {
       }
     }
 
-    const gapAfter = slot.format === 'matching_table' || question.dataTable || figureBox ? 4.5 : 2.8;
-    this.ensureSpace(Math.min(blockH + gapAfter, MAX_CONTENT_Y - MARGIN_TOP));
+    const gapAfter = slot.format === 'matching_table' || question.dataTable || figureBox ? 3.5 : 2.4;
 
-    // CRITICAL: Always grab fresh ctx & colX AFTER ensureSpace() in case column or page switched!
-    const drawCtx = this.ctx;
-    const x0 = this.colX;
+    // Smart anti-gap space check:
+    // - Short questions (<= 68pt) stay atomic
+    // - Diagram questions keep prompt + figure attached when reasonably sized (<= 175pt)
+    // - Tall questions, passages, matching tables & data tables start right away and flow line/row-by-row with ZERO empty column holes
+    const firstTwoLinesH =
+      promptLines.length > 0
+        ? promptLines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 3
+        : qLineH + 3;
 
-    // Draw question number prefix aligned to baseline of line 1
+    let minStartSpace: number;
+    if (figureBox) {
+      minStartSpace =
+        promptH + figureBox.hPt + 8 <= 175 ? promptH + figureBox.hPt + 8 : firstTwoLinesH;
+    } else if (blockH <= 68) {
+      minStartSpace = blockH + gapAfter;
+    } else if (matchingMeasured && promptLines.length <= 2) {
+      minStartSpace = promptH + matchingMeasured.headerH + (matchingMeasured.rowHeights[0] ?? 16) + 5;
+    } else if (dataTableMeasured && promptLines.length <= 2) {
+      minStartSpace =
+        promptH +
+        (dataTableMeasured.rowHeights[0] ?? 15) +
+        (dataTableMeasured.rowHeights[1] ?? 15) +
+        5;
+    } else {
+      minStartSpace = firstTwoLinesH;
+    }
+
+    this.ensureSpace(Math.min(minStartSpace, MAX_CONTENT_Y - MARGIN_TOP));
+
+    // Draw question number prefix aligned to baseline of line 1 on active column/page
     const firstLine = promptLines[0];
     const prefixNode = parseRichNodes(prefix);
     const prefixBaselineOffset = firstLine
       ? Math.max(0, (firstLine.heightPt - (firstLine.ascentPt + firstLine.descentPt)) * 0.45) + firstLine.ascentPt
       : qPt * 0.84;
     drawMeasuredRichLine(
-      drawCtx,
+      this.ctx,
       this.scale,
       {
         nodes: prefixNode,
@@ -1048,20 +1129,31 @@ class A4CanvasPager {
         descentPt: qPt * 0.25,
         heightPt: firstLine?.heightPt ?? qLineH,
       },
-      x0,
+      this.colX,
       this.y,
       qPt,
       700,
       '#0F172A'
     );
 
-    for (const line of promptLines) {
-      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + indentPt, this.y, qPt, 400, '#0F172A');
+    // Draw prompt lines flowing seamlessly across columns/pages
+    for (let li = 0; li < promptLines.length; li++) {
+      const line = promptLines[li];
+      if (li > 0 && this.y + line.heightPt > MAX_CONTENT_Y) {
+        this.nextColumnOrPage();
+      }
+      drawMeasuredRichLine(this.ctx, this.scale, line, this.colX + indentPt, this.y, qPt, 400, '#0F172A');
       this.y += line.heightPt;
+      this.trackY();
     }
 
     if (figureBox) {
-      this.y += 2.5;
+      if (this.y + figureBox.hPt + 7 > MAX_CONTENT_Y) {
+        this.nextColumnOrPage();
+      }
+      const drawCtx = this.ctx;
+      const x0 = this.colX;
+      this.y += 2.2;
       const figX = x0 + indentPt + Math.max(0, (textW - figureBox.wPt) / 2);
       const pad = 2;
       const prevSmooth = drawCtx.imageSmoothingEnabled;
@@ -1092,13 +1184,19 @@ class A4CanvasPager {
         this.pt(figureBox.wPt + pad * 2),
         this.pt(figureBox.hPt + pad * 2)
       );
-      this.y += figureBox.hPt + 4.5;
+      this.y += figureBox.hPt + 4;
+      this.trackY();
     }
 
     if (mcqLayout) {
       this.y += 1;
       for (const row of mcqLayout.rows) {
         const rowH = Math.max(...row.map((c) => c.rowH));
+        if (this.y + rowH > MAX_CONTENT_Y) {
+          this.nextColumnOrPage();
+        }
+        const drawCtx = this.ctx;
+        const x0 = this.colX;
         row.forEach((cell, cIdx) => {
           let ly = this.y;
           for (const line of cell.lines) {
@@ -1116,26 +1214,33 @@ class A4CanvasPager {
           }
         });
         this.y += rowH;
+        this.trackY();
       }
     }
 
     if (question.matchingTable && matchingMeasured) {
-      this.y += 2;
-      this.drawMatchingTableBlock(question.matchingTable, matchingMeasured, x0 + indentPt);
+      this.y += promptLines.length > 0 ? 1.5 : 0;
+      this.drawMatchingTableBlock(question.matchingTable, matchingMeasured, indentPt);
     }
 
     if (question.dataTable && dataTableMeasured) {
-      this.y += 2;
+      this.y += 1.5;
       this.drawRichDataTableBlock(dataTableMeasured, indentPt);
     }
 
     if (subItemLines.length > 0) {
-      this.y += 1.2;
+      this.y += 1;
       if (subItemTwoCol) {
         const halfW = (textW - 8) / 2;
         for (let i = 0; i < subItemLines.length; i += 2) {
           const leftLn = subItemLines[i][0];
           const rightLn = subItemLines[i + 1]?.[0];
+          const stepH = Math.max(leftLn.heightPt, rightLn?.heightPt ?? 0);
+          if (this.y + stepH > MAX_CONTENT_Y) {
+            this.nextColumnOrPage();
+          }
+          const drawCtx = this.ctx;
+          const x0 = this.colX;
           drawMeasuredRichLine(drawCtx, this.scale, leftLn, x0 + indentPt + 2, this.y, qPt, 400, '#0F172A');
           if (rightLn) {
             drawMeasuredRichLine(
@@ -1149,29 +1254,34 @@ class A4CanvasPager {
               '#0F172A'
             );
           }
-          this.y += Math.max(leftLn.heightPt, rightLn?.heightPt ?? 0);
+          this.y += stepH;
+          this.trackY();
         }
       } else {
         for (const lines of subItemLines) {
           for (const line of lines) {
-            drawMeasuredRichLine(drawCtx, this.scale, line, x0 + indentPt + 4, this.y, qPt, 400, '#0F172A');
+            if (this.y + line.heightPt > MAX_CONTENT_Y) {
+              this.nextColumnOrPage();
+            }
+            drawMeasuredRichLine(this.ctx, this.scale, line, this.colX + indentPt + 4, this.y, qPt, 400, '#0F172A');
             this.y += line.heightPt;
+            this.trackY();
           }
         }
       }
     }
 
     this.y += gapAfter;
+    this.trackY();
   }
 
-  private drawMatchingTableBlock(
+  private drawMatchingTableHeader(
     table: PaperMatchingTable,
     measured: MeasuredRichMatchingTable,
     x0: number
   ): void {
     const ctx = this.ctx;
     const totalW = measured.leftColW + measured.rightColW;
-    const padX = 4.5;
     const padY = 2.6;
 
     ctx.fillStyle = '#F1F5F9';
@@ -1205,9 +1315,29 @@ class A4CanvasPager {
       'center'
     );
     this.y += measured.headerH;
+  }
+
+  private drawMatchingTableBlock(
+    table: PaperMatchingTable,
+    measured: MeasuredRichMatchingTable,
+    indentOffsetPt: number
+  ): void {
+    const padX = 4.5;
+    const padY = 2.6;
+
+    // Ensure header + first row fit together; remaining rows flow seamlessly across columns/pages
+    this.ensureSpace(measured.headerH + (measured.rowHeights[0] ?? 16) + 2);
+    this.drawMatchingTableHeader(table, measured, this.colX + indentOffsetPt);
 
     for (let r = 0; r < measured.rowHeights.length; r++) {
       const rh = measured.rowHeights[r];
+      if (r > 0 && this.y + rh > MAX_CONTENT_Y) {
+        this.nextColumnOrPage();
+        this.drawMatchingTableHeader(table, measured, this.colX + indentOffsetPt);
+      }
+      const ctx = this.ctx;
+      const x0 = this.colX + indentOffsetPt;
+
       ctx.strokeStyle = '#475569';
       ctx.lineWidth = this.pt(0.5);
       ctx.strokeRect(this.pt(x0), this.pt(this.y), this.pt(measured.leftColW), this.pt(rh));
@@ -1238,51 +1368,69 @@ class A4CanvasPager {
         ry += line.heightPt;
       }
       this.y += rh;
+      this.trackY();
     }
-    this.y += 2;
+    this.y += 1.5;
+    this.trackY();
+  }
+
+  private drawDataTableRow(
+    measured: MeasuredRichDataTable,
+    rIdx: number,
+    indentOffsetPt: number
+  ): void {
+    const padX = 3.5;
+    const padY = 2.4;
+    const rowCells = measured.cellLines[rIdx];
+    const rh = measured.rowHeights[rIdx];
+    const ctx = this.ctx;
+    const drawX0 = this.colX + indentOffsetPt;
+    let cx = drawX0;
+
+    rowCells.forEach((lines, cIdx) => {
+      const cw = measured.colWidths[cIdx];
+      const isShaded = rIdx === 0 || (!measured.headerRowOnly && cIdx === 0);
+      if (isShaded) {
+        ctx.fillStyle = rIdx === 0 ? '#ECFDF5' : '#F8FAFC';
+        ctx.fillRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
+      }
+      ctx.strokeStyle = '#64748B';
+      ctx.lineWidth = this.pt(0.5);
+      ctx.strokeRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
+
+      let ly = this.y + padY;
+      const isTwoColCompare = measured.colWidths.length === 2 && measured.headerRowOnly;
+      const align: 'left' | 'center' =
+        rIdx === 0 ? 'center' : isTwoColCompare || cIdx === 0 ? 'left' : 'center';
+      const tx = align === 'center' ? cx + cw / 2 : cx + padX;
+      const weight: 400 | 700 = isShaded ? 700 : 400;
+
+      for (const line of lines) {
+        drawMeasuredRichLine(ctx, this.scale, line, tx, ly, measured.fontSizePt, weight, '#0F172A', align);
+        ly += line.heightPt;
+      }
+      cx += cw;
+    });
+    this.y += rh;
+    this.trackY();
   }
 
   private drawRichDataTableBlock(measured: MeasuredRichDataTable, indentOffsetPt: number): void {
-    const padX = 3.5;
-    const padY = 2.4;
+    const keepStartH = (measured.rowHeights[0] ?? 15) + (measured.rowHeights[1] ?? 15) + 2;
+    this.ensureSpace(keepStartH);
 
-    measured.cellLines.forEach((rowCells, rIdx) => {
+    measured.cellLines.forEach((_, rIdx) => {
       const rh = measured.rowHeights[rIdx];
-      // Allow tall comparison/statistics tables to break cleanly between rows across columns/pages
       if (rIdx > 0 && this.y + rh > MAX_CONTENT_Y) {
         this.nextColumnOrPage();
+        if (measured.headerRowOnly) {
+          this.drawDataTableRow(measured, 0, indentOffsetPt);
+        }
       }
-      const ctx = this.ctx;
-      const drawX0 = this.colX + indentOffsetPt;
-      let cx = drawX0;
-
-      rowCells.forEach((lines, cIdx) => {
-        const cw = measured.colWidths[cIdx];
-        const isShaded = rIdx === 0 || (!measured.headerRowOnly && cIdx === 0);
-        if (isShaded) {
-          ctx.fillStyle = rIdx === 0 ? '#ECFDF5' : '#F8FAFC';
-          ctx.fillRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
-        }
-        ctx.strokeStyle = '#64748B';
-        ctx.lineWidth = this.pt(0.5);
-        ctx.strokeRect(this.pt(cx), this.pt(this.y), this.pt(cw), this.pt(rh));
-
-        let ly = this.y + padY;
-        const isTwoColCompare = measured.colWidths.length === 2 && measured.headerRowOnly;
-        const align: 'left' | 'center' =
-          rIdx === 0 ? 'center' : isTwoColCompare || cIdx === 0 ? 'left' : 'center';
-        const tx = align === 'center' ? cx + cw / 2 : cx + padX;
-        const weight: 400 | 700 = isShaded ? 700 : 400;
-
-        for (const line of lines) {
-          drawMeasuredRichLine(ctx, this.scale, line, tx, ly, measured.fontSizePt, weight, '#0F172A', align);
-          ly += line.heightPt;
-        }
-        cx += cw;
-      });
-      this.y += rh;
+      this.drawDataTableRow(measured, rIdx, indentOffsetPt);
     });
-    this.y += 2;
+    this.y += 1.5;
+    this.trackY();
   }
 
   // Full-width Emerald Answer Key Header Banner on a fresh A4 page
@@ -1485,11 +1633,12 @@ class A4CanvasPager {
           color
         );
         this.y += line.heightPt;
+        this.trackY();
         isVeryFirstLine = false;
       }
 
       if (blk.kind === 'bullet') {
-        this.y += 1.2;
+        this.y += 1.0;
       }
     }
 
@@ -1504,68 +1653,74 @@ class A4CanvasPager {
         tblPt,
         tblPt + 2.6
       );
-      // Ensure header + first row stay together
-      const keepH = (measuredTbl.rowHeights[0] ?? 16) + (measuredTbl.rowHeights[1] ?? 16) + 6;
-      this.ensureSpace(keepH);
-      this.y += 2;
+      this.y += 1.5;
       this.drawRichDataTableBlock(measuredTbl, indentPt);
     }
 
-    // Subtle divider gap between descriptive answers for crisp visual separation
-    if (slot.section !== 'A') {
+    // Subtle divider gap between multi-line/descriptive answers for crisp visual separation
+    if (slot.format === 'descriptive' || slot.format === 'map_question' || blocks.length > 1) {
       const drawCtx = this.ctx;
       const x0 = this.colX;
-      this.y += 2;
+      this.y += 1.8;
       drawCtx.strokeStyle = '#E2E8F0';
       drawCtx.lineWidth = this.pt(0.45);
       drawCtx.beginPath();
       drawCtx.moveTo(this.pt(x0 + 4), this.pt(this.y));
       drawCtx.lineTo(this.pt(x0 + this.colW - 4), this.pt(this.y));
       drawCtx.stroke();
-      this.y += 3.5;
+      this.y += 2.8;
     } else {
-      this.y += 2;
+      this.y += 1.6;
     }
+    this.trackY();
   }
 
-  stampFootersAndDividers(blueprint: PaperBlueprint, metadata: PaperMetadata): void {
-    const total = this.pages.length;
-    const leftNote = `${metadata.schoolName.trim() || blueprint.standardLabel} • ${formatSubjectDisplayTitle(blueprint)}`;
+  stampFootersAndDividers(): void {
+    this.trackY();
     const centerX = MARGIN_X + this.colW + COL_GAP / 2;
 
     this.pages.forEach((canvas, idx) => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Draw crisp center vertical column divider rule on every 2-column page
+      // Draw crisp center vertical column divider rule on every 2-column page down to content bottom
       if (this.columns === 2) {
         const divTop = this.pageColTopY[idx] ?? MARGIN_TOP;
+        const divBottom = this.pageHasRightCol[idx]
+          ? MAX_CONTENT_Y
+          : Math.min(MAX_CONTENT_Y, Math.max(divTop + 20, this.pageMaxY[idx] ?? MAX_CONTENT_Y));
         ctx.strokeStyle = '#CBD5E1';
         ctx.lineWidth = this.pt(0.6);
         ctx.beginPath();
         ctx.moveTo(this.pt(centerX), this.pt(divTop));
-        ctx.lineTo(this.pt(centerX), this.pt(MAX_CONTENT_Y));
+        ctx.lineTo(this.pt(centerX), this.pt(divBottom));
         ctx.stroke();
       }
 
-      ctx.strokeStyle = '#CBD5E1';
-      ctx.lineWidth = this.pt(0.5);
+      // Crisp horizontal footer separator rule
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = this.pt(0.6);
       ctx.beginPath();
       ctx.moveTo(this.pt(MARGIN_X), this.pt(FOOTER_Y - 4));
       ctx.lineTo(this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(FOOTER_Y - 4));
       ctx.stroke();
 
-      setFontScaled(ctx, this.scale, 8.8, 500);
-      ctx.fillStyle = '#64748B';
+      // Custom Footer: Left = KIRAN SIR | Center = QUICK BOOK | Right = 9099592283
       ctx.textBaseline = 'top';
+      setFontScaled(ctx, this.scale, 9.2, 700);
+      ctx.fillStyle = '#1E293B';
       ctx.textAlign = 'left';
-      ctx.fillText(leftNote.slice(0, 72), this.pt(MARGIN_X), this.pt(FOOTER_Y));
+      ctx.fillText('KIRAN SIR', this.pt(MARGIN_X), this.pt(FOOTER_Y));
+
+      setFontScaled(ctx, this.scale, 9.6, 800);
+      ctx.fillStyle = '#0F172A';
+      ctx.textAlign = 'center';
+      ctx.fillText('QUICK BOOK', this.pt(A4_WIDTH_PT / 2), this.pt(FOOTER_Y - 0.3));
+
+      setFontScaled(ctx, this.scale, 9.2, 700);
+      ctx.fillStyle = '#1E293B';
       ctx.textAlign = 'right';
-      ctx.fillText(
-        `પૃષ્ઠ ${idx + 1} / ${total}`,
-        this.pt(A4_WIDTH_PT - MARGIN_X),
-        this.pt(FOOTER_Y)
-      );
+      ctx.fillText('9099592283', this.pt(A4_WIDTH_PT - MARGIN_X), this.pt(FOOTER_Y));
       ctx.textAlign = 'left';
     });
   }
@@ -1589,18 +1744,7 @@ async function renderPaperToCanvases(
   pager.drawGeneralInstructions(plan.generalInstructions);
 
   for (const section of plan.sections) {
-    const firstItem = section.items[0];
-    let firstItemMinH = 38;
-    if (firstItem?.question.figureUrl) {
-      const fig = figureImages.get(firstItem.question.figureUrl);
-      if (fig && fig.naturalWidth > 0 && fig.naturalHeight > 0) {
-        const maxWPt = Math.min(pager.colW - 28, columns === 2 ? 236 : 265);
-        const maxHPt = Math.min(Math.max(firstItem.question.figureMaxHeightPt ?? 108, 52), 178);
-        const ratio = Math.min(maxWPt / fig.naturalWidth, maxHPt / fig.naturalHeight);
-        firstItemMinH = Math.max(38, fig.naturalHeight * ratio + 62);
-      }
-    }
-    pager.drawSectionHeader(section, firstItemMinH);
+    pager.drawSectionHeader(section);
     let lastGroupHeading = '';
 
     for (const item of section.items) {
@@ -1627,7 +1771,7 @@ async function renderPaperToCanvases(
     }
   }
 
-  pager.stampFootersAndDividers(blueprint, metadata);
+  pager.stampFootersAndDividers();
   return { pager, plan };
 }
 
@@ -1690,7 +1834,9 @@ export async function generatePaperPdfDocument(
       ? 'Std10_Maths_Basic_18'
       : blueprint.subjectId === 'science'
         ? 'Std10_Science_11'
-        : 'Std10_SocialScience_10';
+        : blueprint.subjectId === 'gujarati'
+          ? 'Std10_Gujarati_001'
+          : 'Std10_SocialScience_10';
   const marksSlug = `${plan.totalMarks}M`;
   const ansSlug = includeAnswers ? '_WithAnswers' : '';
   const examSlug = sanitizeFileName(metadata.examName || 'Paper');

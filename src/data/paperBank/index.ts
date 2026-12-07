@@ -132,12 +132,16 @@ export async function loadSubjectPaperBank(subjectId: PaperSubjectId): Promise<S
   if (cached) return cached;
 
   const [subjectData, bcdPools] = await Promise.all([
-    loadSubjectWithChapters(subjectId),
+    subjectId === 'gujarati'
+      ? Promise.resolve(null)
+      : loadSubjectWithChapters(subjectId),
     subjectId === 'maths'
       ? import('./mathsPaperBank').then((m) => m.MATHS_BOOK_POOLS)
       : subjectId === 'science'
         ? import('./sciencePaperBank').then((m) => m.SCIENCE_BOOK_POOLS)
-        : import('./socialPaperBank').then((m) => m.SOCIAL_BOOK_POOLS),
+        : subjectId === 'gujarati'
+          ? import('./gujaratiPaperBank').then((m) => m.GUJARATI_BOOK_POOLS)
+          : import('./socialPaperBank').then((m) => m.SOCIAL_BOOK_POOLS),
   ]);
 
   const pools: Record<string, PaperQuestionItem[]> = { ...bcdPools };

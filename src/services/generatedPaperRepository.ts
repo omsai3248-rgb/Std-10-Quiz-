@@ -65,7 +65,9 @@ function cacheKeyForUid(uid: string): string {
 }
 
 function normalizeSubjectId(raw: string): PaperSubjectId {
-  if (raw === 'science' || raw === 'social_science' || raw === 'maths') return raw;
+  if (raw === 'science' || raw === 'social_science' || raw === 'maths' || raw === 'gujarati') {
+    return raw;
+  }
   return 'maths';
 }
 

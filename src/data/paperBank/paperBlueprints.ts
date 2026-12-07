@@ -451,14 +451,243 @@ export const SOCIAL_BLUEPRINT: PaperBlueprint = {
   ],
 };
 
+// ============================================================================
+// 4. ગુજરાતી (પ્રથમ ભાષા - 001) — GSEB 2025-26 Blueprint (Q1 to Q56 • 80 Marks)
+// ============================================================================
+const GUJARATI_GRAMMAR_SLOTS: Array<{
+  num: number;
+  heading: string;
+  topicHint: string;
+}> = [
+  { num: 33, heading: 'નીચેના શબ્દોની સાચી જોડણી શોધીને લખો :', topicHint: 'સાચી જોડણી' },
+  { num: 34, heading: 'આપેલા શબ્દની સાચી સંધિ જોડો / છોડો :', topicHint: 'સંધિ જોડો / છોડો' },
+  { num: 35, heading: 'આપેલા શબ્દનો સમાસ ઓળખાવો :', topicHint: 'સમાસ ઓળખાવો' },
+  { num: 36, heading: 'નીચે આપેલા બંને શબ્દોના જોડણીભેદે થતો અર્થભેદ જણાવો :', topicHint: 'જોડણીભેદે અર્થભેદ' },
+  { num: 37, heading: 'આપેલા વાક્ય / પંક્તિમાંના અલંકારનો પ્રકાર જણાવો :', topicHint: 'અલંકારનો પ્રકાર' },
+  { num: 38, heading: 'આપેલા શબ્દમાં કયો પ્રત્યય રહેલો છે તે જણાવો :', topicHint: 'પૂર્વ / પર પ્રત્યય' },
+  { num: 39, heading: 'નીચેના શબ્દોના સમાનાર્થી શબ્દ શોધીને લખો :', topicHint: 'સમાનાર્થી શબ્દ' },
+  { num: 40, heading: 'સંજ્ઞાનો આપેલા વિકલ્પોમાંથી સાચો પ્રકાર શોધીને લખો :', topicHint: 'સંજ્ઞાના પ્રકાર' },
+  { num: 41, heading: 'નીચેના રૂઢિપ્રયોગનો અર્થ જણાવો :', topicHint: 'રૂઢિપ્રયોગનો અર્થ' },
+  { num: 42, heading: 'નીચે આપેલી કહેવતનો અર્થ લખો :', topicHint: 'કહેવતનો અર્થ' },
+  { num: 43, heading: 'નીચેના શબ્દસમૂહ માટે એક શબ્દ લખો :', topicHint: 'શબ્દસમૂહ માટે એક શબ્દ' },
+  { num: 44, heading: 'નીચેના શબ્દનો વિરુદ્ધાર્થી શબ્દ લખો :', topicHint: 'વિરુદ્ધાર્થી શબ્દ' },
+  { num: 45, heading: 'નીચેના વાક્યનું કર્તરિ / કર્મણિ વાક્યમાં રૂપાંતર કરો :', topicHint: 'કર્તરિ / કર્મણિ રૂપાંતર' },
+  { num: 46, heading: 'નીચેના તળપદા શબ્દનું શિષ્ટ રૂપ લખો :', topicHint: 'તળપદા શબ્દનું શિષ્ટ રૂપ' },
+  { num: 47, heading: 'નીચેના વાક્યમાંથી વિશેષણ શોધી તેનો પ્રકાર જણાવો :', topicHint: 'વિશેષણ અને પ્રકાર' },
+  { num: 48, heading: 'નીચેના વાક્યમાંથી ક્રિયાવિશેષણ શોધી તેનો પ્રકાર જણાવો :', topicHint: 'ક્રિયાવિશેષણ અને પ્રકાર' },
+  { num: 49, heading: 'આપેલા શબ્દના ધ્વનિઘટકો (સ્વર-વ્યંજન) છૂટા પાડો :', topicHint: 'ધ્વનિઘટકો છૂટા પાડો' },
+  { num: 50, heading: 'નીચેના વાક્યનું પ્રેરક / ભાવે વાક્યમાં રૂપાંતર કરો :', topicHint: 'પ્રેરક / ભાવે વાક્ય' },
+  { num: 51, heading: 'નીચેની પંક્તિમાં રહેલો છંદ ઓળખાવો :', topicHint: 'છંદ ઓળખાવો' },
+  { num: 52, heading: 'છંદનું બંધારણ / માત્રા પરથી છંદનું નામ જણાવો :', topicHint: 'છંદનું બંધારણ / માત્રા' },
+];
+
+export const GUJARATI_BLUEPRINT: PaperBlueprint = {
+  subjectId: 'gujarati',
+  subjectCode: '001',
+  subjectNameGu: 'ગુજરાતી (પ્રથમ ભાષા)',
+  subjectShortGu: 'ગુજરાતી',
+  standardLabel: 'ધોરણ - 10',
+  totalMarks: 80,
+  defaultTime: '3 કલાક',
+  generalInstructions: [
+    '1. આ પ્રશ્નપત્રમાં કુલ ચાર વિભાગ (A, B, C અને D) તથા 56 પ્રશ્નો છે. બધા જ વિભાગ ફરજિયાત છે.',
+    '2. જમણી બાજુ દર્શાવેલ અંકો જે-તે વિભાગ / પ્રશ્નના ગુણ દર્શાવે છે.',
+    '3. નવો વિભાગ નવા પાનાથી લખવાની શરૂઆત કરવી તથા પ્રશ્નોના ઉત્તર ક્રમસર લખવા.',
+    '4. સ્પષ્ટ, શુદ્ધ જોડણીયુક્ત અને સુવાચ્ય હસ્તલેખન કરવું.',
+  ],
+  sections: [
+    {
+      id: 'A',
+      title: 'વિભાગ - A : ગદ્ય વિભાગ',
+      marksBadge: '[20]',
+      instruction: 'નીચે આપેલા ગદ્ય આધારિત પ્રશ્નોના માગ્યા મુજબ ઉત્તર લખો. (પ્રશ્ન 1 થી 16)',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'ગદ્ય (1–4 ગુણ)',
+      slots: [
+        {
+          slotKey: 'q1_4',
+          questionNumbers: [1, 2, 3, 4],
+          label: 'પ્રશ્ન 1 થી 4 (જોડકાં)',
+          section: 'A',
+          subGroupHeading: 'નીચેનાં જોડકાં યોગ્ય રીતે જોડીને ફરીથી લખો. (દરેકનો 1 ગુણ) [4 ગુણ]',
+          poolId: 'guj_1_4',
+          format: 'matching_table',
+          marks: 4,
+          topicHint: 'ગદ્ય : કૃતિ-કર્તા / પાત્ર / સાહિત્યપ્રકાર જોડકાં',
+        },
+        ...makeSequentialSlots(
+          [5, 6, 7, 8],
+          'A',
+          'fill_blank',
+          1,
+          () => 'guj_5_8',
+          'નીચે આપેલ વિકલ્પોમાંથી યોગ્ય વિકલ્પ પસંદ કરી ખાલી જગ્યા પૂરો. (દરેકનો 1 ગુણ) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [9, 10],
+          'A',
+          'one_word',
+          1,
+          () => 'guj_9_10',
+          'નીચે આપેલા પ્રશ્નોના એક વાક્યમાં ઉત્તર લખો. (દરેકનો 1 ગુણ) [2 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [11, 12, 13],
+          'A',
+          'descriptive',
+          2,
+          () => 'guj_11_13',
+          'નીચે આપેલા પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના ત્રણ-ચાર વાક્યોમાં ઉત્તર લખો. (દરેકના 2 ગુણ) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [14, 15, 16],
+          'A',
+          'descriptive',
+          3,
+          () => 'guj_14_16',
+          'નીચેના પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના આઠ-દસ વાક્યોમાં મુદ્દાસર ઉત્તર લખો. (દરેકના 3 ગુણ) [6 ગુણ]'
+        ),
+      ],
+    },
+    {
+      id: 'B',
+      title: 'વિભાગ - B : પદ્ય વિભાગ',
+      marksBadge: '[20]',
+      instruction: 'નીચે આપેલા પદ્ય આધારિત પ્રશ્નોના માગ્યા મુજબ ઉત્તર લખો. (પ્રશ્ન 17 થી 32)',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'પદ્ય (1–4 ગુણ)',
+      slots: [
+        {
+          slotKey: 'q17_20',
+          questionNumbers: [17, 18, 19, 20],
+          label: 'પ્રશ્ન 17 થી 20 (જોડકાં)',
+          section: 'B',
+          subGroupHeading: 'નીચેનાં જોડકાં યોગ્ય રીતે જોડીને ફરીથી લખો. (દરેકનો 1 ગુણ) [4 ગુણ]',
+          poolId: 'guj_17_20',
+          format: 'matching_table',
+          marks: 4,
+          topicHint: 'પદ્ય : કૃતિ-કર્તા / સાહિત્યપ્રકાર / કાવ્યસંગ્રહ જોડકાં',
+        },
+        ...makeSequentialSlots(
+          [21, 22, 23, 24],
+          'B',
+          'fill_blank',
+          1,
+          () => 'guj_21_24',
+          'નીચે આપેલ વિકલ્પોમાંથી યોગ્ય વિકલ્પ પસંદ કરી ખાલી જગ્યા પૂરો. (દરેકનો 1 ગુણ) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [25, 26],
+          'B',
+          'one_word',
+          1,
+          () => 'guj_25_26',
+          'નીચે આપેલા પ્રશ્નોના એક વાક્યમાં ઉત્તર લખો. (દરેકનો 1 ગુણ) [2 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [27, 28, 29],
+          'B',
+          'descriptive',
+          2,
+          () => 'guj_27_29',
+          'નીચે આપેલા પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના ત્રણ-ચાર વાક્યોમાં ઉત્તર લખો. (દરેકના 2 ગુણ) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [30, 31, 32],
+          'B',
+          'descriptive',
+          3,
+          () => 'guj_30_32',
+          'નીચે આપેલા પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના આઠ-દસ વાક્યોમાં મુદ્દાસર ઉત્તર લખો. (દરેકના 3 ગુણ) [6 ગુણ]'
+        ),
+      ],
+    },
+    {
+      id: 'C',
+      title: 'વિભાગ - C : વ્યાકરણ વિભાગ',
+      marksBadge: '[20]',
+      instruction: 'નીચે આપેલા વ્યાકરણના પ્રશ્નોના માગ્યા મુજબ ઉત્તર લખો. (પ્રશ્ન 33 થી 52 • દરેકનો 1 ગુણ)',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'વ્યાકરણ (1 ગુણ)',
+      slots: GUJARATI_GRAMMAR_SLOTS.map((item) => ({
+        slotKey: `q${item.num}`,
+        questionNumbers: [item.num],
+        label: `પ્રશ્ન ${item.num}`,
+        section: 'C' as const,
+        subGroupHeading: item.heading,
+        poolId: `guj_${item.num}`,
+        format: 'one_word' as const,
+        marks: 1,
+        topicHint: item.topicHint,
+      })),
+    },
+    {
+      id: 'D',
+      title: 'વિભાગ - D : લેખન વિભાગ',
+      marksBadge: '[20]',
+      instruction: 'નીચે આપેલા લેખન વિભાગના પ્રશ્નોના માગ્યા મુજબ વિસ્તૃત ઉત્તર લખો. (પ્રશ્ન 53 થી 56)',
+      marksPerQuestion: 4,
+      customTabSubtitle: 'લેખન (4–8 ગુણ)',
+      slots: [
+        {
+          slotKey: 'q53',
+          questionNumbers: [53],
+          label: 'પ્રશ્ન 53 (અર્થવિસ્તાર)',
+          section: 'D',
+          subGroupHeading: 'નીચે આપેલી પંક્તિઓનો આશરે પંદર વાક્યોમાં અર્થવિસ્તાર કરો. [4 ગુણ]',
+          poolId: 'guj_53',
+          format: 'descriptive',
+          marks: 4,
+          topicHint: 'અર્થવિસ્તાર (4 ગુણ)',
+        },
+        {
+          slotKey: 'q54',
+          questionNumbers: [54],
+          label: 'પ્રશ્ન 54 (અહેવાલ લેખન)',
+          section: 'D',
+          subGroupHeading: 'નીચેના વિષય પર આશરે 100 શબ્દોમાં અહેવાલ લેખન કરો. [4 ગુણ]',
+          poolId: 'guj_54',
+          format: 'descriptive',
+          marks: 4,
+          topicHint: 'અહેવાલ લેખન (4 ગુણ)',
+        },
+        {
+          slotKey: 'q55',
+          questionNumbers: [55],
+          label: 'પ્રશ્ન 55 (સંક્ષેપ લેખન)',
+          section: 'D',
+          subGroupHeading: 'નીચે આપેલા ગદ્યખંડનો આશરે ત્રીજા ભાગમાં સંક્ષેપ કરી તેને યોગ્ય શીર્ષક આપો. [4 ગુણ]',
+          poolId: 'guj_55',
+          format: 'descriptive',
+          marks: 4,
+          topicHint: 'સંક્ષેપ લેખન + શીર્ષક (4 ગુણ)',
+        },
+        {
+          slotKey: 'q56',
+          questionNumbers: [56],
+          label: 'પ્રશ્ન 56 (નિબંધ લેખન)',
+          section: 'D',
+          subGroupHeading: 'આપેલા મુદ્દાને આધારે આશરે 250 શબ્દોમાં નિબંધ લખો. [8 ગુણ]',
+          poolId: 'guj_56',
+          format: 'descriptive',
+          marks: 8,
+          topicHint: 'નિબંધ લેખન (8 ગુણ)',
+        },
+      ],
+    },
+  ],
+};
+
 export const PAPER_BLUEPRINTS: Record<PaperSubjectId, PaperBlueprint> = {
   maths: MATHS_BLUEPRINT,
   science: SCIENCE_BLUEPRINT,
   social_science: SOCIAL_BLUEPRINT,
+  gujarati: GUJARATI_BLUEPRINT,
 };
 
 export const PAPER_SUBJECT_LIST: PaperBlueprint[] = [
   MATHS_BLUEPRINT,
   SCIENCE_BLUEPRINT,
   SOCIAL_BLUEPRINT,
+  GUJARATI_BLUEPRINT,
 ];

@@ -1,4 +1,4 @@
-export type PaperSubjectId = 'maths' | 'science' | 'social_science';
+export type PaperSubjectId = 'maths' | 'science' | 'social_science' | 'gujarati';
 
 export type PaperSectionId = 'A' | 'B' | 'C' | 'D';
 
@@ -91,6 +91,7 @@ export interface PaperSectionSpec {
   marksBadge: string;
   instruction: string;
   marksPerQuestion: number;
+  customTabSubtitle?: string;
   slots: PaperSlotSpec[];
 }
 
