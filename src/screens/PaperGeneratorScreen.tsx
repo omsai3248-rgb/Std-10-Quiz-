@@ -104,6 +104,12 @@ const SUBJECT_ACCENT: Record<
     iconBg: 'bg-[#BE123C] text-white',
     desc: 'Most IMP પ્રશ્નબેંક • ગદ્ય, પદ્ય, વ્યાકરણ અને લેખન • પ્રશ્ન 1 થી 56',
   },
+  english: {
+    badgeBg: 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200',
+    border: 'border-cyan-200 dark:border-cyan-900/70',
+    iconBg: 'bg-[#0E7490] text-white',
+    desc: 'Most IMP Question Bank (SL - 16) • Sections A to E • Q. 1 to 58',
+  },
 };
 
 function todayIsoDate(): string {
@@ -377,8 +383,20 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     const bp = PAPER_BLUEPRINTS[subjectId];
     setMetadata((prev) => ({
       ...prev,
-      examName: mode === 'custom_marks' ? 'એકમ કસોટી' : prev.examName || 'પ્રથમ પરીક્ષા',
-      examTime: mode === 'board_80' ? bp.defaultTime : '1 કલાક',
+      examName:
+        subjectId === 'english'
+          ? mode === 'custom_marks'
+            ? 'Unit Test'
+            : 'Annual / Prelim Examination'
+          : mode === 'custom_marks'
+            ? 'એકમ કસોટી'
+            : prev.examName || 'પ્રથમ પરીક્ષા',
+      examTime:
+        mode === 'board_80'
+          ? bp.defaultTime
+          : subjectId === 'english'
+            ? '1 Hour'
+            : '1 કલાક',
       standardLabel: bp.standardLabel,
       totalMarks: String(bp.totalMarks),
     }));
@@ -1270,8 +1288,12 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             </div>
           </div>
 
-          {/* Vibhag A, B, C, D Tabs */}
-          <div className="grid grid-cols-4 gap-1.5">
+          {/* Vibhag / Section A..E Tabs */}
+          <div
+            className={`grid gap-1.5 ${
+              blueprint.sections.length >= 5 ? 'grid-cols-5' : 'grid-cols-4'
+            }`}
+          >
             {blueprint.sections.map((sec) => {
               const secSelected = sec.slots.filter((sl) => Boolean(selections[sl.slotKey])).length;
               const secComplete = secSelected === sec.slots.length;
@@ -1282,7 +1304,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   type="button"
                   data-testid={`paper_section_tab_${sec.id}`}
                   onClick={() => setActiveSection(sec.id)}
-                  className={`min-h-[44px] rounded-xl px-2 py-1.5 text-center border transition-all cursor-pointer ${
+                  className={`min-h-[44px] rounded-xl px-1.5 py-1.5 text-center border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] shadow-sm'
                       : secComplete
@@ -1290,8 +1312,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                         : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
                   }`}
                 >
-                  <div className="text-xs font-extrabold leading-tight flex items-center justify-center gap-1">
-                    <span>વિભાગ {sec.id}</span>
+                  <div className="text-[11px] sm:text-xs font-extrabold leading-tight flex items-center justify-center gap-0.5">
+                    <span>
+                      {blueprint.subjectId === 'english' ? `Sec ${sec.id}` : `વિભાગ ${sec.id}`}
+                    </span>
                     {secComplete && <Check className="h-3 w-3 shrink-0" />}
                   </div>
                   <div className="text-[10px] font-bold opacity-90 tabular-nums">
@@ -1360,8 +1384,15 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                         >
                           {slot.label}
                         </span>
+                        {slot.choiceLabel && (
+                          <span className="rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
+                            {slot.choiceLabel}
+                          </span>
+                        )}
                         <span className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
-                          {slot.marks} ગુણ • Book માં {pool.length} પ્રશ્નો
+                          {slot.marks} ગુણ
+                          {slot.isOptionalAlternative ? ' (વિકલ્પ)' : ''} • Book માં {pool.length}{' '}
+                          પ્રશ્નો
                         </span>
                       </div>
 
@@ -1451,7 +1482,9 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                       {pickedQuestion.subItems && pickedQuestion.subItems.length > 0 && (
                         <div className="text-xs text-[#334155] dark:text-[#CBD5E1] space-y-0.5 pl-2">
                           {pickedQuestion.subItems.map((sub, sIdx) => (
-                            <div key={sIdx}>{sub}</div>
+                            <div key={sIdx}>
+                              <MathFormattedText text={sub} />
+                            </div>
                           ))}
                         </div>
                       )}
@@ -1646,7 +1679,9 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                       {item.subItems && item.subItems.length > 0 && (
                         <div className="text-xs text-[#334155] dark:text-[#CBD5E1] space-y-0.5 pl-2">
                           {item.subItems.map((sub, sIdx) => (
-                            <div key={sIdx}>{sub}</div>
+                            <div key={sIdx}>
+                              <MathFormattedText text={sub} />
+                            </div>
                           ))}
                         </div>
                       )}

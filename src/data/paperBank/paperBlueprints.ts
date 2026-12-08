@@ -1,17 +1,18 @@
-import type { PaperBlueprint, PaperSlotSpec, PaperSubjectId } from './types';
+import type { PaperBlueprint, PaperSectionId, PaperSlotSpec, PaperSubjectId } from './types';
 
 function makeSequentialSlots(
   nums: number[],
-  section: 'A' | 'B' | 'C' | 'D',
+  section: PaperSectionId,
   format: PaperSlotSpec['format'],
   marks: number,
   poolResolver: (n: number) => string,
-  subGroupHeading?: string
+  subGroupHeading?: string,
+  labelPrefix = 'પ્રશ્ન'
 ): PaperSlotSpec[] {
   return nums.map((n, idx) => ({
     slotKey: `q${n}`,
     questionNumbers: [n],
-    label: `પ્રશ્ન ${n}`,
+    label: `${labelPrefix} ${n}`,
     section,
     subGroupHeading: idx === 0 ? subGroupHeading : undefined,
     poolId: poolResolver(n),
@@ -459,7 +460,12 @@ const GUJARATI_GRAMMAR_SLOTS: Array<{
   heading: string;
   topicHint: string;
 }> = [
-  { num: 33, heading: 'નીચેના શબ્દોની સાચી જોડણી શોધીને લખો :', topicHint: 'સાચી જોડણી' },
+  {
+    num: 33,
+    heading:
+      'માગ્યા પ્રમાણે ઉત્તર લખો : આપેલા વિકલ્પોમાંથી સાચો વિકલ્પ પસંદ કરીને જવાબ લખો. (પ્રશ્ન 33 થી 40)\nનીચેના શબ્દોની સાચી જોડણી શોધીને લખો :',
+    topicHint: 'સાચી જોડણી',
+  },
   { num: 34, heading: 'આપેલા શબ્દની સાચી સંધિ જોડો / છોડો :', topicHint: 'સંધિ જોડો / છોડો' },
   { num: 35, heading: 'આપેલા શબ્દનો સમાસ ઓળખાવો :', topicHint: 'સમાસ ઓળખાવો' },
   { num: 36, heading: 'નીચે આપેલા બંને શબ્દોના જોડણીભેદે થતો અર્થભેદ જણાવો :', topicHint: 'જોડણીભેદે અર્થભેદ' },
@@ -467,7 +473,11 @@ const GUJARATI_GRAMMAR_SLOTS: Array<{
   { num: 38, heading: 'આપેલા શબ્દમાં કયો પ્રત્યય રહેલો છે તે જણાવો :', topicHint: 'પૂર્વ / પર પ્રત્યય' },
   { num: 39, heading: 'નીચેના શબ્દોના સમાનાર્થી શબ્દ શોધીને લખો :', topicHint: 'સમાનાર્થી શબ્દ' },
   { num: 40, heading: 'સંજ્ઞાનો આપેલા વિકલ્પોમાંથી સાચો પ્રકાર શોધીને લખો :', topicHint: 'સંજ્ઞાના પ્રકાર' },
-  { num: 41, heading: 'નીચેના રૂઢિપ્રયોગનો અર્થ જણાવો :', topicHint: 'રૂઢિપ્રયોગનો અર્થ' },
+  {
+    num: 41,
+    heading: 'નીચેના પ્રશ્નોના માગ્યા મુજબ જવાબ લખો. (પ્રશ્ન 41 થી 52)\nનીચેના રૂઢિપ્રયોગનો અર્થ જણાવો :',
+    topicHint: 'રૂઢિપ્રયોગનો અર્થ',
+  },
   { num: 42, heading: 'નીચે આપેલી કહેવતનો અર્થ લખો :', topicHint: 'કહેવતનો અર્થ' },
   { num: 43, heading: 'નીચેના શબ્દસમૂહ માટે એક શબ્દ લખો :', topicHint: 'શબ્દસમૂહ માટે એક શબ્દ' },
   { num: 44, heading: 'નીચેના શબ્દનો વિરુદ્ધાર્થી શબ્દ લખો :', topicHint: 'વિરુદ્ધાર્થી શબ્દ' },
@@ -509,7 +519,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           questionNumbers: [1, 2, 3, 4],
           label: 'પ્રશ્ન 1 થી 4 (જોડકાં)',
           section: 'A',
-          subGroupHeading: 'નીચેનાં જોડકાં યોગ્ય રીતે જોડીને ફરીથી લખો. (દરેકનો 1 ગુણ) [4 ગુણ]',
+          subGroupHeading: 'અ) નીચેનાં જોડકાં યોગ્ય રીતે જોડીને ફરીથી લખો. (પ્રશ્ન 1 થી 4) [4 ગુણ]',
           poolId: 'guj_1_4',
           format: 'matching_table',
           marks: 4,
@@ -521,7 +531,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'fill_blank',
           1,
           () => 'guj_5_8',
-          'નીચે આપેલ વિકલ્પોમાંથી યોગ્ય વિકલ્પ પસંદ કરી ખાલી જગ્યા પૂરો. (દરેકનો 1 ગુણ) [4 ગુણ]'
+          'બ) નીચે આપેલ વિકલ્પોમાંથી યોગ્ય વિકલ્પ પસંદ કરી ખાલી જગ્યા પૂરો. (પ્રશ્ન 5 થી 8) [4 ગુણ]'
         ),
         ...makeSequentialSlots(
           [9, 10],
@@ -529,7 +539,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'one_word',
           1,
           () => 'guj_9_10',
-          'નીચે આપેલા પ્રશ્નોના એક વાક્યમાં ઉત્તર લખો. (દરેકનો 1 ગુણ) [2 ગુણ]'
+          'ક) નીચે આપેલા પ્રશ્નોના એક વાક્યમાં ઉત્તર લખો. (પ્રશ્ન 9 થી 10) [2 ગુણ]'
         ),
         ...makeSequentialSlots(
           [11, 12, 13],
@@ -537,7 +547,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'descriptive',
           2,
           () => 'guj_11_13',
-          'નીચે આપેલા પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના ત્રણ-ચાર વાક્યોમાં ઉત્તર લખો. (દરેકના 2 ગુણ) [4 ગુણ]'
+          'ડ) નીચે આપેલા પ્રશ્નોના ત્રણ-ચાર વાક્યોમાં ઉત્તર લખો. (3 માંથી ગમે તે બે) (પ્રશ્ન 11 થી 13) [4 ગુણ]'
         ),
         ...makeSequentialSlots(
           [14, 15, 16],
@@ -545,7 +555,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'descriptive',
           3,
           () => 'guj_14_16',
-          'નીચેના પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના આઠ-દસ વાક્યોમાં મુદ્દાસર ઉત્તર લખો. (દરેકના 3 ગુણ) [6 ગુણ]'
+          'ઈ) નીચેના પ્રશ્નોના આઠ-દસ / દસ-બાર વાક્યોમાં મુદ્દાસર ઉત્તર લખો. (3 માંથી ગમે તે બે) (પ્રશ્ન 14 થી 16) [6 ગુણ]'
         ),
       ],
     },
@@ -562,7 +572,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           questionNumbers: [17, 18, 19, 20],
           label: 'પ્રશ્ન 17 થી 20 (જોડકાં)',
           section: 'B',
-          subGroupHeading: 'નીચેનાં જોડકાં યોગ્ય રીતે જોડીને ફરીથી લખો. (દરેકનો 1 ગુણ) [4 ગુણ]',
+          subGroupHeading: 'અ) નીચેનાં જોડકાં યોગ્ય રીતે જોડીને ફરીથી લખો. (પ્રશ્ન 17 થી 20) [4 ગુણ]',
           poolId: 'guj_17_20',
           format: 'matching_table',
           marks: 4,
@@ -574,7 +584,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'fill_blank',
           1,
           () => 'guj_21_24',
-          'નીચે આપેલ વિકલ્પોમાંથી યોગ્ય વિકલ્પ પસંદ કરી ખાલી જગ્યા પૂરો. (દરેકનો 1 ગુણ) [4 ગુણ]'
+          'બ) નીચે આપેલ વિકલ્પોમાંથી યોગ્ય વિકલ્પ પસંદ કરી ખાલી જગ્યા પૂરો. (પ્રશ્ન 21 થી 24) [4 ગુણ]'
         ),
         ...makeSequentialSlots(
           [25, 26],
@@ -582,7 +592,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'one_word',
           1,
           () => 'guj_25_26',
-          'નીચે આપેલા પ્રશ્નોના એક વાક્યમાં ઉત્તર લખો. (દરેકનો 1 ગુણ) [2 ગુણ]'
+          'ક) નીચે આપેલા પ્રશ્નોના એક વાક્યમાં ઉત્તર લખો. (પ્રશ્ન 25 થી 26) [2 ગુણ]'
         ),
         ...makeSequentialSlots(
           [27, 28, 29],
@@ -590,7 +600,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'descriptive',
           2,
           () => 'guj_27_29',
-          'નીચે આપેલા પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના ત્રણ-ચાર વાક્યોમાં ઉત્તર લખો. (દરેકના 2 ગુણ) [4 ગુણ]'
+          'ડ) નીચે આપેલા પ્રશ્નોના ત્રણ-ચાર વાક્યોમાં ઉત્તર લખો. (3 માંથી ગમે તે બે) (પ્રશ્ન 27 થી 29) [4 ગુણ]'
         ),
         ...makeSequentialSlots(
           [30, 31, 32],
@@ -598,7 +608,7 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           'descriptive',
           3,
           () => 'guj_30_32',
-          'નીચે આપેલા પ્રશ્નોમાંથી કોઈપણ બે (2) પ્રશ્નોના આઠ-દસ વાક્યોમાં મુદ્દાસર ઉત્તર લખો. (દરેકના 3 ગુણ) [6 ગુણ]'
+          'ઈ) નીચે આપેલા પ્રશ્નોના આઠ-દસ / દસ-બાર વાક્યોમાં મુદ્દાસર ઉત્તર લખો. (3 માંથી ગમે તે બે) (પ્રશ્ન 30 થી 32) [6 ગુણ]'
         ),
       ],
     },
@@ -630,15 +640,28 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
       customTabSubtitle: 'લેખન (4–8 ગુણ)',
       slots: [
         {
-          slotKey: 'q53',
+          slotKey: 'q53_1',
           questionNumbers: [53],
-          label: 'પ્રશ્ન 53 (અર્થવિસ્તાર)',
+          label: 'પ્રશ્ન 53 (અર્થવિસ્તાર - વિકલ્પ 1)',
           section: 'D',
-          subGroupHeading: 'નીચે આપેલી પંક્તિઓનો આશરે પંદર વાક્યોમાં અર્થવિસ્તાર કરો. [4 ગુણ]',
+          subGroupHeading:
+            'નીચે આપેલી પંક્તિઓનો આશરે પંદર વાક્યોમાં અર્થવિસ્તાર કરો. (2 માંથી કોઈ એક) [4 ગુણ]',
           poolId: 'guj_53',
           format: 'descriptive',
           marks: 4,
-          topicHint: 'અર્થવિસ્તાર (4 ગુણ)',
+          topicHint: 'અર્થવિસ્તાર (વિકલ્પ 1)',
+        },
+        {
+          slotKey: 'q53_2',
+          questionNumbers: [53],
+          label: 'પ્રશ્ન 53 (અથવા - વિકલ્પ 2)',
+          section: 'D',
+          poolId: 'guj_53',
+          format: 'descriptive',
+          marks: 4,
+          choiceLabel: 'અથવા',
+          isOptionalAlternative: true,
+          topicHint: 'અર્થવિસ્તાર (વિકલ્પ 2)',
         },
         {
           slotKey: 'q54',
@@ -656,22 +679,422 @@ export const GUJARATI_BLUEPRINT: PaperBlueprint = {
           questionNumbers: [55],
           label: 'પ્રશ્ન 55 (સંક્ષેપ લેખન)',
           section: 'D',
-          subGroupHeading: 'નીચે આપેલા ગદ્યખંડનો આશરે ત્રીજા ભાગમાં સંક્ષેપ કરી તેને યોગ્ય શીર્ષક આપો. [4 ગુણ]',
+          subGroupHeading:
+            'નીચે આપેલા ગદ્યખંડનો આશરે ત્રીજા ભાગમાં સંક્ષેપ કરી તેને યોગ્ય શીર્ષક આપો. [4 ગુણ]',
           poolId: 'guj_55',
           format: 'descriptive',
           marks: 4,
           topicHint: 'સંક્ષેપ લેખન + શીર્ષક (4 ગુણ)',
         },
         {
-          slotKey: 'q56',
+          slotKey: 'q56_1',
           questionNumbers: [56],
-          label: 'પ્રશ્ન 56 (નિબંધ લેખન)',
+          label: 'પ્રશ્ન 56 (નિબંધ - વિકલ્પ 1)',
           section: 'D',
-          subGroupHeading: 'આપેલા મુદ્દાને આધારે આશરે 250 શબ્દોમાં નિબંધ લખો. [8 ગુણ]',
+          subGroupHeading:
+            'ગમે તે એક વિષય પર આપેલા મુદ્દાને આધારે આશરે 250 શબ્દોમાં નિબંધ લખો. (3 માંથી કોઈ એક) [8 ગુણ]',
           poolId: 'guj_56',
           format: 'descriptive',
           marks: 8,
-          topicHint: 'નિબંધ લેખન (8 ગુણ)',
+          choiceLabel: '(1)',
+          topicHint: 'નિબંધ લેખન (વિકલ્પ 1)',
+        },
+        {
+          slotKey: 'q56_2',
+          questionNumbers: [56],
+          label: 'પ્રશ્ન 56 (નિબંધ - વિકલ્પ 2)',
+          section: 'D',
+          poolId: 'guj_56',
+          format: 'descriptive',
+          marks: 8,
+          choiceLabel: '(2)',
+          isOptionalAlternative: true,
+          topicHint: 'નિબંધ લેખન (વિકલ્પ 2)',
+        },
+        {
+          slotKey: 'q56_3',
+          questionNumbers: [56],
+          label: 'પ્રશ્ન 56 (નિબંધ - વિકલ્પ 3)',
+          section: 'D',
+          poolId: 'guj_56',
+          format: 'descriptive',
+          marks: 8,
+          choiceLabel: '(3)',
+          isOptionalAlternative: true,
+          topicHint: 'નિબંધ લેખન (વિકલ્પ 3)',
+        },
+      ],
+    },
+  ],
+};
+
+// ============================================================================
+// 5. અંગ્રેજી (Second Language - 16) — Official GSEB Blueprint (Q1 to Q58 • 80 Marks)
+// ============================================================================
+export const ENGLISH_BLUEPRINT: PaperBlueprint = {
+  subjectId: 'english',
+  subjectCode: '16',
+  subjectNameGu: 'English (Second Language)',
+  subjectShortGu: 'English (SL)',
+  standardLabel: 'Std. 10',
+  totalMarks: 80,
+  defaultTime: '3 Hours',
+  generalInstructions: [
+    '1. This question paper contains five sections (A, B, C, D and E) and 58 questions in all. All sections are compulsory.',
+    '2. Figures to the right indicate full marks of each section / question.',
+    '3. Start a new section on a new page and write answers neatly in proper sequence.',
+    '4. Maintain clear, legible handwriting and correct spelling.',
+  ],
+  sections: [
+    {
+      id: 'A',
+      title: 'SECTION – A',
+      marksBadge: '[17]',
+      instruction: 'Main Text Comprehension, Short Notes & True/False (Q. 1 to 15)',
+      marksPerQuestion: 2,
+      customTabSubtitle: 'Text (1–3M)',
+      slots: [
+        {
+          slotKey: 'q1_2',
+          questionNumbers: [1, 2],
+          label: 'Q. 1–2 (Extract 1)',
+          section: 'A',
+          subGroupHeading: 'Read the extracts and answer the questions. (2 Marks each) [10 Marks]',
+          poolId: 'eng_1_10',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Main Text Extract 1 (Units 1–10)',
+        },
+        {
+          slotKey: 'q3_4',
+          questionNumbers: [3, 4],
+          label: 'Q. 3–4 (Extract 2)',
+          section: 'A',
+          poolId: 'eng_1_10',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Main Text Extract 2 (Units 1–10)',
+        },
+        {
+          slotKey: 'q5_6',
+          questionNumbers: [5, 6],
+          label: 'Q. 5–6 (Extract 3)',
+          section: 'A',
+          poolId: 'eng_1_10',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Main Text Extract 3 (Units 1–10)',
+        },
+        {
+          slotKey: 'q7_8',
+          questionNumbers: [7, 8],
+          label: 'Q. 7–8 (Extract 4)',
+          section: 'A',
+          poolId: 'eng_1_10',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Main Text Extract 4 (Units 1–10)',
+        },
+        {
+          slotKey: 'q9_10',
+          questionNumbers: [9, 10],
+          label: 'Q. 9–10 (Extract 5)',
+          section: 'A',
+          poolId: 'eng_1_10',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Main Text Extract 5 (Units 1–10)',
+        },
+        {
+          slotKey: 'q11_1',
+          questionNumbers: [11],
+          label: 'Q. 11 (Short Note - Option 1)',
+          section: 'A',
+          subGroupHeading:
+            'Write any ONE of the following Short Notes focusing on the given questions. (Any 1 out of 2) [3 Marks]',
+          poolId: 'eng_11',
+          format: 'descriptive',
+          marks: 3,
+          topicHint: 'Short Note (Option 1)',
+        },
+        {
+          slotKey: 'q11_2',
+          questionNumbers: [11],
+          label: 'Q. 11 (OR - Short Note Option 2)',
+          section: 'A',
+          poolId: 'eng_11',
+          format: 'descriptive',
+          marks: 3,
+          choiceLabel: 'OR',
+          isOptionalAlternative: true,
+          topicHint: 'Short Note (Option 2)',
+        },
+        ...makeSequentialSlots(
+          [12, 13, 14, 15],
+          'A',
+          'true_false',
+          1,
+          () => 'eng_12_15',
+          'State whether the following sentences are True or False. [4 Marks]',
+          'Q.'
+        ),
+      ],
+    },
+    {
+      id: 'B',
+      title: 'SECTION – B',
+      marksBadge: '[17]',
+      instruction: 'Poem, Supplementary Reader, Non-Verbal Data & Dialogue (Q. 16 to 32)',
+      marksPerQuestion: 4,
+      customTabSubtitle: 'Comp. (3–5M)',
+      slots: [
+        {
+          slotKey: 'q16_18',
+          questionNumbers: [16, 17, 18],
+          label: 'Q. 16–18 (Poem Stanza)',
+          section: 'B',
+          subGroupHeading: 'Read the stanza and answer the questions. [3 Marks]',
+          poolId: 'eng_16_18',
+          format: 'descriptive',
+          marks: 3,
+          topicHint: 'Poem Stanza Comprehension',
+        },
+        {
+          slotKey: 'q19_23',
+          questionNumbers: [19, 20, 21, 22, 23],
+          label: 'Q. 19–23 (Black Buck Passage)',
+          section: 'B',
+          subGroupHeading:
+            'Read the paragraph (Supplementary Reader — Black Buck) and answer the questions. [5 Marks]',
+          poolId: 'eng_19_23',
+          format: 'descriptive',
+          marks: 5,
+          topicHint: 'Supplementary Reader (Black Buck)',
+        },
+        {
+          slotKey: 'q24_28',
+          questionNumbers: [24, 25, 26, 27, 28],
+          label: 'Q. 24–28 (Non-Verbal Data)',
+          section: 'B',
+          subGroupHeading: 'Read the data and answer the questions. [5 Marks]',
+          poolId: 'eng_24_28',
+          format: 'descriptive',
+          marks: 5,
+          topicHint: 'Non-Verbal Data Comprehension',
+        },
+        {
+          slotKey: 'q29_32',
+          questionNumbers: [29, 30, 31, 32],
+          label: 'Q. 29–32 (Unseen Dialogue)',
+          section: 'B',
+          subGroupHeading: 'Read the dialogue / interview and answer the questions. [4 Marks]',
+          poolId: 'eng_29_32',
+          format: 'descriptive',
+          marks: 4,
+          topicHint: 'Unseen Dialogue / Interview',
+        },
+      ],
+    },
+    {
+      id: 'C',
+      title: 'SECTION – C',
+      marksBadge: '[15]',
+      instruction: 'Language Functions & Vocabulary (Q. 33 to 45)',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'Func. (1–3M)',
+      slots: [
+        {
+          slotKey: 'q33_35',
+          questionNumbers: [33, 34, 35],
+          label: 'Q. 33–35 (Functions Match)',
+          section: 'C',
+          subGroupHeading: 'Match the language functions with the sentences. [3 Marks]',
+          poolId: 'eng_33_35',
+          format: 'matching_table',
+          marks: 3,
+          topicHint: 'Language Functions Match',
+        },
+        ...makeSequentialSlots(
+          [36, 37, 38],
+          'C',
+          'mcq',
+          1,
+          () => 'eng_36_38',
+          'Choose the appropriate response to complete the conversation. [3 Marks]',
+          'Q.'
+        ),
+        ...makeSequentialSlots(
+          [39, 40, 41],
+          'C',
+          'mcq',
+          1,
+          () => 'eng_39_41',
+          'Complete the sentences choosing the correct option focusing on the function. [3 Marks]',
+          'Q.'
+        ),
+        {
+          slotKey: 'q42',
+          questionNumbers: [42],
+          label: 'Q. 42 (Vocab Paragraph)',
+          section: 'C',
+          subGroupHeading:
+            'Complete the paragraph filling in the blanks with appropriate words from the brackets. [3 Marks]',
+          poolId: 'eng_42',
+          format: 'descriptive',
+          marks: 3,
+          topicHint: 'Vocabulary Paragraph Fill Blanks',
+        },
+        ...makeSequentialSlots(
+          [43, 44, 45],
+          'C',
+          'one_word',
+          1,
+          () => 'eng_43_45',
+          'Find and write the word having the nearest meaning. [3 Marks]',
+          'Q.'
+        ),
+      ],
+    },
+    {
+      id: 'D',
+      title: 'SECTION – D',
+      marksBadge: '[15]',
+      instruction: 'Functional Grammar & Transformation (Q. 46 to 55)',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'Gram. (1–3M)',
+      slots: [
+        {
+          slotKey: 'q46',
+          questionNumbers: [46],
+          label: 'Q. 46 (Indirect Speech)',
+          section: 'D',
+          subGroupHeading:
+            'Read the dialogue and complete the indirect narration choosing from the brackets. [2 Marks]',
+          poolId: 'eng_46',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Indirect Speech',
+        },
+        ...makeSequentialSlots(
+          [47, 48, 49],
+          'D',
+          'one_word',
+          1,
+          () => 'eng_47_49',
+          'Join the sentences using the appropriate conjunction from the brackets. [3 Marks]',
+          'Q.'
+        ),
+        {
+          slotKey: 'q50',
+          questionNumbers: [50],
+          label: 'Q. 50 (Editing Paragraph)',
+          section: 'D',
+          subGroupHeading:
+            'Rewrite the paragraph filling in the blanks with appropriate words from the brackets. [3 Marks]',
+          poolId: 'eng_50',
+          format: 'descriptive',
+          marks: 3,
+          topicHint: 'Editing Paragraph',
+        },
+        ...makeSequentialSlots(
+          [51, 52],
+          'D',
+          'descriptive',
+          2,
+          () => 'eng_51_52',
+          'Do as directed. (2 Marks each) [4 Marks]',
+          'Q.'
+        ),
+        ...makeSequentialSlots(
+          [53, 54, 55],
+          'D',
+          'mcq',
+          1,
+          () => 'eng_53_55',
+          'Select the correct question to get the underlined words as the answer. [3 Marks]',
+          'Q.'
+        ),
+      ],
+    },
+    {
+      id: 'E',
+      title: 'SECTION – E',
+      marksBadge: '[16]',
+      instruction: 'Composition & Guided Writing (Q. 56 to 58)',
+      marksPerQuestion: 5,
+      customTabSubtitle: 'Writ. (5–6M)',
+      slots: [
+        {
+          slotKey: 'q56_1',
+          questionNumbers: [56],
+          label: 'Q. 56 (Paragraph - Option 1)',
+          section: 'E',
+          subGroupHeading:
+            'Write a paragraph in about 125 words on any ONE of the following using the given points. (Any 1 out of 3) [6 Marks]',
+          poolId: 'eng_56',
+          format: 'descriptive',
+          marks: 6,
+          choiceLabel: '(1)',
+          topicHint: 'Paragraph Writing (Option 1)',
+        },
+        {
+          slotKey: 'q56_2',
+          questionNumbers: [56],
+          label: 'Q. 56 (Paragraph - Option 2)',
+          section: 'E',
+          poolId: 'eng_56',
+          format: 'descriptive',
+          marks: 6,
+          choiceLabel: '(2)',
+          isOptionalAlternative: true,
+          topicHint: 'Paragraph Writing (Option 2)',
+        },
+        {
+          slotKey: 'q56_3',
+          questionNumbers: [56],
+          label: 'Q. 56 (Paragraph - Option 3)',
+          section: 'E',
+          poolId: 'eng_56',
+          format: 'descriptive',
+          marks: 6,
+          choiceLabel: '(3)',
+          isOptionalAlternative: true,
+          topicHint: 'Paragraph Writing (Option 3)',
+        },
+        {
+          slotKey: 'q57_email',
+          questionNumbers: [57],
+          label: 'Q. 57 (Informal E-mail)',
+          section: 'E',
+          subGroupHeading:
+            'Write any ONE of the following — Informal E-mail (Approx. 40 Words) OR Report Writing (Approx. 60 Words). [5 Marks]',
+          poolId: 'eng_57_email',
+          format: 'descriptive',
+          marks: 5,
+          topicHint: 'Informal E-mail Writing',
+        },
+        {
+          slotKey: 'q57_report',
+          questionNumbers: [57],
+          label: 'Q. 57 (OR - Report Writing)',
+          section: 'E',
+          poolId: 'eng_57_report',
+          format: 'descriptive',
+          marks: 5,
+          choiceLabel: 'OR',
+          isOptionalAlternative: true,
+          topicHint: 'Report Writing',
+        },
+        {
+          slotKey: 'q58',
+          questionNumbers: [58],
+          label: 'Q. 58 (Picture Description)',
+          section: 'E',
+          subGroupHeading: 'Describe the picture in about ten sentences. [5 Marks]',
+          poolId: 'eng_58',
+          format: 'descriptive',
+          marks: 5,
+          topicHint: 'Picture Description (with Illustration)',
         },
       ],
     },
@@ -683,6 +1106,7 @@ export const PAPER_BLUEPRINTS: Record<PaperSubjectId, PaperBlueprint> = {
   science: SCIENCE_BLUEPRINT,
   social_science: SOCIAL_BLUEPRINT,
   gujarati: GUJARATI_BLUEPRINT,
+  english: ENGLISH_BLUEPRINT,
 };
 
 export const PAPER_SUBJECT_LIST: PaperBlueprint[] = [
@@ -690,4 +1114,5 @@ export const PAPER_SUBJECT_LIST: PaperBlueprint[] = [
   SCIENCE_BLUEPRINT,
   SOCIAL_BLUEPRINT,
   GUJARATI_BLUEPRINT,
+  ENGLISH_BLUEPRINT,
 ];

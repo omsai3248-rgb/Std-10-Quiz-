@@ -9,7 +9,8 @@ export type RichNode =
   | { type: 'frac'; num: RichNode[]; den: RichNode[] }
   | { type: 'sqrt'; inner: RichNode[] }
   | { type: 'sup'; inner: RichNode[] }
-  | { type: 'sub'; inner: RichNode[] };
+  | { type: 'sub'; inner: RichNode[] }
+  | { type: 'underline'; inner: RichNode[] };
 
 export interface RichRunMetrics {
   widthPt: number;
@@ -89,6 +90,19 @@ export function parseRichNodes(raw: string): RichNode[] {
       continue;
     }
 
+    if (src.startsWith('<u>', i)) {
+      const closeIdx = src.indexOf('</u>', i + 3);
+      if (closeIdx !== -1) {
+        flush();
+        nodes.push({
+          type: 'underline',
+          inner: parseRichNodes(src.slice(i + 3, closeIdx)),
+        });
+        i = closeIdx + 4;
+        continue;
+      }
+    }
+
     if (src.startsWith('\\sqrt{', i)) {
       flush();
       const grp = readBracedGroup(src, i + 5);
@@ -132,11 +146,19 @@ export function parseRichNodes(raw: string): RichNode[] {
 
 const GUJARATI_RE = /[\u0A80-\u0AFF]/;
 const PURE_MATH_SEGMENT_RE = /^[0-9a-zA-Z.+\-−×÷±=<>≤≥≠≈∴∵⇒→⇌()[\]{}.,:;°%πθΣαβ∆∠∥⊥√·/'" ]+$/;
+const MATH_OPERATOR_RE = /[=−×÷±<>≤≥≠≈∴∵⇒→⇌πθΣαβ∆∠∥⊥√°]/;
+const ENGLISH_WORD_RE = /[a-zA-Z]{2,}/;
 
 function isPureMathText(value: string): boolean {
-  if (!value.trim()) return false;
-  if (GUJARATI_RE.test(value)) return false;
-  return PURE_MATH_SEGMENT_RE.test(value);
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (GUJARATI_RE.test(trimmed)) return false;
+  if (!PURE_MATH_SEGMENT_RE.test(trimmed)) return false;
+  // Ordinary English prose should render in Anek Gujarati (clean sans-serif), not math serif
+  if (ENGLISH_WORD_RE.test(trimmed) && !MATH_OPERATOR_RE.test(trimmed)) {
+    return false;
+  }
+  return true;
 }
 
 function setCanvasFont(
@@ -192,6 +214,15 @@ export function measureRichNodes(
         setCanvasFont(ctx, scale, sizePt, weight, run.isMath);
         widthPt += ctx.measureText(run.text).width / scale;
       }
+      continue;
+    }
+
+    if (node.type === 'underline') {
+      const boldW = weight < 700 ? 700 : weight;
+      const m = measureRichNodes(ctx, scale, node.inner, sizePt, boldW);
+      widthPt += m.widthPt;
+      ascentPt = Math.max(ascentPt, m.ascentPt);
+      descentPt = Math.max(descentPt, m.descentPt + 1.2);
       continue;
     }
 
@@ -269,6 +300,23 @@ export function drawRichNodes(
         ctx.fillText(run.text, curX * scale, baselineYPt * scale);
         curX += ctx.measureText(run.text).width / scale;
       }
+      continue;
+    }
+
+    if (node.type === 'underline') {
+      const boldW = weight < 700 ? 700 : weight;
+      const startX = curX;
+      const endX = drawRichNodes(ctx, scale, node.inner, curX, baselineYPt, sizePt, boldW, color);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(0.75, sizePt * 0.08) * scale;
+      ctx.beginPath();
+      const ulY = (baselineYPt + 1.5) * scale;
+      ctx.moveTo(startX * scale, ulY);
+      ctx.lineTo(endX * scale, ulY);
+      ctx.stroke();
+      ctx.restore();
+      curX = endX;
       continue;
     }
 
@@ -372,13 +420,20 @@ export function drawRichNodes(
 }
 
 // Split raw paragraph into atomic whitespace-separated word tokens WITHOUT breaking inside {...}
+// Also expands multi-word <u>...</u> spans into per-word <u>w</u> tokens so underlined phrases wrap cleanly across lines
 function splitEquationSafeWords(para: string): string[] {
+  const expanded = para.replace(/<u>([\s\S]*?)<\/u>/g, (_m, inner: string) =>
+    inner
+      .split(/(\s+)/)
+      .map((part) => (/^\s+$/.test(part) || !part ? part : `<u>${part}</u>`))
+      .join('')
+  );
   const words: string[] = [];
   let cur = '';
   let depth = 0;
 
-  for (let i = 0; i < para.length; i++) {
-    const ch = para[i];
+  for (let i = 0; i < expanded.length; i++) {
+    const ch = expanded[i];
     if (ch === '{') depth++;
     else if (ch === '}' && depth > 0) depth--;
 

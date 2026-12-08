@@ -190,6 +190,29 @@ export const PAPER_POOL_CHAPTER_MAP: Record<string, string> = {
   guj_54: 'લેખન : અહેવાલ લેખન (પ્રશ્ન 54)',
   guj_55: 'લેખન : સંક્ષેપ લેખન (પ્રશ્ન 55)',
   guj_56: 'લેખન : નિબંધ લેખન (પ્રશ્ન 56)',
+
+  // ===== English (Second Language - 16) =====
+  eng_1_10: 'Section A : Prose Comprehension (Units 1–10)',
+  eng_11: 'Section A : Short Note (Units 1–10)',
+  eng_12_15: 'Section A : True or False (Units 1–10)',
+  eng_16_18: 'Section B : Poem Comprehension (Poems 1–4)',
+  eng_19_23: 'Section B : Supplementary Reading (Blackbuck)',
+  eng_24_28: 'Section B : Data Interpretation (Non-Verbal)',
+  eng_29_32: 'Section B : Interview / Dialogue Comprehension',
+  eng_33_35: 'Section C : Language Functions (Matching)',
+  eng_36_38: 'Section C : Language Functions (Dialogue Response)',
+  eng_39_41: 'Section C : Language Functions (Complete Sentences)',
+  eng_42: 'Section C : Vocabulary (Paragraph Completion)',
+  eng_43_45: 'Section C : Vocabulary (Nearest Meaning)',
+  eng_46_47: 'Section D : Grammar (Indirect Speech)',
+  eng_48_50: 'Section D : Grammar (Conjunctions)',
+  eng_51: 'Section D : Grammar (Editing / Error Correction)',
+  eng_52: 'Section D : Grammar (Do as Directed)',
+  eng_53_55: 'Section D : Grammar (Wh-Questions)',
+  eng_56: 'Section E : Paragraph Writing',
+  eng_57_email: 'Section E : Email Writing',
+  eng_57_report: 'Section E : Report Writing',
+  eng_58: 'Section E : Picture Description',
 };
 
 export function getChapterNameForPool(poolId: string): string {
@@ -197,7 +220,7 @@ export function getChapterNameForPool(poolId: string): string {
 }
 
 export function getChapterOrderKey(chapterName: string): number {
-  const m = /(?:પ્રકરણ|પાઠ|કવિતા|પ્રશ્ન)\s+(\d+)/.exec(chapterName);
+  const m = /(?:પ્રકરણ|પાઠ|કવિતા|પ્રશ્ન|Unit|Poem)\s+(\d+)/i.exec(chapterName);
   return m ? Number(m[1]) : 999;
 }
 
@@ -209,7 +232,9 @@ export function getChaptersForSubject(subjectId: PaperSubjectId): string[] {
         ? 'sci_'
         : subjectId === 'gujarati'
           ? 'guj_'
-          : 'ss_';
+          : subjectId === 'english'
+            ? 'eng_'
+            : 'ss_';
   const unique = new Set<string>();
   for (const [poolId, ch] of Object.entries(PAPER_POOL_CHAPTER_MAP)) {
     if (poolId.startsWith(prefix) && ch) {

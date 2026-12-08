@@ -80,6 +80,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
       B: [],
       C: [],
       D: [],
+      E: [],
     };
     const seenPools = new Set<string>();
 
@@ -113,7 +114,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
   // Combine loaded catalog chapter names (e.g., per-chapter Gujarati prose/poetry) with blueprint fallback chapters
   const allChapters = useMemo(() => {
     const unique = new Set<string>();
-    for (const secId of ['A', 'B', 'C', 'D'] as const) {
+    for (const secId of ['A', 'B', 'C', 'D', 'E'] as const) {
       for (const entry of catalogBySection[secId]) {
         if (entry.chapterName) unique.add(entry.chapterName);
       }
@@ -140,6 +141,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
       B: { count: 0, marks: 0 },
       C: { count: 0, marks: 0 },
       D: { count: 0, marks: 0 },
+      E: { count: 0, marks: 0 },
     };
     for (const item of customItems) {
       totals[item.section].count += 1;
@@ -287,6 +289,36 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
         addFrom(gB23, remaining);
         addFrom(gD4, remaining);
       }
+    } else if (blueprint.subjectId === 'english') {
+      // English (SL - 16) blueprint: A (Prose), B (Poem/Data/Dialogue), C (Functions/Vocab), D (Grammar), E (Writing)
+      const eA1 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
+      const eA23 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks >= 2));
+      const eB = shuffle(filterByChapter(catalogBySection.B));
+      const eC1 = shuffle(filterByChapter(catalogBySection.C).filter((e) => e.marks === 1));
+      const eC3 = shuffle(filterByChapter(catalogBySection.C).filter((e) => e.marks >= 2));
+      const eD1 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks === 1));
+      const eD23 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks >= 2));
+      const eE = shuffle(filterByChapter(catalogBySection.E));
+
+      if (target >= 30) addFrom(eE, Math.max(1, Math.floor((target * 0.2) / 5)));
+      addFrom(eB, Math.max(1, Math.floor((target * 0.2) / 4)));
+      addFrom(eA23, Math.max(1, Math.floor((target * 0.2) / 2.5)));
+      addFrom(eD23, Math.max(1, Math.floor((target * 0.15) / 2.5)));
+      addFrom(eC3, target >= 35 ? 1 : 0);
+      addFrom(eC1, Math.max(2, Math.floor(target * 0.15)));
+      addFrom(eD1, Math.max(2, Math.floor(remaining / 2)));
+      addFrom(eA1, remaining);
+
+      if (remaining > 0) {
+        addFrom(eC1, remaining);
+        addFrom(eD1, remaining);
+        addFrom(eA1, remaining);
+        addFrom(eA23, remaining);
+        addFrom(eD23, remaining);
+        addFrom(eC3, remaining);
+        addFrom(eB, remaining);
+        addFrom(eE, remaining);
+      }
     } else {
       const poolA = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
       const poolB = shuffle(filterByChapter(catalogBySection.B));
@@ -398,8 +430,12 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
             </button>
           </div>
 
-          {/* Vibhag A, B, C, D Tabs */}
-          <div className="grid grid-cols-4 gap-1.5">
+          {/* Vibhag / Section A..E Tabs */}
+          <div
+            className={`grid gap-1.5 ${
+              blueprint.sections.length >= 5 ? 'grid-cols-5' : 'grid-cols-4'
+            }`}
+          >
             {blueprint.sections.map((sec) => {
               const active = activeSection === sec.id;
               const stats = sectionTotals[sec.id];
@@ -409,7 +445,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                   type="button"
                   data-testid={`custom_section_tab_${sec.id}`}
                   onClick={() => setActiveSection(sec.id)}
-                  className={`min-h-[44px] rounded-xl px-2 py-1.5 text-center border transition-all cursor-pointer ${
+                  className={`min-h-[44px] rounded-xl px-1.5 py-1.5 text-center border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] shadow-sm'
                       : stats.count > 0
@@ -417,12 +453,12 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                         : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
                   }`}
                 >
-                  <div className="text-xs font-extrabold leading-tight">
-                    વિભાગ {sec.id}
+                  <div className="text-[11px] sm:text-xs font-extrabold leading-tight">
+                    {blueprint.subjectId === 'english' ? `Sec ${sec.id}` : `વિભાગ ${sec.id}`}
                   </div>
                   <div className="text-[10px] font-bold opacity-90 tabular-nums">
                     {stats.count > 0
-                      ? `${stats.count} પ્રશ્ન (${stats.marks} ગુણ)`
+                      ? `${stats.count} (${stats.marks}M)`
                       : (sec.customTabSubtitle ?? `${sec.marksPerQuestion} ગુણ / પ્રશ્ન`)}
                   </div>
                 </button>
@@ -633,8 +669,10 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
 
                         {entry.question.subItems && entry.question.subItems.length > 0 && (
                           <div className="text-xs text-[#334155] dark:text-[#CBD5E1] space-y-0.5 pl-2">
-                            {entry.question.subItems.slice(0, 4).map((sub, sIdx) => (
-                              <div key={sIdx}>{sub}</div>
+                            {entry.question.subItems.map((sub, sIdx) => (
+                              <div key={sIdx}>
+                                <MathFormattedText text={sub} />
+                              </div>
                             ))}
                           </div>
                         )}
@@ -660,6 +698,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
             <div className="text-[10px] sm:text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] truncate">
               A:{sectionTotals.A.marks} • B:{sectionTotals.B.marks} • C:{sectionTotals.C.marks} • D:
               {sectionTotals.D.marks}
+              {blueprint.sections.some((s) => s.id === 'E') ? ` • E:${sectionTotals.E.marks}` : ''}
             </div>
           </div>
 

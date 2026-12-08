@@ -1,6 +1,6 @@
-export type PaperSubjectId = 'maths' | 'science' | 'social_science' | 'gujarati';
+export type PaperSubjectId = 'maths' | 'science' | 'social_science' | 'gujarati' | 'english';
 
-export type PaperSectionId = 'A' | 'B' | 'C' | 'D';
+export type PaperSectionId = 'A' | 'B' | 'C' | 'D' | 'E';
 
 export type PaperQuestionFormat =
   | 'mcq'
@@ -71,7 +71,7 @@ export interface PaperSlotSpec {
   questionNumbers: number[];
   /** Label shown in selector e.g. "પ્રશ્ન 1" or "પ્રશ્ન 1 થી 5 (જોડકાં)" */
   label: string;
-  /** Section A / B / C / D */
+  /** Section A / B / C / D / E */
   section: PaperSectionId;
   /** Sub-group instruction heading printed before the first slot of this sub-group */
   subGroupHeading?: string;
@@ -83,6 +83,10 @@ export interface PaperSlotSpec {
   marks: number;
   /** Short chapter/topic hint shown in selector */
   topicHint?: string;
+  /** Optional choice separator/marker printed before or as prefix of this slot (e.g., 'અથવા', 'OR', '(1)', '(2)', '(3)') */
+  choiceLabel?: string;
+  /** True when this slot is an alternative option for the same question number so marks aren't double-counted */
+  isOptionalAlternative?: boolean;
 }
 
 export interface PaperSectionSpec {

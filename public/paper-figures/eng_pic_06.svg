@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 240" width="420" height="240">
+  <rect width="420" height="240" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+  <!-- Sky & Clouds -->
+  <circle cx="378" cy="30" r="14" fill="none" stroke="#111111" stroke-width="1.4"/>
+  <g stroke="#111111" stroke-width="1.1">
+    <line x1="378" y1="10" x2="378" y2="14"/><line x1="378" y1="46" x2="378" y2="50"/>
+    <line x1="358" y1="30" x2="362" y2="30"/><line x1="394" y1="30" x2="398" y2="30"/>
+    <line x1="364" y1="16" x2="367" y2="19"/><line x1="389" y1="41" x2="392" y2="44"/>
+  </g>
+  <path d="M55,34 Q63,22 76,26 Q86,18 98,27 Q108,27 108,36 Q108,43 96,43 L60,43 Q50,43 55,34 Z" fill="none" stroke="#111111" stroke-width="1.2"/>
+  <path d="M235,28 Q243,19 255,22 Q265,16 274,24 Q282,25 282,32 Q282,38 272,38 L240,38 Q232,38 235,28 Z" fill="none" stroke="#111111" stroke-width="1.2"/>
+
+  <!-- Park Fence & Trees background -->
+  <line x1="8" y1="106" x2="412" y2="106" stroke="#111111" stroke-width="1.1"/>
+  <line x1="8" y1="96" x2="412" y2="96" stroke="#111111" stroke-width="0.9"/>
+  <g stroke="#111111" stroke-width="0.9">
+    <line x1="25" y1="92" x2="25" y2="106"/><line x1="45" y1="92" x2="45" y2="106"/>
+    <line x1="65" y1="92" x2="65" y2="106"/><line x1="150" y1="92" x2="150" y2="106"/>
+    <line x1="170" y1="92" x2="170" y2="106"/><line x1="265" y1="92" x2="265" y2="106"/>
+    <line x1="285" y1="92" x2="285" y2="106"/><line x1="385" y1="92" x2="385" y2="106"/>
+  </g>
+
+  <!-- Trees -->
+  <g fill="#ffffff" stroke="#111111" stroke-width="1.4">
+    <rect x="26" y="74" width="8" height="32"/>
+    <circle cx="30" cy="64" r="16"/><circle cx="19" cy="70" r="11"/><circle cx="42" cy="70" r="11"/>
+    <rect x="332" y="72" width="9" height="34"/>
+    <circle cx="336" cy="60" r="17"/><circle cx="323" cy="68" r="12"/><circle cx="349" cy="68" r="12"/>
+  </g>
+
+  <!-- Slide (left) -->
+  <g stroke="#111111" stroke-width="1.5" fill="none">
+    <line x1="62" y1="138" x2="72" y2="92"/>
+    <line x1="72" y1="138" x2="78" y2="92"/>
+    <line x1="65" y1="126" x2="74" y2="126"/><line x1="67" y1="114" x2="76" y2="114"/><line x1="69" y1="103" x2="77" y2="103"/>
+    <path d="M78,92 Q100,122 126,136" stroke-width="2.2"/>
+    <line x1="78" y1="92" x2="78" y2="138"/>
+    <!-- Child sliding -->
+    <circle cx="96" cy="106" r="4.5" fill="#ffffff"/>
+    <line x1="96" y1="111" x2="102" y2="120"/>
+    <line x1="102" y1="120" x2="112" y2="124"/>
+  </g>
+
+  <!-- Swing set (center-left) -->
+  <g stroke="#111111" stroke-width="1.5" fill="none">
+    <line x1="145" y1="86" x2="195" y2="86" stroke-width="2"/>
+    <line x1="145" y1="86" x2="138" y2="136"/><line x1="145" y1="86" x2="152" y2="136"/>
+    <line x1="195" y1="86" x2="188" y2="136"/><line x1="195" y1="86" x2="202" y2="136"/>
+    <line x1="164" y1="86" x2="160" y2="118"/><line x1="176" y1="86" x2="172" y2="118"/>
+    <line x1="158" y1="118" x2="174" y2="118" stroke-width="2.2"/>
+    <!-- Child on swing -->
+    <circle cx="167" cy="105" r="4.5" fill="#ffffff"/>
+    <line x1="167" y1="110" x2="166" y2="118"/>
+    <line x1="166" y1="118" x2="158" y2="125"/>
+  </g>
+
+  <!-- See-saw (center) -->
+  <g stroke="#111111" stroke-width="1.5" fill="none">
+    <polygon points="222,146 232,130 242,146" fill="#ffffff"/>
+    <line x1="198" y1="138" x2="266" y2="122" stroke-width="2.2"/>
+    <circle cx="204" cy="126" r="4.5" fill="#ffffff"/>
+    <line x1="204" y1="131" x2="204" y2="137"/>
+    <circle cx="260" cy="111" r="4.5" fill="#ffffff"/>
+    <line x1="260" y1="116" x2="260" y2="123"/>
+  </g>
+
+  <!-- Pond with Boat (right middle) -->
+  <ellipse cx="348" cy="150" rx="54" ry="22" fill="#f3f4f6" stroke="#111111" stroke-width="1.4"/>
+  <path d="M312,155 Q332,151 350,155 M356,158 Q372,154 388,158" stroke="#111111" stroke-width="0.9" fill="none"/>
+  <path d="M326,144 L368,144 L360,154 L334,154 Z" fill="#ffffff" stroke="#111111" stroke-width="1.4"/>
+  <circle cx="344" cy="135" r="4" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+  <line x1="344" y1="139" x2="344" y2="144" stroke="#111111" stroke-width="1.3"/>
+  <line x1="344" y1="141" x2="356" y2="151" stroke="#111111" stroke-width="1.2"/>
+
+  <!-- Children playing football (bottom-left) -->
+  <g stroke="#111111" stroke-width="1.5" fill="none">
+    <!-- Boy 1 kicking -->
+    <circle cx="52" cy="176" r="5" fill="#ffffff"/>
+    <line x1="52" y1="181" x2="52" y2="198"/>
+    <line x1="52" y1="186" x2="43" y2="193"/><line x1="52" y1="186" x2="62" y2="192"/>
+    <line x1="52" y1="198" x2="46" y2="214"/><line x1="52" y1="198" x2="64" y2="210"/>
+    <!-- Football -->
+    <circle cx="78" cy="211" r="6" fill="#ffffff"/>
+    <path d="M75,208 L81,208 L83,212 L78,215 L73,212 Z" fill="#111111"/>
+    <!-- Boy 2 running -->
+    <circle cx="106" cy="176" r="5" fill="#ffffff"/>
+    <line x1="106" y1="181" x2="106" y2="198"/>
+    <line x1="106" y1="186" x2="96" y2="192"/><line x1="106" y1="186" x2="115" y2="192"/>
+    <line x1="106" y1="198" x2="98" y2="213"/><line x1="106" y1="198" x2="114" y2="214"/>
+  </g>
+
+  <!-- Girl skipping rope (bottom-center) -->
+  <g stroke="#111111" stroke-width="1.4" fill="none">
+    <circle cx="162" cy="178" r="5" fill="#ffffff"/>
+    <polygon points="156,198 168,198 162,183" fill="#ffffff"/>
+    <line x1="158" y1="198" x2="156" y2="212"/><line x1="166" y1="198" x2="168" y2="212"/>
+    <line x1="159" y1="188" x2="148" y2="193"/><line x1="165" y1="188" x2="176" y2="193"/>
+    <path d="M148,193 Q162,155 176,193" stroke-dasharray="3,2"/>
+  </g>
+
+  <!-- Man relaxing on park bench (bottom center-right) -->
+  <g stroke="#111111" stroke-width="1.5" fill="none">
+    <rect x="206" y="188" width="54" height="8" fill="#ffffff"/>
+    <rect x="206" y="198" width="54" height="5" fill="#ffffff"/>
+    <line x1="210" y1="203" x2="210" y2="218"/><line x1="256" y1="203" x2="256" y2="218"/>
+    <circle cx="226" cy="178" r="5" fill="#ffffff"/>
+    <line x1="226" y1="183" x2="226" y2="198"/>
+    <line x1="226" y1="198" x2="236" y2="206"/><line x1="236" y1="206" x2="236" y2="216"/>
+    <!-- Newspaper -->
+    <rect x="233" y="182" width="14" height="11" fill="#ffffff"/>
+  </g>
+
+  <!-- Ice-cream cart (bottom right) -->
+  <g stroke="#111111" stroke-width="1.4" fill="none">
+    <rect x="302" y="194" width="44" height="20" fill="#ffffff"/>
+    <line x1="324" y1="194" x2="324" y2="174"/>
+    <path d="M298,176 Q324,160 350,176 Z" fill="#f3f4f6"/>
+    <circle cx="312" cy="218" r="6" fill="#ffffff"/><circle cx="336" cy="218" r="6" fill="#ffffff"/>
+    <text x="324" y="207" font-family="sans-serif" font-size="7" font-weight="bold" text-anchor="middle" fill="#111111" stroke="none">ICE CREAM</text>
+    <!-- Vendor -->
+    <circle cx="362" cy="186" r="5" fill="#ffffff"/>
+    <line x1="362" y1="191" x2="362" y2="208"/>
+    <line x1="362" y1="196" x2="348" y2="198"/>
+    <line x1="362" y1="208" x2="357" y2="222"/><line x1="362" y1="208" x2="367" y2="222"/>
+  </g>
+
+  <!-- Caption bar -->
+  <text x="210" y="234" font-family="sans-serif" font-size="9" font-weight="bold" text-anchor="middle" fill="#111111">A Lively Public Park / Playground</text>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 240" width="420" height="240">
+  <rect width="420" height="240" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+  <line x1="0" y1="196" x2="420" y2="196" stroke="#1e293b" stroke-width="1.5"/>
+  <!-- Stairs on left with a man coming down -->
+  <g stroke="#1e293b" stroke-width="1.6" fill="#f1f5f9">
+    <polygon points="10,48 36,48 36,74 58,74 58,100 80,100 80,126 102,126 102,152 122,152 122,196 10,196"/>
+  </g>
+  <!-- Man coming down stairs -->
+  <g stroke="#1e293b" stroke-width="1.7" fill="#ffffff">
+    <circle cx="52" cy="40" r="8"/><line x1="52" y1="48" x2="52" y2="78"/>
+    <line x1="52" y1="56" x2="66" y2="66"/><line x1="52" y1="78" x2="46" y2="96"/><line x1="52" y1="78" x2="62" y2="98"/>
+  </g>
+  <!-- Framed photo on wall -->
+  <g stroke="#1e293b" stroke-width="1.5" fill="#ffffff">
+    <rect x="168" y="28" width="46" height="36" fill="#f8fafc"/>
+    <circle cx="191" cy="42" r="5"/><path d="M180 58 Q191 48 202 58" fill="none"/>
+  </g>
+  <!-- Study desk with lamp, telephone, open drawer -->
+  <g stroke="#1e293b" stroke-width="1.6" fill="#ffffff">
+    <rect x="148" y="132" width="128" height="10" fill="#e2e8f0"/>
+    <rect x="154" y="142" width="48" height="54" fill="#f8fafc"/>
+    <rect x="162" y="150" width="44" height="16" fill="#ffffff"/>
+    <circle cx="184" cy="158" r="2" fill="#1e293b"/>
+    <line x1="268" y1="142" x2="268" y2="196"/>
+    <!-- Desk lamp -->
+    <line x1="176" y1="132" x2="176" y2="108"/><polygon points="164,108 188,108 182,94 170,94" fill="#e2e8f0"/>
+    <!-- Telephone -->
+    <rect x="206" y="120" width="22" height="12" rx="2" fill="#cbd5e1"/><path d="M203 118 Q217 110 231 118" fill="none" stroke-width="2.2"/>
+  </g>
+  <!-- Cat jumping onto desk -->
+  <g stroke="#1e293b" stroke-width="1.6" fill="#e2e8f0">
+    <ellipse cx="256" cy="116" rx="14" ry="7"/><circle cx="242" cy="111" r="5.5"/>
+    <path d="M270 114 Q282 104 278 118" fill="none"/>
+    <line x1="246" y1="122" x2="242" y2="132"/><line x1="262" y1="122" x2="268" y2="132"/>
+  </g>
+  <!-- Curtained window with burglar climbing through with a bag -->
+  <g stroke="#1e293b" stroke-width="1.6">
+    <rect x="304" y="44" width="96" height="96" fill="#f1f5f9"/>
+    <path d="M304 44 Q320 92 310 140 L304 140 Z" fill="#cbd5e1"/>
+    <path d="M400 44 Q384 92 394 140 L400 140 Z" fill="#cbd5e1"/>
+    <!-- Person climbing window -->
+    <circle cx="344" cy="76" r="8" fill="#1e293b"/>
+    <line x1="344" y1="84" x2="340" y2="118" stroke-width="2.2"/>
+    <line x1="342" y1="94" x2="322" y2="108" stroke-width="2"/>
+    <line x1="340" y1="118" x2="328" y2="146" stroke-width="2"/>
+    <line x1="340" y1="118" x2="362" y2="132" stroke-width="2"/>
+    <!-- Sack / Bag -->
+    <ellipse cx="364" cy="100" rx="14" ry="18" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+  </g>
+</svg>

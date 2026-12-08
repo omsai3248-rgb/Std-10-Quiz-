@@ -35,6 +35,7 @@ const SUBJECT_BADGE: Record<PaperSubjectId, string> = {
   science: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-200',
   social_science: 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200',
   gujarati: 'bg-rose-100 text-rose-900 dark:bg-rose-950/80 dark:text-rose-200',
+  english: 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/80 dark:text-cyan-200',
 };
 
 function formatDateGu(iso: string, fallbackMs: number): string {
@@ -91,6 +92,7 @@ export const PaperSavedList: React.FC<PaperSavedListProps> = ({
               { id: 'science', label: 'વિજ્ઞાન' },
               { id: 'social_science', label: 'સામાજિક વિજ્ઞાન' },
               { id: 'gujarati', label: 'ગુજરાતી' },
+              { id: 'english', label: 'English' },
             ] as const
           ).map((tab) => {
             const active = subjectFilter === tab.id;

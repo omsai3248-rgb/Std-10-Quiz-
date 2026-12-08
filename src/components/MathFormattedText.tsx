@@ -47,6 +47,12 @@ function renderRichNodesReact(nodes: RichNode[], keyPrefix: string): React.React
             </span>
           </span>
         );
+      case 'underline':
+        return (
+          <span key={key} className="font-bold underline decoration-2 underline-offset-2">
+            {renderRichNodesReact(node.inner, `${key}_u`)}
+          </span>
+        );
     }
   });
 }

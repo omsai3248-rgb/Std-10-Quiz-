@@ -91,7 +91,7 @@ export interface ResolvedPaperPlan {
   sections: ResolvedRenderSection[];
 }
 
-const SECTION_ORDER: PaperSectionId[] = ['A', 'B', 'C', 'D'];
+const SECTION_ORDER: PaperSectionId[] = ['A', 'B', 'C', 'D', 'E'];
 
 const CUSTOM_SUBGROUP_HEADINGS: Partial<Record<PaperQuestionFormat, string>> = {
   matching_table: '• યોગ્ય જોડકાં જોડો :',
@@ -106,6 +106,7 @@ const CUSTOM_SECTION_TITLES: Record<PaperSectionId, string> = {
   B: 'વિભાગ – B',
   C: 'વિભાગ – C',
   D: 'વિભાગ – D',
+  E: 'વિભાગ – E',
 };
 
 function getCustomSectionInstruction(
@@ -113,6 +114,20 @@ function getCustomSectionInstruction(
   sectionMarks: number,
   subjectId?: PaperBlueprint['subjectId']
 ): string {
+  if (subjectId === 'english') {
+    switch (sectionId) {
+      case 'A':
+        return `Prose Comprehension, Short Note & True / False. (Total ${sectionMarks} Marks)`;
+      case 'B':
+        return `Poem, Supplementary Reading, Data & Dialogue Comprehension. (Total ${sectionMarks} Marks)`;
+      case 'C':
+        return `Language Functions & Vocabulary. (Total ${sectionMarks} Marks)`;
+      case 'D':
+        return `Grammar — Indirect Speech, Conjunctions, Editing, Do as Directed & Wh-Questions. (Total ${sectionMarks} Marks)`;
+      case 'E':
+        return `Writing — Paragraph, Email / Report & Picture Description. (Total ${sectionMarks} Marks)`;
+    }
+  }
   if (subjectId === 'gujarati') {
     switch (sectionId) {
       case 'A':
@@ -122,6 +137,7 @@ function getCustomSectionInstruction(
       case 'C':
         return `વ્યાકરણ વિભાગ : નીચે આપેલા વ્યાકરણના પ્રશ્નોના માગ્યા મુજબ ઉત્તર લખો. (દરેકનો 1 ગુણ • કુલ ${sectionMarks} ગુણ)`;
       case 'D':
+      case 'E':
         return `લેખન વિભાગ : નીચે આપેલા લેખન વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
     }
   }
@@ -133,6 +149,7 @@ function getCustomSectionInstruction(
     case 'C':
       return `નીચે આપેલા પ્રશ્નોના માગ્યા મુજબ જવાબ આપો. (દરેકના 3 ગુણ • કુલ ${sectionMarks} ગુણ)`;
     case 'D':
+    case 'E':
       return `નીચે આપેલા પ્રશ્નોના સવિસ્તાર જવાબ આપો. (દરેકના 4 ગુણ • કુલ ${sectionMarks} ગુણ)`;
   }
 }
@@ -156,7 +173,9 @@ export function resolvePaperLayout(
           question,
           subGroupHeading: slot.subGroupHeading,
         });
-        secMarks += slot.marks;
+        if (!slot.isOptionalAlternative) {
+          secMarks += slot.marks;
+        }
       }
       return {
         id: section.id,
@@ -224,7 +243,9 @@ export function resolvePaperLayout(
         question.matchingTable &&
         question.matchingTable.leftItems.length > 0
           ? question.matchingTable.leftItems.length
-          : 1;
+          : item.poolId.startsWith('eng_') && question.subItems && question.subItems.length > 1
+            ? question.subItems.length
+            : 1;
 
       const questionNumbers = Array.from({ length: span }, (_, i) => runningQNum + i);
       runningQNum += span;
@@ -235,7 +256,7 @@ export function resolvePaperLayout(
 
       const bpPoolSlot = bpSec?.slots.find((sl) => sl.poolId === item.poolId);
       const subGroupHeading =
-        blueprint.subjectId === 'gujarati'
+        blueprint.subjectId === 'gujarati' || blueprint.subjectId === 'english'
           ? item.subGroupHeading ??
             bpPoolSlot?.subGroupHeading ??
             (bpPoolSlot?.topicHint ? `• ${bpPoolSlot.topicHint} :` : undefined)
@@ -247,9 +268,13 @@ export function resolvePaperLayout(
         slotKey: `custom_${sectionId}_${idx}_${item.questionId}`,
         questionNumbers,
         label:
-          questionNumbers.length === 1
-            ? `પ્રશ્ન ${questionNumbers[0]}`
-            : `પ્રશ્ન ${questionNumbers[0]} થી ${questionNumbers[questionNumbers.length - 1]}`,
+          blueprint.subjectId === 'english'
+            ? questionNumbers.length === 1
+              ? `Q. ${questionNumbers[0]}`
+              : `Q. ${questionNumbers[0]} to ${questionNumbers[questionNumbers.length - 1]}`
+            : questionNumbers.length === 1
+              ? `પ્રશ્ન ${questionNumbers[0]}`
+              : `પ્રશ્ન ${questionNumbers[0]} થી ${questionNumbers[questionNumbers.length - 1]}`,
         section: sectionId,
         subGroupHeading,
         poolId: item.poolId,
@@ -279,11 +304,18 @@ export function resolvePaperLayout(
   }
 
   const questionCount = Math.max(0, runningQNum - 1);
-  const generalInstructions = [
-    `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
-    `(2) બધા જ પ્રશ્નોના જવાબ સ્પષ્ટ અને સુવાચ્ય અક્ષરે લખો.`,
-    `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
-  ];
+  const generalInstructions =
+    blueprint.subjectId === 'english'
+      ? [
+          `(1) This question paper contains ${questionCount} questions carrying a total of ${totalMarks} marks.`,
+          `(2) Write clear, neat, and complete answers as directed in each section.`,
+          `(3) Figures to the right indicate full marks for each section.`,
+        ]
+      : [
+          `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
+          `(2) બધા જ પ્રશ્નોના જવાબ સ્પષ્ટ અને સુવાચ્ય અક્ષરે લખો.`,
+          `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
+        ];
 
   return {
     mode: 'custom_marks',
@@ -650,7 +682,7 @@ interface ParsedAnswerParagraph {
 }
 
 const HEADING_LINE_RE =
-  /^(?:ઉકેલ(?:\s*\([^)]+\))?|પક્ષ|સાધ્ય|સાબિતી|જવાબ|નોંધ|નિષ્કર્ષ|વ્યાખ્યા|હેતુ|સાધનો અને પદાર્થો|પદ્ધતિ|અવલોકન|નિર્ણય|તફાવત)\s*[:：]/;
+  /^(?:ઉકેલ(?:\s*\([^)]+\))?|પક્ષ|સાધ્ય|સાબિતી|જવાબ|નોંધ|નિષ્કર્ષ|વ્યાખ્યા|હેતુ|સાધનો અને પદાર્થો|પદ્ધતિ|અવલોકન|નિર્ણય|તફાવત|From|To|Subject|Date|Note|Moral|Title|Heading|Conclusion)\s*[:：]/;
 
 function classifyAnswerLine(rawLine: string): ParsedAnswerParagraph {
   const trimmed = rawLine.trim();
@@ -791,15 +823,29 @@ class A4CanvasPager {
     resolvedMarks: number
   ): void {
     const ctx = this.ctx;
+    const isEnglish = blueprint.subjectId === 'english';
     const schoolName =
       metadata.schoolName.trim() ||
-      'ગુજરાત માધ્યમિક અને ઉચ્ચતર માધ્યમિક શિક્ષણ બોર્ડ, ગાંધીનગર';
+      (isEnglish
+        ? 'Gujarat Secondary and Higher Secondary Education Board, Gandhinagar'
+        : 'ગુજરાત માધ્યમિક અને ઉચ્ચતર માધ્યમિક શિક્ષણ બોર્ડ, ગાંધીનગર');
     const examName =
-      metadata.examName.trim() || `વાર્ષિક / પ્રિલિમ પરીક્ષા — ${blueprint.standardLabel}`;
-    const subjectLine = `વિષય : ${formatSubjectDisplayTitle(blueprint)}`;
-    const dateLine = `તારીખ : ${formatDateDisplay(metadata.examDate)}`;
-    const timeLine = `સમય : ${metadata.examTime.trim() || blueprint.defaultTime}`;
-    const marksLine = `કુલ ગુણ : ${resolvedMarks}`;
+      metadata.examName.trim() ||
+      (isEnglish
+        ? `Annual / Prelim Examination — ${blueprint.standardLabel}`
+        : `વાર્ષિક / પ્રિલિમ પરીક્ષા — ${blueprint.standardLabel}`);
+    const subjectLine = isEnglish
+      ? `Subject : ${formatSubjectDisplayTitle(blueprint)}`
+      : `વિષય : ${formatSubjectDisplayTitle(blueprint)}`;
+    const dateLine = isEnglish
+      ? `Date : ${formatDateDisplay(metadata.examDate)}`
+      : `તારીખ : ${formatDateDisplay(metadata.examDate)}`;
+    const timeLine = isEnglish
+      ? `Time : ${metadata.examTime.trim() || blueprint.defaultTime}`
+      : `સમય : ${metadata.examTime.trim() || blueprint.defaultTime}`;
+    const marksLine = isEnglish
+      ? `Total Marks : ${resolvedMarks}`
+      : `કુલ ગુણ : ${resolvedMarks}`;
 
     const schoolLines = wrapRichParagraph(ctx, this.scale, schoolName, FULL_CONTENT_W - 18, FULL_CONTENT_W - 18, 12.5, 15.5, 700);
     const examLines = wrapRichParagraph(ctx, this.scale, examName, FULL_CONTENT_W - 18, FULL_CONTENT_W - 18, 11, 14.2, 700);
@@ -855,7 +901,7 @@ class A4CanvasPager {
   }
 
   // Full-width compact General Instructions box on Page 1
-  drawGeneralInstructions(instructions: string[]): void {
+  drawGeneralInstructions(instructions: string[], isEnglish = false): void {
     if (instructions.length === 0) return;
     const ctx = this.ctx;
     const instPt = 9.5;
@@ -879,7 +925,14 @@ class A4CanvasPager {
     ctx.strokeRect(this.pt(MARGIN_X), this.pt(boxTop), this.pt(FULL_CONTENT_W), this.pt(boxH));
 
     let cy = boxTop + 4;
-    this.drawPlainTextLine('સૂચનાઓ :', MARGIN_X + 7, cy, instPt, 700, '#0F172A');
+    this.drawPlainTextLine(
+      isEnglish ? 'Instructions :' : 'સૂચનાઓ :',
+      MARGIN_X + 7,
+      cy,
+      instPt,
+      700,
+      '#0F172A'
+    );
     cy += instLineH;
 
     for (const lines of wrappedBullets) {
@@ -959,22 +1012,51 @@ class A4CanvasPager {
     this.trackY();
   }
 
+  private drawChoiceSeparator(label: string, color = '#0F172A'): void {
+    this.ensureSpace(28);
+    this.y += 1;
+    this.drawPlainTextLine(
+      `— ${label} —`,
+      this.colX + this.colW / 2,
+      this.y,
+      10,
+      700,
+      color,
+      'center'
+    );
+    this.y += 13;
+    this.trackY();
+  }
+
   drawSlotQuestion(
     slot: PaperSlotSpec,
     question: PaperQuestionItem,
     showYearTags: boolean,
     figureImages?: Map<string, HTMLImageElement>
   ): void {
+    const isOrChoice = slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા';
+    if (isOrChoice && slot.choiceLabel) {
+      this.drawChoiceSeparator(slot.choiceLabel);
+    }
+
     const measureCtx = this.ctx;
     const qPt = BODY_PT;
     const qLineH = BODY_LINE_H;
-    const prefix = formatSlotNumberLabel(slot);
+    const prefix = isOrChoice
+      ? ''
+      : slot.choiceLabel && slot.isOptionalAlternative
+        ? slot.choiceLabel
+        : formatSlotNumberLabel(slot);
     setFontScaled(measureCtx, this.scale, qPt, 700);
-    const prefixW = measureCtx.measureText(prefix).width / this.scale;
+    const prefixW = prefix ? measureCtx.measureText(prefix).width / this.scale : 0;
     const indentPt = Math.max(19, Math.ceil(prefixW + 4));
     const textW = this.colW - indentPt;
 
-    const promptText = formatQuestionPrompt(slot, question, showYearTags);
+    const rawPromptText = formatQuestionPrompt(slot, question, showYearTags);
+    const promptText =
+      slot.choiceLabel && !isOrChoice && !slot.isOptionalAlternative
+        ? `${slot.choiceLabel} ${rawPromptText}`
+        : rawPromptText;
     const promptParagraphs = promptText
       .replace(/\r\n/g, '\n')
       .split('\n')
@@ -1044,9 +1126,18 @@ class A4CanvasPager {
 
     let subItemTwoCol = false;
     let subItemLines: MeasuredRichLine[][] = [];
-    if (question.subItems && question.subItems.length > 0) {
+    const resolvedSubItems =
+      question.subItems && question.subItems.length > 0
+        ? slot.questionNumbers.length > 1 && question.subItems.length === slot.questionNumbers.length
+          ? question.subItems.map((s, idx) =>
+              s.replace(/^\d+\.\s*/, `${slot.questionNumbers[idx]}. `)
+            )
+          : question.subItems
+        : [];
+
+    if (resolvedSubItems.length > 0) {
       const halfW = (textW - 8) / 2;
-      const singleSubMetrics = question.subItems.map((s) => {
+      const singleSubMetrics = resolvedSubItems.map((s) => {
         const nodes = parseRichNodes(s);
         const m = measureRichNodes(measureCtx, this.scale, nodes, qPt, 400);
         return {
@@ -1061,8 +1152,9 @@ class A4CanvasPager {
         };
       });
       const canTwoCol =
-        question.subItems.length >= 2 &&
-        question.subItems.length <= 6 &&
+        !slot.poolId.startsWith('eng_') &&
+        resolvedSubItems.length >= 2 &&
+        resolvedSubItems.length <= 6 &&
         singleSubMetrics.every((m) => m.w <= halfW);
 
       if (canTwoCol) {
@@ -1075,7 +1167,7 @@ class A4CanvasPager {
         }
         blockH += 1.5;
       } else {
-        subItemLines = question.subItems.map((s) =>
+        subItemLines = resolvedSubItems.map((s) =>
           wrapRichParagraph(measureCtx, this.scale, s, textW - 4, textW - 4, qPt, qLineH, 400)
         );
         blockH += subItemLines.reduce((acc, ls) => acc + ls.reduce((a, l) => a + l.heightPt, 0), 0) + 1.5;
@@ -1114,27 +1206,29 @@ class A4CanvasPager {
     this.ensureSpace(Math.min(minStartSpace, MAX_CONTENT_Y - MARGIN_TOP));
 
     // Draw question number prefix aligned to baseline of line 1 on active column/page
-    const firstLine = promptLines[0];
-    const prefixNode = parseRichNodes(prefix);
-    const prefixBaselineOffset = firstLine
-      ? Math.max(0, (firstLine.heightPt - (firstLine.ascentPt + firstLine.descentPt)) * 0.45) + firstLine.ascentPt
-      : qPt * 0.84;
-    drawMeasuredRichLine(
-      this.ctx,
-      this.scale,
-      {
-        nodes: prefixNode,
-        widthPt: prefixW,
-        ascentPt: prefixBaselineOffset,
-        descentPt: qPt * 0.25,
-        heightPt: firstLine?.heightPt ?? qLineH,
-      },
-      this.colX,
-      this.y,
-      qPt,
-      700,
-      '#0F172A'
-    );
+    if (prefix) {
+      const firstLine = promptLines[0];
+      const prefixNode = parseRichNodes(prefix);
+      const prefixBaselineOffset = firstLine
+        ? Math.max(0, (firstLine.heightPt - (firstLine.ascentPt + firstLine.descentPt)) * 0.45) + firstLine.ascentPt
+        : qPt * 0.84;
+      drawMeasuredRichLine(
+        this.ctx,
+        this.scale,
+        {
+          nodes: prefixNode,
+          widthPt: prefixW,
+          ascentPt: prefixBaselineOffset,
+          descentPt: qPt * 0.25,
+          heightPt: firstLine?.heightPt ?? qLineH,
+        },
+        this.colX,
+        this.y,
+        qPt,
+        700,
+        '#0F172A'
+      );
+    }
 
     // Draw prompt lines flowing seamlessly across columns/pages
     for (let li = 0; li < promptLines.length; li++) {
@@ -1441,8 +1535,11 @@ class A4CanvasPager {
   ): void {
     this.newPage();
     const ctx = this.ctx;
-    const title = 'ઉત્તરવહી (ANSWER KEY)';
-    const subLine = `${formatSubjectDisplayTitle(blueprint)}${metadata.examName.trim() ? ` • ${metadata.examName.trim()}` : ''} • કુલ ગુણ : ${resolvedMarks}`;
+    const isEnglish = blueprint.subjectId === 'english';
+    const title = isEnglish ? 'ANSWER KEY' : 'ઉત્તરવહી (ANSWER KEY)';
+    const subLine = isEnglish
+      ? `${formatSubjectDisplayTitle(blueprint)}${metadata.examName.trim() ? ` • ${metadata.examName.trim()}` : ''} • Total Marks : ${resolvedMarks}`
+      : `${formatSubjectDisplayTitle(blueprint)}${metadata.examName.trim() ? ` • ${metadata.examName.trim()}` : ''} • કુલ ગુણ : ${resolvedMarks}`;
 
     const boxTop = this.y;
     const boxH = 38;
@@ -1458,7 +1555,7 @@ class A4CanvasPager {
     this.beginColumnsBelowCurrentY();
   }
 
-  drawAnswerKeySectionBanner(section: ResolvedRenderSection): void {
+  drawAnswerKeySectionBanner(section: ResolvedRenderSection, isEnglish = false): void {
     const bannerH = 18;
     this.ensureSpace(bannerH + 28);
     const drawCtx = this.ctx;
@@ -1476,23 +1573,44 @@ class A4CanvasPager {
     drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top + bannerH));
     drawCtx.stroke();
 
-    this.drawPlainTextLine(`${section.title} — ઉત્તરો`, x0 + this.colW / 2, top + 3, 10.8, 700, '#065F46', 'center');
+    this.drawPlainTextLine(
+      isEnglish ? `${section.title} — Answers` : `${section.title} — ઉત્તરો`,
+      x0 + this.colW / 2,
+      top + 3,
+      10.8,
+      700,
+      '#065F46',
+      'center'
+    );
     this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3.2, 10, 700, '#065F46', 'right');
     this.y = top + bannerH + 4;
   }
 
   drawAnswerItem(slot: PaperSlotSpec, question: PaperQuestionItem): void {
+    const isOrChoice = slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા';
+    if (isOrChoice && slot.choiceLabel) {
+      this.drawChoiceSeparator(slot.choiceLabel, '#065F46');
+    }
+
     const measureCtx = this.ctx;
     const aPt = ANS_PT;
     const aLineH = ANS_LINE_H;
-    const prefix = formatSlotNumberLabel(slot);
+    const prefix = isOrChoice
+      ? ''
+      : slot.choiceLabel && slot.isOptionalAlternative
+        ? slot.choiceLabel
+        : formatSlotNumberLabel(slot);
     setFontScaled(measureCtx, this.scale, aPt, 700);
-    const prefixW = measureCtx.measureText(prefix).width / this.scale;
+    const prefixW = prefix ? measureCtx.measureText(prefix).width / this.scale : 0;
     const indentPt = Math.max(20, Math.ceil(prefixW + 4.5));
     const textW = this.colW - indentPt;
 
     let rawAnswer = (question.answer ?? '').trim();
     if (!rawAnswer) rawAnswer = '—';
+
+    if (slot.choiceLabel && !isOrChoice && !slot.isOptionalAlternative) {
+      rawAnswer = `${slot.choiceLabel} ${rawAnswer}`;
+    }
 
     // Align numbered lines in matching answers to the slot's actual paper question numbers
     if (slot.format === 'matching_table' && slot.questionNumbers.length > 1) {
@@ -1501,7 +1619,22 @@ class A4CanvasPager {
         .map((ln, idx) => {
           const qn = slot.questionNumbers[idx];
           if (qn === undefined) return ln;
-          return ln.replace(/^\(\d+\)\s*/, `(${qn}) `);
+          if (/^\(\d+\)\s*/.test(ln)) {
+            return ln.replace(/^\(\d+\)\s*/, `(${qn}) `);
+          }
+          return ln.replace(/^\d+(\s*[–—.-]\s*)/, `${qn}$1`);
+        })
+        .join('\n');
+    } else if (slot.poolId.startsWith('eng_') && slot.questionNumbers.length > 1) {
+      let numberedIdx = 0;
+      rawAnswer = rawAnswer
+        .split('\n')
+        .map((ln) => {
+          if (/^\d+\.\s+/.test(ln.trim()) && numberedIdx < slot.questionNumbers.length) {
+            const qn = slot.questionNumbers[numberedIdx++];
+            return ln.trim().replace(/^\d+\.\s+/, `${qn}. `);
+          }
+          return ln;
         })
         .join('\n');
     }
@@ -1563,28 +1696,30 @@ class A4CanvasPager {
     this.ensureSpace(firstTwoH);
 
     // Draw slot number prefix aligned to baseline of line 1
-    const firstLn = firstBlock?.lines[0];
-    const prefixNode = parseRichNodes(prefix);
-    const prefixBaseOff = firstLn
-      ? Math.max(0, (firstLn.heightPt - (firstLn.ascentPt + firstLn.descentPt)) * 0.45) + firstLn.ascentPt
-      : aPt * 0.84;
+    if (prefix) {
+      const firstLn = firstBlock?.lines[0];
+      const prefixNode = parseRichNodes(prefix);
+      const prefixBaseOff = firstLn
+        ? Math.max(0, (firstLn.heightPt - (firstLn.ascentPt + firstLn.descentPt)) * 0.45) + firstLn.ascentPt
+        : aPt * 0.84;
 
-    drawMeasuredRichLine(
-      this.ctx,
-      this.scale,
-      {
-        nodes: prefixNode,
-        widthPt: prefixW,
-        ascentPt: prefixBaseOff,
-        descentPt: aPt * 0.25,
-        heightPt: firstLn?.heightPt ?? aLineH,
-      },
-      this.colX,
-      this.y,
-      aPt,
-      700,
-      '#065F46'
-    );
+      drawMeasuredRichLine(
+        this.ctx,
+        this.scale,
+        {
+          nodes: prefixNode,
+          widthPt: prefixW,
+          ascentPt: prefixBaseOff,
+          descentPt: aPt * 0.25,
+          heightPt: firstLn?.heightPt ?? aLineH,
+        },
+        this.colX,
+        this.y,
+        aPt,
+        700,
+        '#065F46'
+      );
+    }
 
     let isVeryFirstLine = true;
     for (const blk of blocks) {
@@ -1739,9 +1874,10 @@ async function renderPaperToCanvases(
   const figureImages = await preloadPlanFigures(plan);
   const columns: 1 | 2 = metadata.layoutColumns ?? 2;
 
+  const isEnglish = blueprint.subjectId === 'english';
   const pager = new A4CanvasPager(scale, columns);
   pager.drawHeader(blueprint, metadata, plan.totalMarks);
-  pager.drawGeneralInstructions(plan.generalInstructions);
+  pager.drawGeneralInstructions(plan.generalInstructions, isEnglish);
 
   for (const section of plan.sections) {
     pager.drawSectionHeader(section);
@@ -1764,7 +1900,7 @@ async function renderPaperToCanvases(
   if (includeAnswers && plan.sections.length > 0) {
     pager.drawAnswerKeyHeader(blueprint, metadata, plan.totalMarks);
     for (const section of plan.sections) {
-      pager.drawAnswerKeySectionBanner(section);
+      pager.drawAnswerKeySectionBanner(section, isEnglish);
       for (const item of section.items) {
         pager.drawAnswerItem(item.slot, item.question);
       }
@@ -1836,7 +1972,9 @@ export async function generatePaperPdfDocument(
         ? 'Std10_Science_11'
         : blueprint.subjectId === 'gujarati'
           ? 'Std10_Gujarati_001'
-          : 'Std10_SocialScience_10';
+          : blueprint.subjectId === 'english'
+            ? 'Std10_English_SL_16'
+            : 'Std10_SocialScience_10';
   const marksSlug = `${plan.totalMarks}M`;
   const ansSlug = includeAnswers ? '_WithAnswers' : '';
   const examSlug = sanitizeFileName(metadata.examName || 'Paper');

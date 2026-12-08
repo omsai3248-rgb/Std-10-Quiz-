@@ -1135,7 +1135,7 @@ service cloud.firestore {
                'payloadJson', 'createdAt', 'updatedAt'
              ]) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.subjectId in ['maths', 'science', 'social_science', 'gujarati'] &&
+             data.subjectId in ['maths', 'science', 'social_science', 'gujarati', 'english'] &&
              data.mode in ['board_80', 'custom_marks'] &&
              data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 250 &&
              data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 150 &&
