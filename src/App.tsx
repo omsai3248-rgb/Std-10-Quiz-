@@ -17,7 +17,7 @@ import { UserProfileModal } from './components/UserProfileModal';
 import { AdaptiveDisplayProvider, useAdaptiveDisplay } from './context/AdaptiveDisplayContext';
 import { useTranslation } from './i18n/translations';
 import { StudentMobileLoginScreen } from './screens/StudentMobileLoginScreen';
-import { UseCodeScreen } from './screens/UseCodeScreen';
+import { UseCodeScreen, type HomeFolderId } from './screens/UseCodeScreen';
 import type { AdminLiveAlert, AdminTabId } from './screens/AdminPanelScreen';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
 import { quizAudioPlayer } from './services/audioPlayer';
@@ -205,11 +205,12 @@ type AppRoute =
   | { name: 'public'; tab: PublicTabId }
   | { name: 'subject'; subjectId: SubjectId }
   | { name: 'quiz'; subjectId: SubjectId; chapterId: string }
-  | { name: 'paper_generator'; returnTo?: 'quiz' | 'admin' };
+  | { name: 'paper_generator'; returnTo?: 'quiz' | 'admin'; focusFolder?: 'std10' | 'std9' };
 
 const LOCAL_UNLOCKS_KEY = 'std10_unlocked_subjects_v2';
 const LEGACY_UNLOCKS_KEY = 'std10_unlocked_subjects_v1';
 const LOCAL_FREE_MOCK_KEY = 'std10_free_mock_used_v1';
+const LOCAL_PAPER_DEMO_USED_KEY = 'std10_paper_demo_used_v1';
 const LOCAL_USER_META_KEY = 'std10_public_user_meta_v2';
 const LEGACY_USER_META_KEY = 'std10_public_user_meta_v1';
 
@@ -243,6 +244,51 @@ function loadSavedFreeMockUsedSubjects(mobileNumber = ''): string[] {
   } catch {
     return [];
   }
+}
+
+function loadSavedPaperDemoUsed(mobileNumber = '', uid = ''): string[] {
+  const cleanMob = mobileNumber.replace(/\D/g, '').slice(-10);
+  const scopedKeys = [
+    cleanMob ? `${LOCAL_PAPER_DEMO_USED_KEY}_${cleanMob}` : '',
+    uid ? `${LOCAL_PAPER_DEMO_USED_KEY}_uid_${uid}` : '',
+  ].filter(Boolean);
+  const keys = scopedKeys.length > 0 ? scopedKeys : [LOCAL_PAPER_DEMO_USED_KEY];
+  const out = new Set<string>();
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((x) => {
+          const clean = String(x || '').trim().toLowerCase();
+          if (clean) out.add(clean);
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return Array.from(out);
+}
+
+function savePaperDemoUsedLocal(subjectId: string, mobileNumber = '', uid = ''): string[] {
+  const clean = subjectId.trim().toLowerCase();
+  const merged = Array.from(new Set([...loadSavedPaperDemoUsed(mobileNumber, uid), clean].filter(Boolean)));
+  const cleanMob = mobileNumber.replace(/\D/g, '').slice(-10);
+  const scopedKeys = [
+    cleanMob ? `${LOCAL_PAPER_DEMO_USED_KEY}_${cleanMob}` : '',
+    uid ? `${LOCAL_PAPER_DEMO_USED_KEY}_uid_${uid}` : '',
+  ].filter(Boolean);
+  const keys = scopedKeys.length > 0 ? scopedKeys : [LOCAL_PAPER_DEMO_USED_KEY];
+  for (const key of keys) {
+    try {
+      localStorage.setItem(key, JSON.stringify(merged));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return merged;
 }
 
 function loadSavedUserMeta(): { name: string; mobile: string } {
@@ -400,6 +446,10 @@ const AppContent: React.FC = () => {
 
   const [syncVersion, setSyncVersion] = useState(0);
   const [route, setRoute] = useState<AppRoute>({ name: 'public', tab: 'quiz' });
+  const [homeFolder, setHomeFolder] = useState<HomeFolderId>('root');
+  const [localPaperDemoUsed, setLocalPaperDemoUsed] = useState<string[]>(() =>
+    loadSavedPaperDemoUsed(initialSession.meta.mobile)
+  );
   const [loadedSubjects, setLoadedSubjects] = useState<Partial<Record<SubjectId, QuizSubject>>>({});
   const [activeMockChapter, setActiveMockChapter] = useState<QuizChapter | null>(null);
   const [pendingSubjectUnlockModal, setPendingSubjectUnlockModal] = useState<'pay' | 'code' | null>(null);
@@ -1963,6 +2013,8 @@ const AppContent: React.FC = () => {
     }
     setAuthUser(null);
     setUserProfile(null);
+    setHomeFolder('root');
+    setLocalPaperDemoUsed([]);
     clearLocalStudentSession();
     setBanner({
       isError: false,
@@ -2260,10 +2312,63 @@ const AppContent: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    const mob = linkedMobile10 || savedUserMeta.mobile;
+    const uid = authUser?.uid || '';
+    setLocalPaperDemoUsed(loadSavedPaperDemoUsed(mob, uid));
+  }, [authUser?.uid, linkedMobile10, savedUserMeta.mobile]);
+
+  const effectiveStudentForPaper = useMemo<StudentProfile | null>(() => {
+    const mergedDemos = Array.from(
+      new Set([...(student?.paperDemoUsed ?? []), ...localPaperDemoUsed])
+    );
+    if (student) {
+      if (mergedDemos.length === (student.paperDemoUsed?.length ?? 0)) {
+        return student;
+      }
+      return {
+        ...student,
+        paperDemoUsed: mergedDemos,
+      };
+    }
+    if (mergedDemos.length === 0) return null;
+    return {
+      id: '',
+      userId: authUser?.uid ?? '',
+      fullName: effectiveStudentName,
+      mobileNumber: linkedMobile10 || savedUserMeta.mobile,
+      email: authUser?.email ?? '',
+      standard: 'Std 10',
+      paymentStatus: 'none',
+      hasQuizAccess: false,
+      unlockedSubjects: [],
+      paperGeneratorAccess: false,
+      unlockedPaperSubjects: [],
+      paperDemoUsed: mergedDemos,
+      redeemedCode: '',
+      totalQuizzesTaken: 0,
+      bestScorePercent: 0,
+      createdAt: null,
+      updatedAt: null,
+    };
+  }, [
+    authUser?.email,
+    authUser?.uid,
+    effectiveStudentName,
+    linkedMobile10,
+    localPaperDemoUsed,
+    savedUserMeta.mobile,
+    student,
+  ]);
+
   const handleConsumePaperDemo = useCallback(
     (paperSubjectId: string) => {
       const cleanId = paperSubjectId.trim().toLowerCase();
       if (!cleanId) return;
+      const mob = linkedMobile10 || savedUserMeta.mobile;
+      const uid = authUser?.uid || '';
+      const updatedLocal = savePaperDemoUsedLocal(cleanId, mob, uid);
+      setLocalPaperDemoUsed(updatedLocal);
       setStudent((prev) => {
         if (!prev) return prev;
         const existing = prev.paperDemoUsed ?? [];
@@ -2281,7 +2386,7 @@ const AppContent: React.FC = () => {
         void markPaperDemoUsed(studentDocId, cleanId).catch(() => {});
       }
     },
-    [linkedMobile10, savedUserMeta.mobile, student?.id]
+    [authUser?.uid, linkedMobile10, savedUserMeta.mobile, student?.id]
   );
 
   const handleApprovePayment = async (
@@ -2846,10 +2951,11 @@ const AppContent: React.FC = () => {
       <Suspense fallback={routeSpinner}>
         <LazyPaperGeneratorScreen
           currentUserId={authUser?.uid ?? ''}
-          student={student}
+          student={effectiveStudentForPaper}
           studentName={effectiveStudentName}
           studentMobile={linkedMobile10 || savedUserMeta.mobile}
           isAdmin={isAdmin}
+          initialFocusFolder={route.focusFolder}
           onRedeemPaperCode={handleRedeemCode}
           onConsumePaperDemo={handleConsumePaperDemo}
           onBack={() =>
@@ -3274,12 +3380,22 @@ const AppContent: React.FC = () => {
             <UseCodeScreen
               studentName={effectiveStudentName}
               studentMobile={linkedMobile10 || savedUserMeta.mobile}
+              student={effectiveStudentForPaper}
+              isAdmin={isAdmin}
               syncStatus={syncStatus}
               unlockedSubjects={effectiveUnlockedSubjects}
               myPayments={myPayments}
               recentAttempts={myAttempts}
               prefilledCode={prefilledCode}
               isBusy={isBusy}
+              activeFolder={homeFolder}
+              onChangeFolder={setHomeFolder}
+              onOpenPaperGenerator={
+                canUsePaperGenerator
+                  ? (focusFolder) =>
+                      setRoute({ name: 'paper_generator', returnTo: 'quiz', focusFolder })
+                  : undefined
+              }
               onSubmitPayment={handleSubmitPayment}
               onRedeemCode={handleRedeemCode}
               onOpenSubject={(subjectId) => setRoute({ name: 'subject', subjectId })}

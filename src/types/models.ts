@@ -717,14 +717,21 @@ export function studentHasAllPapersUnlocked(
   return Boolean(student.paperGeneratorAccess);
 }
 
+export function studentHasUsedGlobalPaperDemo(
+  student: StudentProfile | null | undefined
+): boolean {
+  return (student?.paperDemoUsed?.length ?? 0) > 0;
+}
+
 export function studentHasPaperDemoAvailable(
   student: StudentProfile | null | undefined,
-  paperSubjectId: string,
+  paperSubjectId?: string,
   isAdmin = false
 ): boolean {
-  if (studentHasPaperAccess(student, paperSubjectId, isAdmin)) return false;
+  if (isAdmin) return false;
+  if (paperSubjectId && studentHasPaperAccess(student, paperSubjectId, isAdmin)) return false;
   const used = student?.paperDemoUsed ?? [];
-  return !used.includes(paperSubjectId);
+  return used.length === 0;
 }
 
 export type AdminNotificationCategory =

@@ -69,6 +69,7 @@ import {
   getSubjectDisplayName,
   studentHasPaperAccess,
   studentHasPaperDemoAvailable,
+  studentHasUsedGlobalPaperDemo,
   type StudentProfile,
 } from '../types/models';
 import {
@@ -93,6 +94,7 @@ interface PaperGeneratorScreenProps {
     expectedSubjectId?: string;
   }) => Promise<{ code: string; subjectId: string } | undefined>;
   onConsumePaperDemo?: (paperSubjectId: PaperSubjectId) => void;
+  initialFocusFolder?: 'std10' | 'std9';
   onBack: () => void;
   onNotify?: (message: string, isError?: boolean) => void;
 }
@@ -241,6 +243,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   isAdmin = false,
   onRedeemPaperCode,
   onConsumePaperDemo,
+  initialFocusFolder,
   onBack,
   onNotify,
 }) => {
@@ -248,7 +251,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   const [homeTab, setHomeTab] = useState<HomeTab>('create');
 
   // Collapsible Folder States (Std 10 on top, Std 9 -> TST subfolder below)
-  const [std10FolderOpen, setStd10FolderOpen] = useState(true);
+  const [std10FolderOpen, setStd10FolderOpen] = useState(initialFocusFolder !== 'std9');
   const [std9FolderOpen, setStd9FolderOpen] = useState(true);
   const [tstSubfolderOpen, setTstSubfolderOpen] = useState(true);
 
@@ -577,6 +580,15 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     paper: SavedGeneratedPaper,
     targetStage: 'preview' | 'builder'
   ) => {
+    const isUnlocked = studentHasPaperAccess(student, paper.subjectId, isAdmin);
+    if (targetStage === 'builder' && !isUnlocked) {
+      onNotify?.(
+        'ડેમો પેપર ફક્ત એક જ વખત બનાવી શકાય છે. નવું પેપર બનાવવા અથવા એડિટ કરવા માટે કોડ અથવા એડમિન દ્વારા અનલૉક કરો.',
+        true
+      );
+      openUnlockModal(paper.subjectId);
+      return;
+    }
     setBusySavedPaperId(paper.id);
     setStatusMessage(null);
     try {
@@ -740,6 +752,14 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     setStatusMessage(null);
     setStage('preview');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Consume global 1-time demo immediately upon generating the demo paper
+    const isUnlocked = studentHasPaperAccess(student, blueprint.subjectId, isAdmin);
+    const hasDemo = studentHasPaperDemoAvailable(student, blueprint.subjectId, isAdmin);
+    if (!isUnlocked && hasDemo) {
+      activeDemoSessionSubjectRef.current = blueprint.subjectId;
+      onConsumePaperDemo?.(blueprint.subjectId);
+    }
 
     // Auto-save to Firestore "બનાવેલા પેપર્સ" archive
     void persistCurrentPaper(
@@ -1029,7 +1049,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 px-2 py-0.5 text-[10px] font-extrabold">
                   <Lock className="h-3 w-3" />
-                  <span>₹{priceInr} • ડેમો પૂર્ણ</span>
+                  <span>લૉક • ₹{priceInr}</span>
                 </span>
               )}
             </div>
@@ -1114,6 +1134,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
       studentHasPaperAccess(student, bp.subjectId, isAdmin)
     ).length;
     const tstUnlocked = studentHasPaperAccess(student, 'tst_paper_1', isAdmin);
+    const hasUsedGlobalDemo = studentHasUsedGlobalPaperDemo(student);
+    const hasGlobalDemoLeft = !isAdmin && !hasUsedGlobalDemo;
 
     return (
       <div className="min-h-[100dvh] bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] pb-12">
@@ -1135,7 +1157,11 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                     પેપર જનરેટર (ધોરણ 10 &amp; ધોરણ 9 TST)
                   </h1>
                   <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
-                    દરેક પેપરમાં 1 ફ્રી ડેમો • A4 પ્રોફેશનલ 2-કોલમ PDF
+                    {isAdmin
+                      ? 'Admin Studio • બધા પેપર અનલૉક • A4 2-કોલમ PDF'
+                      : hasGlobalDemoLeft
+                        ? 'ફક્ત 1 વખત ફ્રી ડેમો પેપર • પછી દરેક વિષય લૉક (₹25)'
+                        : '1 ફ્રી ડેમો પૂર્ણ • હવે કોડ અથવા એડમિન દ્વારા અનલૉક કરો'}
                   </p>
                 </div>
               </div>
@@ -1210,9 +1236,26 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   ધોરણ અને પેપર ફોલ્ડર પસંદ કરો
                 </h2>
                 <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
-                  દરેક વિષયમાં <strong>1 ફ્રી ડેમો પેપર</strong> અનલૉક છે. ધોરણ 10 માં દરેક વિષય{' '}
-                  <strong>₹25</strong> અને ધોરણ 9 TST માં <strong>₹25 માં બંને પેપર (Paper 1 &amp; 2)</strong>{' '}
-                  કોડ અથવા એડમિન દ્વારા અનલૉક કરી શકાય છે.
+                  {hasGlobalDemoLeft ? (
+                    <>
+                      તમે કોઈપણ એક વિષયમાં <strong>માત્ર 1 વખત ફ્રી ડેમો પેપર</strong> બનાવી શકો છો.
+                      ડેમો વપરાયા પછી દરેક વિષય લૉક થઈ જશે — ધોરણ 10 (<strong>₹25/વિષય</strong>) અને
+                      ધોરણ 9 TST (<strong>₹25 બંને પેપર</strong>) માત્ર <strong>કોડ</strong> અથવા{' '}
+                      <strong>એડમિન</strong> દ્વારા અનલૉક થશે.
+                    </>
+                  ) : (
+                    <>
+                      {!isAdmin && (
+                        <>
+                          <strong>તમારો 1 ફ્રી ડેમો પૂર્ણ થઈ ગયો છે.</strong>{' '}
+                        </>
+                      )}
+                      ધોરણ 10 માં દરેક વિષય <strong>₹25</strong> અને ધોરણ 9 TST માં{' '}
+                      <strong>₹25 માં બંને પેપર (Paper 1 &amp; 2)</strong> માત્ર{' '}
+                      <strong>એક્સેસ કોડ</strong> અથવા <strong>એડમિન</strong> દ્વારા અનલૉક કરી
+                      શકાય છે.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -1265,7 +1308,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                             )}
                           </div>
                           <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">
-                            ગણિત, વિજ્ઞાન, સામાજિક વિજ્ઞાન, ગુજરાતી, English • બોર્ડ 80 ગુણ + કસ્ટમ માર્ક્સ • 1 ફ્રી ડેમો
+                            ગણિત, વિજ્ઞાન, સામાજિક વિજ્ઞાન, ગુજરાતી, English • બોર્ડ 80 ગુણ + કસ્ટમ માર્ક્સ
+                            {hasGlobalDemoLeft ? ' • 1 વખત ફ્રી ડેમો' : ''}
                           </p>
                         </div>
                       </div>
@@ -1318,7 +1362,9 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
                                 <Lock className="h-3 w-3" />
-                                <span>₹25 (TST બંને પેપર) • 1 ફ્રી ડેમો</span>
+                                <span>
+                                  ₹25 (TST બંને પેપર){hasGlobalDemoLeft ? ' • 1 ફ્રી ડેમો' : ' • લૉક'}
+                                </span>
                               </span>
                             )}
                           </div>
@@ -1363,7 +1409,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                                   </span>
                                 </div>
                                 <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                                  ₹25 માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક • દરેકમાં 1 ફ્રી ડેમો
+                                  ₹25 માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક
+                                  {hasGlobalDemoLeft ? ' • 1 વખત ફ્રી ડેમો' : ' • કોડ / એડમિનથી અનલૉક'}
                                 </p>
                               </div>
                             </button>
@@ -1467,6 +1514,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
 
   // ================= STAGE 3: COMPACT WYSIWYG A4 PREVIEW & OUTPUT =================
   if (stage === 'preview') {
+    const canEditInBuilder = studentHasPaperAccess(student, blueprint.subjectId, isAdmin);
     return (
       <div className="min-h-[100dvh] bg-[#EFF4FA] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] pb-16">
         <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
@@ -1475,11 +1523,18 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               <button
                 type="button"
                 data-testid="paper_preview_back_builder_btn"
-                onClick={() => setStage('builder')}
+                onClick={() => {
+                  if (canEditInBuilder) {
+                    setStage('builder');
+                  } else {
+                    activeDemoSessionSubjectRef.current = null;
+                    setStage('subjects');
+                  }
+                }}
                 className="min-h-[42px] px-3 rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-xs font-extrabold flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <ArrowLeft className="h-4 w-4" />
-                <span>પ્રશ્નો બદલો</span>
+                <span>{canEditInBuilder ? 'પ્રશ્નો બદલો' : 'ફોલ્ડર્સ પર જાઓ'}</span>
               </button>
               <div className="min-w-0">
                 <h1 className="text-sm sm:text-base font-extrabold truncate">
@@ -1496,6 +1551,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               type="button"
               data-testid="paper_preview_goto_saved_btn"
               onClick={() => {
+                activeDemoSessionSubjectRef.current = null;
                 setHomeTab('saved');
                 setStage('subjects');
               }}
@@ -1812,7 +1868,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
         bank={bank}
         customItems={customItems}
         onChangeItems={setCustomItems}
-        onBack={() => setStage('subjects')}
+        onBack={() => {
+          activeDemoSessionSubjectRef.current = null;
+          setStage('subjects');
+        }}
         onGeneratePreview={handleOpenPreviewFromBuilder}
       />
     );
@@ -1833,7 +1892,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               <button
                 type="button"
                 data-testid="paper_builder_back_subjects_btn"
-                onClick={() => setStage('subjects')}
+                onClick={() => {
+                  activeDemoSessionSubjectRef.current = null;
+                  setStage('subjects');
+                }}
                 className="min-h-[42px] min-w-[42px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                 aria-label="વિષય બદલો"
               >
