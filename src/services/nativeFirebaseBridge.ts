@@ -56,6 +56,7 @@ interface AndroidFirebaseBridgeApi {
   stopStudentListeners?: () => void;
   recordQuizAttempt?: (callId: string, payloadJson: string) => void;
   markFreeMockTestUsed?: (callId: string, payloadJson: string) => void;
+  markPaperDemoUsed?: (callId: string, payloadJson: string) => void;
   submitPaymentRequest?: (callId: string, payloadJson: string) => void;
   redeemAccessCode?: (callId: string, payloadJson: string) => void;
   startPublicListeners?: (paymentIdsJson: string) => void;
@@ -70,6 +71,7 @@ interface AndroidFirebaseBridgeApi {
   saveReleaseConfig?: (callId: string, payloadJson: string) => void;
   toggleStudentQuizAccess?: (callId: string, payloadJson: string) => void;
   toggleStudentPaperAccess?: (callId: string, payloadJson: string) => void;
+  updateStudentPaperSubjectAccess?: (callId: string, payloadJson: string) => void;
   fetchGeneratedPapers?: (callId: string) => void;
   saveGeneratedPaper?: (callId: string, payloadJson: string) => void;
   deleteGeneratedPaper?: (callId: string, paperId: string) => void;

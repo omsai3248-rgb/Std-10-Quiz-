@@ -1101,18 +1101,348 @@ export const ENGLISH_BLUEPRINT: PaperBlueprint = {
   ],
 };
 
+// ============================================================================
+// 6. TST PAPER 1 (ધોરણ 9 — પ્રખરતા શોધ કસોટી) — SEB Blueprint (100 MCQ • 100 Marks)
+// ============================================================================
+export const TST_PAPER_1_BLUEPRINT: PaperBlueprint = {
+  subjectId: 'tst_paper_1',
+  subjectCode: 'TST-1',
+  subjectNameGu: 'TST PAPER 1 (ભાષા, સામાજિક વિજ્ઞાન & GK)',
+  subjectShortGu: 'TST PAPER 1',
+  standardLabel: 'ધોરણ - 9 (SEB TST)',
+  standardGroup: 'std9_tst',
+  totalMarks: 100,
+  defaultTime: '120 મિનિટ',
+  generalInstructions: [
+    '1. આ પ્રશ્નપત્રમાં કુલ 100 બહુવિકલ્પ (MCQ) પ્રશ્નો ચાર વિભાગો (ગુજરાતી, અંગ્રેજી, સામાજિક વિજ્ઞાન અને સામાન્ય જ્ઞાન) માં વહેંચાયેલા છે.',
+    '2. દરેક સાચા ઉત્તરનો 1 ગુણ છે. દરેક ખોટા ઉત્તર માટે −0.33 ગુણનું નેગેટિવ માર્કિંગ રહેશે.',
+    '3. તમામ પ્રશ્નો ફરજિયાત છે. કુલ સમય : 120 મિનિટ (2 કલાક).',
+    '4. OMR શીટમાં યોગ્ય વિકલ્પ (A, B, C અથવા D) કાળી/વાદળી બૉલપેનથી સ્પષ્ટ ઘૂંટવો.',
+  ],
+  sections: [
+    {
+      id: 'A',
+      title: 'વિભાગ – 1 : ગુજરાતી',
+      marksBadge: '[30]',
+      instruction: 'પ્રશ્ન 1 થી 30 : ગદ્યાંશ (6), કાવ્યાંશ (4), વ્યાકરણ (15) અને ધો.9 સાહિત્ય-સર્જકો (5) [30 ગુણ]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'ગુજરાતી (30 ગુણ)',
+      slots: [
+        {
+          slotKey: 'q1_2',
+          questionNumbers: [1, 2],
+          label: 'પ્રશ્ન 1–2 (ગદ્યાંશ 1)',
+          section: 'A',
+          subGroupHeading: 'અ-1) અપઠિત ગદ્યાંશ વાંચી નીચે આપેલા પ્રશ્નોના સાચા વિકલ્પ પસંદ કરો. (પ્રશ્ન 1 થી 6) [6 ગુણ]',
+          poolId: 'tst1_guj_gadyansh',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'અપઠિત ગદ્યાંશ – 1 (2 MCQ)',
+        },
+        {
+          slotKey: 'q3_4',
+          questionNumbers: [3, 4],
+          label: 'પ્રશ્ન 3–4 (ગદ્યાંશ 2)',
+          section: 'A',
+          poolId: 'tst1_guj_gadyansh',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'અપઠિત ગદ્યાંશ – 2 (2 MCQ)',
+        },
+        {
+          slotKey: 'q5_6',
+          questionNumbers: [5, 6],
+          label: 'પ્રશ્ન 5–6 (ગદ્યાંશ 3)',
+          section: 'A',
+          poolId: 'tst1_guj_gadyansh',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'અપઠિત ગદ્યાંશ – 3 (2 MCQ)',
+        },
+        {
+          slotKey: 'q7_8',
+          questionNumbers: [7, 8],
+          label: 'પ્રશ્ન 7–8 (કાવ્યાંશ 1)',
+          section: 'A',
+          subGroupHeading: 'અ-2) અપઠિત કાવ્યાંશ વાંચી નીચે આપેલા પ્રશ્નોના સાચા વિકલ્પ પસંદ કરો. (પ્રશ્ન 7 થી 10) [4 ગુણ]',
+          poolId: 'tst1_guj_kavyansh',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'અપઠિત કાવ્યાંશ – 1 (2 MCQ)',
+        },
+        {
+          slotKey: 'q9_10',
+          questionNumbers: [9, 10],
+          label: 'પ્રશ્ન 9–10 (કાવ્યાંશ 2)',
+          section: 'A',
+          poolId: 'tst1_guj_kavyansh',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'અપઠિત કાવ્યાંશ – 2 (2 MCQ)',
+        },
+        ...makeSequentialSlots(
+          [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+          'A',
+          'mcq',
+          1,
+          () => 'tst1_guj_vyakaran',
+          'બ) ગુજરાતી વ્યાકરણ અને ભાષાસજ્જતા : સાચો વિકલ્પ પસંદ કરો. (પ્રશ્ન 11 થી 25) [15 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [26, 27, 28, 29, 30],
+          'A',
+          'mcq',
+          1,
+          () => 'tst1_guj_sahitya',
+          'ક) ધોરણ-9 ગુજરાતી પાઠ્યપુસ્તક — સાહિત્ય અને સર્જકો : સાચો વિકલ્પ પસંદ કરો. (પ્રશ્ન 26 થી 30) [5 ગુણ]'
+        ),
+      ],
+    },
+    {
+      id: 'B',
+      title: 'વિભાગ – 2 : English',
+      marksBadge: '[30]',
+      instruction: 'Questions 31 to 60 : Unseen Passage (4), Poem (4), Data/Chart (4), Vocab & Grammar (18) [30 Marks]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'English (30M)',
+      slots: [
+        {
+          slotKey: 'q31_32',
+          questionNumbers: [31, 32],
+          label: 'Q. 31–32 (Unseen Passage 1)',
+          section: 'B',
+          subGroupHeading: 'A-1) Read the Unseen Passages and choose the correct options. (Q. 31 to 34) [4 Marks]',
+          poolId: 'tst1_eng_passage',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Unseen Passage – 1 (2 MCQ)',
+        },
+        {
+          slotKey: 'q33_34',
+          questionNumbers: [33, 34],
+          label: 'Q. 33–34 (Unseen Passage 2)',
+          section: 'B',
+          poolId: 'tst1_eng_passage',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Unseen Passage – 2 (2 MCQ)',
+        },
+        {
+          slotKey: 'q35_36',
+          questionNumbers: [35, 36],
+          label: 'Q. 35–36 (Unseen Poem 1)',
+          section: 'B',
+          subGroupHeading: 'A-2) Read the Unseen Poems and choose the correct options. (Q. 35 to 38) [4 Marks]',
+          poolId: 'tst1_eng_poem',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Unseen Poem – 1 (2 MCQ)',
+        },
+        {
+          slotKey: 'q37_38',
+          questionNumbers: [37, 38],
+          label: 'Q. 37–38 (Unseen Poem 2)',
+          section: 'B',
+          poolId: 'tst1_eng_poem',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Unseen Poem – 2 (2 MCQ)',
+        },
+        {
+          slotKey: 'q39_40',
+          questionNumbers: [39, 40],
+          label: 'Q. 39–40 (Non-Verbal Data 1)',
+          section: 'B',
+          subGroupHeading: 'A-3) Study the Non-Verbal Data / Pie-Chart / Invitation and choose the correct options. (Q. 39 to 42) [4 Marks]',
+          poolId: 'tst1_eng_data',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Non-Verbal Data – 1 (2 MCQ)',
+        },
+        {
+          slotKey: 'q41_42',
+          questionNumbers: [41, 42],
+          label: 'Q. 41–42 (Non-Verbal Data 2)',
+          section: 'B',
+          poolId: 'tst1_eng_data',
+          format: 'descriptive',
+          marks: 2,
+          topicHint: 'Non-Verbal Data – 2 (2 MCQ)',
+        },
+        ...makeSequentialSlots(
+          [43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60],
+          'B',
+          'mcq',
+          1,
+          () => 'tst1_eng_grammar',
+          'B) Vocabulary, Word Forms, Reported Speech, Functions, Conjunctions & Syntax (Q. 43 to 60) [18 Marks]',
+          'Q.'
+        ),
+      ],
+    },
+    {
+      id: 'C',
+      title: 'વિભાગ – 3 : સામાજિક વિજ્ઞાન (ધોરણ 9)',
+      marksBadge: '[30]',
+      instruction: 'પ્રશ્ન 61 થી 90 : ઇતિહાસ (10), નાગરિકશાસ્ત્ર (10) અને ભૂગોળ (10) [30 ગુણ]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'સા.વિ. (30 ગુણ)',
+      slots: [
+        ...makeSequentialSlots(
+          [61, 62, 63, 64, 65, 66, 67, 68, 69, 70],
+          'C',
+          'mcq',
+          1,
+          () => 'tst1_ss_history',
+          'અ) ઇતિહાસ (પ્રકરણ 1 થી 7 — પ્રશ્ન 61 થી 70) [10 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [71, 72, 73, 74, 75, 76, 77, 78, 79, 80],
+          'C',
+          'mcq',
+          1,
+          () => 'tst1_ss_civics',
+          'બ) નાગરિકશાસ્ત્ર (પ્રકરણ 8 થી 12 — પ્રશ્ન 71 થી 80) [10 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [81, 82, 83, 84, 85, 86, 87, 88, 89, 90],
+          'C',
+          'mcq',
+          1,
+          () => 'tst1_ss_geography',
+          'ક) ભૂગોળ (પ્રકરણ 13 થી 18 — પ્રશ્ન 81 થી 90) [10 ગુણ]'
+        ),
+      ],
+    },
+    {
+      id: 'D',
+      title: 'વિભાગ – 4 : સામાન્ય જ્ઞાન (GK & Current Affairs)',
+      marksBadge: '[10]',
+      instruction: 'પ્રશ્ન 91 થી 100 : ગુજરાત-ભારતનો વારસો, રમતગમત, વિજ્ઞાન, દિવસો અને વર્તમાન પ્રવાહો [10 ગુણ]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'GK (10 ગુણ)',
+      slots: makeSequentialSlots(
+        [91, 92, 93, 94, 95, 96, 97, 98, 99, 100],
+        'D',
+        'mcq',
+        1,
+        () => 'tst1_gk',
+        'સામાન્ય જ્ઞાન અને વર્તમાન પ્રવાહો : સાચો વિકલ્પ પસંદ કરો. (પ્રશ્ન 91 થી 100) [10 ગુણ]'
+      ),
+    },
+  ],
+};
+
+// ============================================================================
+// 7. TST PAPER 2 (ધોરણ 9 — પ્રખરતા શોધ કસોટી) — SEB Blueprint (100 MCQ • 100 Marks)
+// ============================================================================
+export const TST_PAPER_2_BLUEPRINT: PaperBlueprint = {
+  subjectId: 'tst_paper_2',
+  subjectCode: 'TST-2',
+  subjectNameGu: 'TST PAPER 2 (ગણિત, વિજ્ઞાન & માનસિક યોગ્યતા)',
+  subjectShortGu: 'TST PAPER 2',
+  standardLabel: 'ધોરણ - 9 (SEB TST)',
+  standardGroup: 'std9_tst',
+  totalMarks: 100,
+  defaultTime: '120 મિનિટ',
+  generalInstructions: [
+    '1. આ પ્રશ્નપત્રમાં કુલ 100 બહુવિકલ્પ (MCQ) પ્રશ્નો ચાર વિભાગો (ગણિત, વિજ્ઞાન, માનસિક યોગ્યતા અને સંખ્યા શ્રેણી/તર્ક) માં વહેંચાયેલા છે.',
+    '2. દરેક સાચા ઉત્તરનો 1 ગુણ છે. દરેક ખોટા ઉત્તર માટે −0.33 ગુણનું નેગેટિવ માર્કિંગ રહેશે.',
+    '3. તમામ પ્રશ્નો ફરજિયાત છે. કુલ સમય : 120 મિનિટ (2 કલાક).',
+    '4. કેલ્ક્યુલેટર કે ઇલેક્ટ્રોનિક સાધનોનો ઉપયોગ કરવાની મનાઈ છે.',
+  ],
+  sections: [
+    {
+      id: 'A',
+      title: 'વિભાગ – 1 : ગણિત (ધોરણ 9)',
+      marksBadge: '[30]',
+      instruction: 'પ્રશ્ન 1 થી 30 : ધોરણ-9 ગણિત આધારિત બહુવિકલ્પ પ્રશ્નો [30 ગુણ]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'ગણિત (30 ગુણ)',
+      slots: makeSequentialSlots(
+        Array.from({ length: 30 }, (_, i) => i + 1),
+        'A',
+        'mcq',
+        1,
+        () => 'tst2_maths',
+        'નીચે આપેલા ગણિતના પ્રશ્નો માટે સાચો વિકલ્પ પસંદ કરો. (પ્રશ્ન 1 થી 30) [30 ગુણ]'
+      ),
+    },
+    {
+      id: 'B',
+      title: 'વિભાગ – 2 : વિજ્ઞાન (ધોરણ 9)',
+      marksBadge: '[30]',
+      instruction: 'પ્રશ્ન 31 થી 60 : ધોરણ-9 વિજ્ઞાન આધારિત બહુવિકલ્પ પ્રશ્નો [30 ગુણ]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'વિજ્ઞાન (30 ગુણ)',
+      slots: makeSequentialSlots(
+        Array.from({ length: 30 }, (_, i) => i + 31),
+        'B',
+        'mcq',
+        1,
+        () => 'tst2_science',
+        'નીચે આપેલા વિજ્ઞાનના પ્રશ્નો માટે સાચો વિકલ્પ પસંદ કરો. (પ્રશ્ન 31 થી 60) [30 ગુણ]'
+      ),
+    },
+    {
+      id: 'C',
+      title: 'વિભાગ – 3 : માનસિક યોગ્યતા અને તાર્કિક કસોટી',
+      marksBadge: '[30]',
+      instruction: 'પ્રશ્ન 61 થી 90 : સમસંબંધ, કોડિંગ, દિશા, લોહીના સંબંધો અને તાર્કિક પ્રશ્નો [30 ગુણ]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'તાર્કિક (30 ગુણ)',
+      slots: makeSequentialSlots(
+        Array.from({ length: 30 }, (_, i) => i + 61),
+        'C',
+        'mcq',
+        1,
+        () => 'tst2_reasoning',
+        'નીચે આપેલા માનસિક યોગ્યતા અને તાર્કિક પ્રશ્નો માટે સાચો વિકલ્પ પસંદ કરો. (પ્રશ્ન 61 થી 90) [30 ગુણ]'
+      ),
+    },
+    {
+      id: 'D',
+      title: 'વિભાગ – 4 : સંખ્યા શ્રેણી અને ગાણિતિક તર્ક',
+      marksBadge: '[10]',
+      instruction: 'પ્રશ્ન 91 થી 100 : સંખ્યા શ્રેણી, ટકાવારી, નફો-ખોટ અને ગાણિતિક કોયડા [10 ગુણ]',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'શ્રેણી (10 ગુણ)',
+      slots: makeSequentialSlots(
+        Array.from({ length: 10 }, (_, i) => i + 91),
+        'D',
+        'mcq',
+        1,
+        () => 'tst2_aptitude',
+        'નીચે આપેલા સંખ્યા શ્રેણી અને ગાણિતિક તર્કના પ્રશ્નો માટે સાચો વિકલ્પ પસંદ કરો. (પ્રશ્ન 91 થી 100) [10 ગુણ]'
+      ),
+    },
+  ],
+};
+
 export const PAPER_BLUEPRINTS: Record<PaperSubjectId, PaperBlueprint> = {
   maths: MATHS_BLUEPRINT,
   science: SCIENCE_BLUEPRINT,
   social_science: SOCIAL_BLUEPRINT,
   gujarati: GUJARATI_BLUEPRINT,
   english: ENGLISH_BLUEPRINT,
+  tst_paper_1: TST_PAPER_1_BLUEPRINT,
+  tst_paper_2: TST_PAPER_2_BLUEPRINT,
 };
 
-export const PAPER_SUBJECT_LIST: PaperBlueprint[] = [
+export const STD10_PAPER_SUBJECTS: PaperBlueprint[] = [
   MATHS_BLUEPRINT,
   SCIENCE_BLUEPRINT,
   SOCIAL_BLUEPRINT,
   GUJARATI_BLUEPRINT,
   ENGLISH_BLUEPRINT,
+];
+
+export const STD9_TST_PAPER_SUBJECTS: PaperBlueprint[] = [
+  TST_PAPER_1_BLUEPRINT,
+  TST_PAPER_2_BLUEPRINT,
+];
+
+export const PAPER_SUBJECT_LIST: PaperBlueprint[] = [
+  ...STD10_PAPER_SUBJECTS,
+  ...STD9_TST_PAPER_SUBJECTS,
 ];

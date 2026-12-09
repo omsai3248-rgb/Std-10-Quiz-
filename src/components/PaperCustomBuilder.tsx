@@ -319,6 +319,26 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
         addFrom(eB, remaining);
         addFrom(eE, remaining);
       }
+    } else if (
+      blueprint.subjectId === 'tst_paper_1' ||
+      blueprint.subjectId === 'tst_paper_2'
+    ) {
+      // SEB TST Std 9: Balanced split across Sections A, B, C, D
+      const sA = shuffle(filterByChapter(catalogBySection.A));
+      const sB = shuffle(filterByChapter(catalogBySection.B));
+      const sC = shuffle(filterByChapter(catalogBySection.C));
+      const sD = shuffle(filterByChapter(catalogBySection.D));
+      const share = Math.max(1, Math.floor(target / 4));
+      addFrom(sA, share);
+      addFrom(sB, share);
+      addFrom(sC, share);
+      addFrom(sD, remaining);
+      if (remaining > 0) {
+        addFrom(sA, remaining);
+        addFrom(sB, remaining);
+        addFrom(sC, remaining);
+        addFrom(sD, remaining);
+      }
     } else {
       const poolA = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
       const poolB = shuffle(filterByChapter(catalogBySection.B));
@@ -396,7 +416,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
             <span className="text-[11px] font-extrabold text-[#475569] dark:text-[#94A3B8] px-1">
               ટાર્ગેટ ગુણ:
             </span>
-            {TARGET_PRESETS.map((m) => (
+            {(blueprint.totalMarks >= 100 ? [...TARGET_PRESETS, 100] : TARGET_PRESETS).map((m) => (
               <button
                 key={m}
                 type="button"

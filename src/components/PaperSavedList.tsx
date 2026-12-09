@@ -36,6 +36,8 @@ const SUBJECT_BADGE: Record<PaperSubjectId, string> = {
   social_science: 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200',
   gujarati: 'bg-rose-100 text-rose-900 dark:bg-rose-950/80 dark:text-rose-200',
   english: 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/80 dark:text-cyan-200',
+  tst_paper_1: 'bg-violet-100 text-violet-900 dark:bg-violet-950/80 dark:text-violet-200',
+  tst_paper_2: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950/80 dark:text-indigo-200',
 };
 
 function formatDateGu(iso: string, fallbackMs: number): string {
@@ -93,6 +95,8 @@ export const PaperSavedList: React.FC<PaperSavedListProps> = ({
               { id: 'social_science', label: 'સામાજિક વિજ્ઞાન' },
               { id: 'gujarati', label: 'ગુજરાતી' },
               { id: 'english', label: 'English' },
+              { id: 'tst_paper_1', label: 'TST Paper 1' },
+              { id: 'tst_paper_2', label: 'TST Paper 2' },
             ] as const
           ).map((tab) => {
             const active = subjectFilter === tab.id;
@@ -189,7 +193,9 @@ export const PaperSavedList: React.FC<PaperSavedListProps> = ({
                         }`}
                       >
                         {paper.mode === 'board_80'
-                          ? 'બોર્ડ 80 ગુણ'
+                          ? paper.subjectId === 'tst_paper_1' || paper.subjectId === 'tst_paper_2'
+                            ? `TST ${paper.totalMarks} ગુણ`
+                            : 'બોર્ડ 80 ગુણ'
                           : `કસ્ટમ ${paper.totalMarks} ગુણ`}
                       </span>
                     </div>

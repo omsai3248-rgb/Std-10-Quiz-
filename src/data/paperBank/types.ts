@@ -1,4 +1,11 @@
-export type PaperSubjectId = 'maths' | 'science' | 'social_science' | 'gujarati' | 'english';
+export type PaperSubjectId =
+  | 'maths'
+  | 'science'
+  | 'social_science'
+  | 'gujarati'
+  | 'english'
+  | 'tst_paper_1'
+  | 'tst_paper_2';
 
 export type PaperSectionId = 'A' | 'B' | 'C' | 'D' | 'E';
 
@@ -105,6 +112,7 @@ export interface PaperBlueprint {
   subjectNameGu: string;
   subjectShortGu: string;
   standardLabel: string;
+  standardGroup?: 'std10' | 'std9_tst';
   totalMarks: number;
   defaultTime: string;
   generalInstructions: string[];

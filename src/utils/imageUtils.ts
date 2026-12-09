@@ -1,7 +1,9 @@
 import type { Timestamp } from 'firebase/firestore';
 import {
   displayPaymentTransactionRef,
+  getFixedPlanPrice,
   getSubjectDisplayName,
+  isPaperCodeScope,
   resolveCodeSubjectId,
   resolvePaymentSubjectId,
   type AccessCode,
@@ -271,33 +273,61 @@ export function buildDirectCodeWhatsAppHref(
   const cleanMob = params.mobileNumber.replace(/\D/g, '').slice(-10);
   const greetingGu = displayName ? `નમસ્તે ${displayName},` : 'નમસ્તે,';
   const greetingEn = displayName ? `Hello ${displayName},` : 'Hello,';
-  const amt = params.amountRupees ?? (params.subjectId === 'all' ? 49 : 24);
+  const amt = params.amountRupees ?? getFixedPlanPrice(params.subjectId);
+  const isPaper = isPaperCodeScope(params.subjectId);
 
   const lines =
     lang === 'en'
       ? [
           greetingEn,
-          `Your Quick Quiz Access Code is ready ✅`,
+          isPaper
+            ? `Your Paper Generator Access Code is ready ✅`
+            : `Your Quick Quiz Access Code is ready ✅`,
           '',
           `🔑 Access Code: *${params.code}*`,
-          `• Subject: ${subjectName} (₹${amt})`,
+          `• ${isPaper ? 'Paper' : 'Subject'}: ${subjectName} (₹${amt})`,
           `• Mobile: +91 ${cleanMob}`,
           '',
-          'Open the app, go to "Use Code", and enter this 8-character code to unlock your quizzes.',
+          isPaper
+            ? 'Open the app, go to "Paper Generator" → "Unlock with Code", and enter this 8-character code to unlock.'
+            : 'Open the app, go to "Use Code", and enter this 8-character code to unlock your quizzes.',
         ]
       : [
           greetingGu,
-          `તમારો Quick Quiz એક્સેસ કોડ તૈયાર છે ✅`,
+          isPaper
+            ? `તમારો પેપર જનરેટર એક્સેસ કોડ તૈયાર છે ✅`
+            : `તમારો Quick Quiz એક્સેસ કોડ તૈયાર છે ✅`,
           '',
           `🔑 એક્સેસ કોડ: *${params.code}*`,
-          `• વિષય: ${subjectName} (₹${amt})`,
+          `• ${isPaper ? 'પેપર' : 'વિષય'}: ${subjectName} (₹${amt})`,
           `• મોબાઇલ: +91 ${cleanMob}`,
           '',
-          'એપ ખોલી "કોડ વાપરો (Use Code)" માં જઈને આ 8-અક્ષરનો કોડ નાખીને તરત અનલૉક કરો.',
+          isPaper
+            ? 'એપ ખોલી "પેપર જનરેટર" માં જઈ "કોડથી અનલૉક કરો" પર આ 8-અક્ષરનો કોડ નાખીને તરત અનલૉક કરો.'
+            : 'એપ ખોલી "કોડ વાપરો (Use Code)" માં જઈને આ 8-અક્ષરનો કોડ નાખીને તરત અનલૉક કરો.',
         ];
 
   const phone = formatIndianWhatsAppPhone(cleanMob);
   return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+export function buildPaperUnlockRequestWhatsAppHref(params: {
+  studentName: string;
+  mobileNumber: string;
+  paperLabel: string;
+  priceInr: number;
+}): string {
+  const cleanName = params.studentName.trim() || 'વિદ્યાર્થી';
+  const cleanMob = params.mobileNumber.replace(/\D/g, '').slice(-10);
+  const lines = [
+    `નમસ્તે સર, મારે પેપર જનરેટર અનલૉક કરાવવું છે:`,
+    `• નામ: ${cleanName}`,
+    ...(cleanMob ? [`• મોબાઇલ: +91 ${cleanMob}`] : []),
+    `• પેપર: ${params.paperLabel}`,
+    `• ફી: ₹${params.priceInr}`,
+    'કૃપા કરીને અનલૉક કોડ અથવા એડમિન અનલૉક કરી આપશો.',
+  ];
+  return `https://wa.me/91${ADMIN_PHONE_TEN_DIGITS}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export function launchWhatsAppPaymentWithScreenshot(params: {

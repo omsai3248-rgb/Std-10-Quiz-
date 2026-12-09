@@ -1,28 +1,38 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Download,
   Eye,
   FileText,
+  Folder,
   FolderOpen,
+  Gift,
+  KeyRound,
   Layers,
   Loader2,
+  Lock,
+  MessageCircle,
   Printer,
   RotateCcw,
   Save,
   Search,
   Send,
+  ShieldCheck,
   Shuffle,
   SlidersHorizontal,
   Sparkles,
+  Unlock,
   X,
 } from 'lucide-react';
 import {
   PAPER_BLUEPRINTS,
-  PAPER_SUBJECT_LIST,
+  STD10_PAPER_SUBJECTS,
+  STD9_TST_PAPER_SUBJECTS,
 } from '../data/paperBank/paperBlueprints';
 import { getChapterNameForPool, loadSubjectPaperBank } from '../data/paperBank';
 import type {
@@ -51,6 +61,20 @@ import {
   shareGeneratedPaperPdfOnWhatsApp,
   type PaperBuildInput,
 } from '../utils/paperPdfExporter';
+import {
+  getPaperCodeScopeForSubject,
+  getPaperPriceInr,
+  getPaperUnlockDisplayName,
+  getPaperUnlockKeyForSubject,
+  getSubjectDisplayName,
+  studentHasPaperAccess,
+  studentHasPaperDemoAvailable,
+  type StudentProfile,
+} from '../types/models';
+import {
+  buildPaperUnlockRequestWhatsAppHref,
+  launchExternalUrl,
+} from '../utils/imageUtils';
 import { PaperCompactPreview } from '../components/PaperCompactPreview';
 import { PaperCustomBuilder } from '../components/PaperCustomBuilder';
 import { PaperSavedList } from '../components/PaperSavedList';
@@ -58,6 +82,17 @@ import { MathFormattedText } from '../components/MathFormattedText';
 
 interface PaperGeneratorScreenProps {
   currentUserId?: string;
+  student?: StudentProfile | null;
+  studentName?: string;
+  studentMobile?: string;
+  isAdmin?: boolean;
+  onRedeemPaperCode?: (params: {
+    code: string;
+    name: string;
+    mobile: string;
+    expectedSubjectId?: string;
+  }) => Promise<{ code: string; subjectId: string } | undefined>;
+  onConsumePaperDemo?: (paperSubjectId: PaperSubjectId) => void;
   onBack: () => void;
   onNotify?: (message: string, isError?: boolean) => void;
 }
@@ -109,6 +144,18 @@ const SUBJECT_ACCENT: Record<
     border: 'border-cyan-200 dark:border-cyan-900/70',
     iconBg: 'bg-[#0E7490] text-white',
     desc: 'Most IMP Question Bank (SL - 16) • Sections A to E • Q. 1 to 58',
+  },
+  tst_paper_1: {
+    badgeBg: 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200',
+    border: 'border-violet-200 dark:border-violet-900/70',
+    iconBg: 'bg-[#6D28D9] text-white',
+    desc: 'SEB TST ધો.9 • ગુજરાતી, English, સામાજિક વિજ્ઞાન અને GK • 100 MCQ (100 ગુણ)',
+  },
+  tst_paper_2: {
+    badgeBg: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200',
+    border: 'border-indigo-200 dark:border-indigo-900/70',
+    iconBg: 'bg-[#4338CA] text-white',
+    desc: 'SEB TST ધો.9 • ગણિત, વિજ્ઞાન અને માનસિક યોગ્યતા કસોટી • 100 MCQ (100 ગુણ)',
   },
 };
 
@@ -188,11 +235,37 @@ function buildAutoSelections(
 
 export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   currentUserId,
+  student = null,
+  studentName = '',
+  studentMobile = '',
+  isAdmin = false,
+  onRedeemPaperCode,
+  onConsumePaperDemo,
   onBack,
   onNotify,
 }) => {
   const [stage, setStage] = useState<GeneratorStage>('subjects');
   const [homeTab, setHomeTab] = useState<HomeTab>('create');
+
+  // Collapsible Folder States (Std 10 on top, Std 9 -> TST subfolder below)
+  const [std10FolderOpen, setStd10FolderOpen] = useState(true);
+  const [std9FolderOpen, setStd9FolderOpen] = useState(true);
+  const [tstSubfolderOpen, setTstSubfolderOpen] = useState(true);
+
+  // Unlock Modal State
+  const [unlockModalTarget, setUnlockModalTarget] = useState<{
+    subjectId: PaperSubjectId | 'any';
+    title: string;
+    priceInr: number;
+    expectedScope: string;
+  } | null>(null);
+  const [unlockCodeInput, setUnlockCodeInput] = useState('');
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [unlockSuccess, setUnlockSuccess] = useState<string | null>(null);
+
+  // Track active 1-demo session so the single generated demo paper can be downloaded/shared/printed smoothly
+  const activeDemoSessionSubjectRef = useRef<PaperSubjectId | null>(null);
 
   const [selectedSubject, setSelectedSubject] = useState<PaperSubjectId | null>(null);
   const [paperMode, setPaperMode] = useState<PaperMode>('board_80');
@@ -235,6 +308,81 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   const blueprint: PaperBlueprint | null = selectedSubject
     ? PAPER_BLUEPRINTS[selectedSubject]
     : null;
+
+  const openUnlockModal = useCallback((subjectId: PaperSubjectId | 'any') => {
+    setUnlockCodeInput('');
+    setUnlockError(null);
+    setUnlockSuccess(null);
+    if (subjectId === 'any') {
+      setUnlockModalTarget({
+        subjectId: 'any',
+        title: 'પેપર જનરેટર કોડથી અનલૉક કરો',
+        priceInr: 25,
+        expectedScope: 'paper_any',
+      });
+      return;
+    }
+    const key = getPaperUnlockKeyForSubject(subjectId);
+    setUnlockModalTarget({
+      subjectId,
+      title: getPaperUnlockDisplayName(key, 'gu'),
+      priceInr: getPaperPriceInr(subjectId),
+      expectedScope: getPaperCodeScopeForSubject(subjectId),
+    });
+  }, []);
+
+  const handleSubmitUnlockCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onRedeemPaperCode || unlockBusy) return;
+    const cleanCode = unlockCodeInput.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (cleanCode.length < 4) {
+      setUnlockError('કૃપા કરીને માન્ય 8-અક્ષરનો એક્સેસ કોડ દાખલ કરો.');
+      return;
+    }
+    const effName = (studentName || student?.fullName || 'Student').trim();
+    const effMobile = (studentMobile || student?.mobileNumber || '').replace(/\D/g, '').slice(-10);
+    if (!/^[0-9]{10}$/.test(effMobile)) {
+      setUnlockError('કોડ વાપરવા માટે તમારો 10 અંકનો મોબાઇલ નંબર પ્રોફાઇલમાં લિંક હોવો જરૂરી છે.');
+      return;
+    }
+
+    setUnlockBusy(true);
+    setUnlockError(null);
+    setUnlockSuccess(null);
+    try {
+      const res = await onRedeemPaperCode({
+        code: cleanCode,
+        name: effName,
+        mobile: effMobile,
+        expectedSubjectId: unlockModalTarget?.expectedScope || 'paper_any',
+      });
+      if (res) {
+        const unlockedLabel = getSubjectDisplayName(res.subjectId, 'gu');
+        const msg = `અભિનંદન! ${unlockedLabel} સફળતાપૂર્વક અનલૉક થઈ ગયું છે (${res.code})`;
+        setUnlockSuccess(msg);
+        setUnlockCodeInput('');
+        onNotify?.(msg, false);
+        window.setTimeout(() => {
+          setUnlockModalTarget(null);
+        }, 1200);
+      }
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      if (raw === 'CODE_NOT_FOUND') {
+        setUnlockError('આ કોડ માન્ય નથી. કૃપા કરીને કોડ ફરીથી તપાસો.');
+      } else if (raw === 'CODE_ALREADY_USED') {
+        setUnlockError('આ કોડ પહેલેથી જ વપરાઈ ગયો છે.');
+      } else if (raw.startsWith('SUBJECT_MISMATCH:')) {
+        const actualScope = raw.split(':')[1] || '';
+        const actualLabel = getSubjectDisplayName(actualScope, 'gu');
+        setUnlockError(`આ કોડ "${actualLabel}" માટેનો છે. સાચો પેપર કોડ દાખલ કરો.`);
+      } else {
+        setUnlockError('કોડ ચકાસવામાં ખામી આવી. કૃપા કરીને ફરી પ્રયાસ કરો.');
+      }
+    } finally {
+      setUnlockBusy(false);
+    }
+  };
 
   useEffect(() => {
     saveText(STORAGE_SCHOOL_NAME_KEY, metadata.schoolName);
@@ -370,6 +518,14 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   );
 
   const handleStartNewPaper = async (subjectId: PaperSubjectId, mode: PaperMode) => {
+    const isUnlocked = studentHasPaperAccess(student, subjectId, isAdmin);
+    const hasDemo = studentHasPaperDemoAvailable(student, subjectId, isAdmin);
+    if (!isUnlocked && !hasDemo) {
+      openUnlockModal(subjectId);
+      return;
+    }
+
+    activeDemoSessionSubjectRef.current = !isUnlocked && hasDemo ? subjectId : null;
     setSelectedSubject(subjectId);
     setPaperMode(mode);
     setActivePaperId(null);
@@ -381,10 +537,14 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     setHasUnsavedMetaChanges(false);
 
     const bp = PAPER_BLUEPRINTS[subjectId];
+    const isTst = subjectId === 'tst_paper_1' || subjectId === 'tst_paper_2';
     setMetadata((prev) => ({
       ...prev,
-      examName:
-        subjectId === 'english'
+      examName: isTst
+        ? mode === 'custom_marks'
+          ? 'TST પ્રેક્ટિસ કસોટી'
+          : 'પ્રખરતા શોધ કસોટી (TST)'
+        : subjectId === 'english'
           ? mode === 'custom_marks'
             ? 'Unit Test'
             : 'Annual / Prelim Examination'
@@ -613,6 +773,15 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
 
   const handleOutputAction = async (kind: 'download' | 'whatsapp' | 'print') => {
     if (!blueprint || !bank || busyAction) return;
+
+    const isUnlocked = studentHasPaperAccess(student, blueprint.subjectId, isAdmin);
+    const hasDemo = studentHasPaperDemoAvailable(student, blueprint.subjectId, isAdmin);
+    const inActiveDemo = activeDemoSessionSubjectRef.current === blueprint.subjectId;
+    if (!isUnlocked && !hasDemo && !inActiveDemo && !activePaperId) {
+      openUnlockModal(blueprint.subjectId);
+      return;
+    }
+
     setBusyAction(kind);
     setStatusMessage(null);
 
@@ -663,6 +832,11 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
         setStatusMessage({ text: msg });
         onNotify?.(msg, false);
       }
+
+      if (!isUnlocked && hasDemo) {
+        activeDemoSessionSubjectRef.current = blueprint.subjectId;
+        onConsumePaperDemo?.(blueprint.subjectId);
+      }
     } catch {
       const errMsg = 'PDF બનાવવામાં ખામી આવી. કૃપા કરીને ફરી પ્રયાસ કરો.';
       setStatusMessage({ text: errMsg, isError: true });
@@ -677,8 +851,270 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     setHasUnsavedMetaChanges(true);
   };
 
-  // ================= STAGE 1: HOME (NEW PAPER + SAVED PAPERS) =================
+  const renderUnlockModal = () => {
+    if (!unlockModalTarget) return null;
+    const isTstBundle =
+      unlockModalTarget.subjectId === 'tst_paper_1' ||
+      unlockModalTarget.subjectId === 'tst_paper_2';
+    const whatsappHref = buildPaperUnlockRequestWhatsAppHref({
+      studentName: studentName || student?.fullName || 'વિદ્યાર્થી',
+      mobileNumber: studentMobile || student?.mobileNumber || '',
+      paperLabel: unlockModalTarget.title,
+      priceInr: unlockModalTarget.priceInr,
+    });
+
+    return (
+      <div
+        className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+        role="dialog"
+        aria-modal="true"
+        aria-label="પેપર અનલૉક કરો"
+      >
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] shadow-2xl overflow-hidden">
+          <div className="bg-gradient-to-r from-[#1E3A8A] via-[#312E81] to-[#6D28D9] text-white px-4 py-3.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <KeyRound className="h-5 w-5 shrink-0" />
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold truncate">
+                  {unlockModalTarget.title}
+                </h2>
+                <p className="text-[11px] text-indigo-100">
+                  {isTstBundle
+                    ? '₹25 માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક'
+                    : unlockModalTarget.subjectId === 'any'
+                      ? 'ધો.10 (₹25/વિષય) • ધો.9 TST બંને પેપર ₹25'
+                      : `કિંમત : ₹${unlockModalTarget.priceInr} (આજીવન અનલૉક)`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="paper_unlock_modal_close_btn"
+              onClick={() => setUnlockModalTarget(null)}
+              className="min-h-[38px] min-w-[38px] rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0"
+              aria-label="બંધ કરો"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="p-4 space-y-4">
+            {/* Price Highlights */}
+            <div className="rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] p-3 text-xs space-y-1">
+              <div className="flex items-center justify-between font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                <span>{isTstBundle ? 'TST પેપર બંડલ (Paper 1 + Paper 2)' : 'વિષય અનલૉક ફી'}</span>
+                <span className="text-base text-[#047857] dark:text-[#34D399]">
+                  ₹{unlockModalTarget.priceInr}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+                તમે <strong>8-અક્ષરના એક્સેસ કોડ</strong> દ્વારા તરત અનલૉક કરી શકો છો અથવા{' '}
+                <strong>એડમિન (Kiran Sir)</strong> દ્વારા ડાયરેક્ટ અનલૉક કરાવી શકો છો.
+              </p>
+            </div>
+
+            {/* Option 1: Access Code Form */}
+            <form onSubmit={(e) => void handleSubmitUnlockCode(e)} className="space-y-2.5">
+              <label className="block text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                1. એક્સેસ કોડ દ્વારા અનલૉક કરો (8 અક્ષરનો કોડ)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  data-testid="paper_unlock_code_input"
+                  value={unlockCodeInput}
+                  onChange={(e) =>
+                    setUnlockCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
+                  }
+                  maxLength={16}
+                  placeholder="દા.ત. PMT4K9AB અથવા TST7X2MN"
+                  className="flex-1 h-12 rounded-xl border-2 border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] px-3 text-sm font-extrabold tracking-wider uppercase outline-none focus:border-[#6D28D9]"
+                />
+                <button
+                  type="submit"
+                  disabled={unlockBusy || !onRedeemPaperCode}
+                  data-testid="paper_unlock_code_submit_btn"
+                  className="h-12 px-4 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
+                >
+                  {unlockBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Unlock className="h-4 w-4" />
+                  )}
+                  <span>અનલૉક</span>
+                </button>
+              </div>
+              {unlockError && (
+                <p className="text-xs font-bold text-red-600 dark:text-red-400">{unlockError}</p>
+              )}
+              {unlockSuccess && (
+                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  {unlockSuccess}
+                </p>
+              )}
+            </form>
+
+            {/* Option 2: Request Admin Unlock / Code on WhatsApp */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                2. એડમિન દ્વારા અનલૉક કરાવો / કોડ મેળવો
+              </div>
+              <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                UPI: <strong>9099592283@upi</strong> પર ₹{unlockModalTarget.priceInr} પેમેન્ટ કરી
+                WhatsApp પર મેસેજ મોકલો — એડમિન તરત જ કોડ આપશે અથવા ડાયરેક્ટ અનલૉક કરી આપશે.
+              </p>
+              <button
+                type="button"
+                data-testid="paper_unlock_whatsapp_admin_btn"
+                onClick={() => launchExternalUrl(whatsappHref)}
+                className="w-full min-h-[44px] rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>WhatsApp પર અનલૉક કોડ મેળવો (9099592283)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderPaperSubjectCard = (bp: PaperBlueprint) => {
+    const style = SUBJECT_ACCENT[bp.subjectId];
+    const isUnlocked = studentHasPaperAccess(student, bp.subjectId, isAdmin);
+    const hasDemo = studentHasPaperDemoAvailable(student, bp.subjectId, isAdmin);
+    const priceInr = getPaperPriceInr(bp.subjectId);
+    const isTst = bp.subjectId === 'tst_paper_1' || bp.subjectId === 'tst_paper_2';
+    const fullBlueprintLabel = isTst
+      ? `SEB બ્લુપ્રિન્ટ (${bp.totalMarks} ગુણ)`
+      : `બોર્ડ બ્લુપ્રિન્ટ (${bp.totalMarks} ગુણ)`;
+
+    return (
+      <div
+        key={bp.subjectId}
+        data-testid={`paper_subject_${bp.subjectId}`}
+        className={`rounded-2xl bg-white dark:bg-[#1E293B] border-2 ${style.border} p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4`}
+      >
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div
+              className={`h-10 w-10 rounded-xl ${style.iconBg} flex items-center justify-center shadow-sm shrink-0`}
+            >
+              <BookOpen className="h-5 w-5" />
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${style.badgeBg}`}
+              >
+                {isTst ? bp.subjectCode : `કોડ (${bp.subjectCode})`}
+              </span>
+
+              {isUnlocked ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 text-[10px] font-extrabold">
+                  <ShieldCheck className="h-3 w-3" />
+                  <span>અનલૉક ✓</span>
+                </span>
+              ) : hasDemo ? (
+                <>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
+                    <Lock className="h-3 w-3" />
+                    <span>₹{priceInr}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200 px-2 py-0.5 text-[10px] font-extrabold">
+                    <Gift className="h-3 w-3" />
+                    <span>1 ફ્રી ડેમો</span>
+                  </span>
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 px-2 py-0.5 text-[10px] font-extrabold">
+                  <Lock className="h-3 w-3" />
+                  <span>₹{priceInr} • ડેમો પૂર્ણ</span>
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-base sm:text-lg font-extrabold leading-tight">
+              {bp.subjectNameGu}
+            </h3>
+            <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
+              {style.desc}
+            </p>
+          </div>
+        </div>
+
+        {/* 2 Mode Buttons + Unlock Button when locked */}
+        <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          {isUnlocked || hasDemo ? (
+            <>
+              <button
+                type="button"
+                data-testid={`paper_subject_${bp.subjectId}_board80`}
+                onClick={() => void handleStartNewPaper(bp.subjectId, 'board_80')}
+                className="w-full min-h-[44px] rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Layers className="h-4 w-4" />
+                <span>
+                  {fullBlueprintLabel}
+                  {!isUnlocked && hasDemo ? ' (ફ્રી ડેમો)' : ''}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid={`paper_subject_${bp.subjectId}_custom`}
+                onClick={() => void handleStartNewPaper(bp.subjectId, 'custom_marks')}
+                className="w-full min-h-[44px] rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] hover:bg-blue-100 dark:hover:bg-slate-800 border border-[#CBD5E1] dark:border-[#334155] text-[#1E3A8A] dark:text-[#93C5FD] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                <span>કસ્ટમ માર્ક્સ પેપર</span>
+              </button>
+
+              {!isUnlocked && (
+                <button
+                  type="button"
+                  data-testid={`paper_subject_${bp.subjectId}_unlock_btn`}
+                  onClick={() => openUnlockModal(bp.subjectId)}
+                  className="w-full min-h-[38px] rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>
+                    {isTst
+                      ? '₹25 માં TST બંને પેપર અનલૉક કરો'
+                      : `₹${priceInr} માં કાયમી અનલૉક કરો`}
+                  </span>
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              data-testid={`paper_subject_${bp.subjectId}_locked_unlock_btn`}
+              onClick={() => openUnlockModal(bp.subjectId)}
+              className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-[#D97706] to-[#B45309] hover:from-[#B45309] hover:to-[#92400E] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            >
+              <Lock className="h-4 w-4" />
+              <span>
+                {isTst
+                  ? 'અનલૉક કરો — ₹25 (TST Paper 1 & 2)'
+                  : `અનલૉક કરો — ₹${priceInr} (કોડ / એડમિન)`}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // ================= STAGE 1: HOME (FOLDERS: STD 10 + STD 9 TST + SAVED PAPERS) =================
   if (stage === 'subjects' || !blueprint || !bank) {
+    const std10UnlockedCount = STD10_PAPER_SUBJECTS.filter((bp) =>
+      studentHasPaperAccess(student, bp.subjectId, isAdmin)
+    ).length;
+    const tstUnlocked = studentHasPaperAccess(student, 'tst_paper_1', isAdmin);
+
     return (
       <div className="min-h-[100dvh] bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] pb-12">
         <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
@@ -696,16 +1132,29 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                 </button>
                 <div className="min-w-0">
                   <h1 className="text-sm sm:text-base font-extrabold truncate">
-                    પેપર જનરેટર (ધોરણ 10)
+                    પેપર જનરેટર (ધોરણ 10 &amp; ધોરણ 9 TST)
                   </h1>
                   <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
-                    બોર્ડ 80 ગુણ + કસ્ટમ માર્ક્સ • A4 • 11pt Anek Gujarati PDF
+                    દરેક પેપરમાં 1 ફ્રી ડેમો • A4 પ્રોફેશનલ 2-કોલમ PDF
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-2.5 py-1 text-[11px] font-extrabold">
-                Admin Studio
-              </span>
+
+              {isAdmin ? (
+                <span className="shrink-0 rounded-full bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-2.5 py-1 text-[11px] font-extrabold">
+                  Admin Studio
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="paper_header_unlock_code_btn"
+                  onClick={() => openUnlockModal('any')}
+                  className="shrink-0 min-h-[38px] px-3 rounded-xl bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>કોડ નાખો</span>
+                </button>
+              )}
             </div>
 
             {/* Home 2-Tab Switcher */}
@@ -756,13 +1205,14 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             />
           ) : (
             <>
-              <div className="rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#312E81] to-[#5B21B6] text-white p-5 shadow-md space-y-1.5">
+              <div className="rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#312E81] to-[#5B21B6] text-white p-4 sm:p-5 shadow-md space-y-1.5">
                 <h2 className="text-base sm:text-xl font-extrabold leading-snug">
-                  વિષય અને પેપરનો પ્રકાર પસંદ કરો
+                  ધોરણ અને પેપર ફોલ્ડર પસંદ કરો
                 </h2>
                 <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
-                  દરેક વિષયમાં 2 વિકલ્પ છે — <strong>બોર્ડ બ્લુપ્રિન્ટ (80 ગુણ)</strong> અથવા{' '}
-                  <strong>કસ્ટમ માર્ક્સ</strong> (તમે જેટલા પ્રશ્નો પસંદ કરો તેટલા જ ગુણનું પેપર). પસંદગી વખતે દરેક પ્રશ્નનો પાઠ દેખાશે, પણ પેપરમાં પાઠનું નામ નહીં આવે.
+                  દરેક વિષયમાં <strong>1 ફ્રી ડેમો પેપર</strong> અનલૉક છે. ધોરણ 10 માં દરેક વિષય{' '}
+                  <strong>₹25</strong> અને ધોરણ 9 TST માં <strong>₹25 માં બંને પેપર (Paper 1 &amp; 2)</strong>{' '}
+                  કોડ અથવા એડમિન દ્વારા અનલૉક કરી શકાય છે.
                 </p>
               </div>
 
@@ -772,63 +1222,188 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   <p className="text-sm font-bold">Quick Book પ્રશ્નબેંક લોડ થઈ રહી છે…</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {PAPER_SUBJECT_LIST.map((bp) => {
-                    const style = SUBJECT_ACCENT[bp.subjectId];
-                    return (
-                      <div
-                        key={bp.subjectId}
-                        data-testid={`paper_subject_${bp.subjectId}`}
-                        className={`rounded-2xl bg-white dark:bg-[#1E293B] border-2 ${style.border} p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4`}
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div
-                              className={`h-11 w-11 rounded-xl ${style.iconBg} flex items-center justify-center shadow-sm`}
-                            >
-                              <BookOpen className="h-5 w-5" />
-                            </div>
-                            <span
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${style.badgeBg}`}
-                            >
-                              કોડ ({bp.subjectCode})
-                            </span>
-                          </div>
-                          <div>
-                            <h3 className="text-base sm:text-lg font-extrabold leading-tight">
-                              {bp.subjectNameGu}
-                            </h3>
-                            <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                              {style.desc}
-                            </p>
-                          </div>
+                <div className="space-y-5">
+                  {/* ================= FOLDER 1: ધોરણ 10 પેપર ================= */}
+                  <section
+                    data-testid="paper_folder_std10"
+                    className="rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-[#CBD5E1] dark:border-[#334155] shadow-sm overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      data-testid="paper_folder_std10_toggle"
+                      onClick={() => setStd10FolderOpen((v) => !v)}
+                      className="w-full px-4 py-3.5 bg-gradient-to-r from-[#EFF4FA] to-white dark:from-[#0F172A] dark:to-[#1E293B] border-b border-[#E2E8F0] dark:border-[#334155] flex items-center justify-between gap-3 text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-11 w-11 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center shadow-sm shrink-0">
+                          {std10FolderOpen ? (
+                            <FolderOpen className="h-5 w-5" />
+                          ) : (
+                            <Folder className="h-5 w-5" />
+                          )}
                         </div>
-
-                        {/* 2 Mode Buttons per Subject */}
-                        <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                          <button
-                            type="button"
-                            data-testid={`paper_subject_${bp.subjectId}_board80`}
-                            onClick={() => void handleStartNewPaper(bp.subjectId, 'board_80')}
-                            className="w-full min-h-[44px] rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-                          >
-                            <Layers className="h-4 w-4" />
-                            <span>બોર્ડ બ્લુપ્રિન્ટ (80 ગુણ)</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            data-testid={`paper_subject_${bp.subjectId}_custom`}
-                            onClick={() => void handleStartNewPaper(bp.subjectId, 'custom_marks')}
-                            className="w-full min-h-[44px] rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] hover:bg-blue-100 dark:hover:bg-slate-800 border border-[#CBD5E1] dark:border-[#334155] text-[#1E3A8A] dark:text-[#93C5FD] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <SlidersHorizontal className="h-4 w-4" />
-                            <span>કસ્ટમ માર્ક્સ પેપર</span>
-                          </button>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                              ધોરણ 10 પેપર
+                            </h3>
+                            <span className="rounded-full bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-blue-200 px-2 py-0.5 text-[10px] font-extrabold">
+                              5 વિષયો
+                            </span>
+                            {std10UnlockedCount === STD10_PAPER_SUBJECTS.length ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 text-[10px] font-extrabold">
+                                <Unlock className="h-3 w-3" />
+                                <span>બધા અનલૉક ✓</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
+                                <Lock className="h-3 w-3" />
+                                <span>
+                                  {std10UnlockedCount}/5 અનલૉક • ₹25/વિષય
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">
+                            ગણિત, વિજ્ઞાન, સામાજિક વિજ્ઞાન, ગુજરાતી, English • બોર્ડ 80 ગુણ + કસ્ટમ માર્ક્સ • 1 ફ્રી ડેમો
+                          </p>
                         </div>
                       </div>
-                    );
-                  })}
+                      {std10FolderOpen ? (
+                        <ChevronDown className="h-5 w-5 text-[#475569] shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-5 w-5 text-[#475569] shrink-0" />
+                      )}
+                    </button>
+
+                    {std10FolderOpen && (
+                      <div className="p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {STD10_PAPER_SUBJECTS.map((bp) => renderPaperSubjectCard(bp))}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* ================= FOLDER 2: ધોરણ 9 પેપર -> SUBFOLDER: TST પેપર ================= */}
+                  <section
+                    data-testid="paper_folder_std9"
+                    className="rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-violet-300 dark:border-violet-800/80 shadow-sm overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      data-testid="paper_folder_std9_toggle"
+                      onClick={() => setStd9FolderOpen((v) => !v)}
+                      className="w-full px-4 py-3.5 bg-gradient-to-r from-[#F5F3FF] to-white dark:from-[#1E1B4B]/70 dark:to-[#1E293B] border-b border-violet-200 dark:border-violet-900/70 flex items-center justify-between gap-3 text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-11 w-11 rounded-xl bg-[#6D28D9] text-white flex items-center justify-center shadow-sm shrink-0">
+                          {std9FolderOpen ? (
+                            <FolderOpen className="h-5 w-5" />
+                          ) : (
+                            <Folder className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                              ધોરણ 9 પેપર
+                            </h3>
+                            <span className="rounded-full bg-violet-100 dark:bg-violet-950 text-violet-900 dark:text-violet-200 px-2 py-0.5 text-[10px] font-extrabold">
+                              TST પેપર ફોલ્ડર
+                            </span>
+                            {tstUnlocked ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 text-[10px] font-extrabold">
+                                <Unlock className="h-3 w-3" />
+                                <span>અનલૉક ✓</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
+                                <Lock className="h-3 w-3" />
+                                <span>₹25 (TST બંને પેપર) • 1 ફ્રી ડેમો</span>
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">
+                            પ્રખરતા શોધ કસોટી (SEB TST — ધોરણ 9) • TST PAPER 1 અને TST PAPER 2
+                          </p>
+                        </div>
+                      </div>
+                      {std9FolderOpen ? (
+                        <ChevronDown className="h-5 w-5 text-[#6D28D9] shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-5 w-5 text-[#6D28D9] shrink-0" />
+                      )}
+                    </button>
+
+                    {std9FolderOpen && (
+                      <div className="p-3.5 sm:p-4">
+                        {/* Inner Subfolder: TST પેપર */}
+                        <div
+                          data-testid="paper_subfolder_tst"
+                          className="rounded-2xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-violet-200 dark:border-violet-900/70 overflow-hidden"
+                        >
+                          <div className="px-3.5 py-3 bg-violet-50/80 dark:bg-violet-950/30 border-b border-violet-200/80 dark:border-violet-900/60 flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              data-testid="paper_subfolder_tst_toggle"
+                              onClick={() => setTstSubfolderOpen((v) => !v)}
+                              className="flex items-center gap-2.5 text-left cursor-pointer min-w-0 flex-1"
+                            >
+                              <div className="h-9 w-9 rounded-lg bg-[#5B21B6] text-white flex items-center justify-center shrink-0">
+                                {tstSubfolderOpen ? (
+                                  <FolderOpen className="h-4 w-4" />
+                                ) : (
+                                  <Folder className="h-4 w-4" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm sm:text-base font-extrabold text-[#3B0764] dark:text-[#DDD6FE] flex items-center gap-1.5 flex-wrap">
+                                  <span>TST પેપર</span>
+                                  <span className="text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
+                                    (TST PAPER 1 &amp; TST PAPER 2)
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                                  ₹25 માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક • દરેકમાં 1 ફ્રી ડેમો
+                                </p>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {!tstUnlocked && (
+                                <button
+                                  type="button"
+                                  data-testid="paper_tst_bundle_unlock_btn"
+                                  onClick={() => openUnlockModal('tst_paper_1')}
+                                  className="min-h-[36px] px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" />
+                                  <span>₹25 માં અનલૉક</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setTstSubfolderOpen((v) => !v)}
+                                className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center hover:bg-violet-100 dark:hover:bg-violet-900/40 cursor-pointer"
+                                aria-label="TST ફોલ્ડર ખોલો/બંધ કરો"
+                              >
+                                {tstSubfolderOpen ? (
+                                  <ChevronDown className="h-4 w-4 text-[#6D28D9]" />
+                                ) : (
+                                  <ChevronRight className="h-4 w-4 text-[#6D28D9]" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          {tstSubfolderOpen && (
+                            <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {STD9_TST_PAPER_SUBJECTS.map((bp) => renderPaperSubjectCard(bp))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </section>
                 </div>
               )}
 
@@ -868,7 +1443,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                             </span>
                           </div>
                           <div className="text-xs font-bold truncate">
-                            {paper.metadata.examName || 'ધોરણ 10 પેપર'}
+                            {paper.metadata.examName || 'પેપર'}
                           </div>
                           <div className="text-[10px] text-[#64748B] truncate">
                             {paper.metadata.schoolName || 'પ્રિવ્યુ / PDF માટે ખોલો'}
@@ -882,6 +1457,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             </>
           )}
         </main>
+        {renderUnlockModal()}
       </div>
     );
   }
@@ -932,6 +1508,26 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
         </header>
 
         <main className="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+          {!studentHasPaperAccess(student, blueprint.subjectId, isAdmin) && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 font-bold text-amber-950 dark:text-amber-200">
+                <Gift className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0" />
+                <span>
+                  1 ફ્રી ડેમો મોડ — અનલિમિટેડ પેપર માટે ₹{getPaperPriceInr(blueprint.subjectId)} માં
+                  અનલૉક કરો.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => openUnlockModal(blueprint.subjectId)}
+                className="min-h-[34px] px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>અનલૉક (₹{getPaperPriceInr(blueprint.subjectId)})</span>
+              </button>
+            </div>
+          )}
+
           {/* Paper Header Details Form + Save + 3 PDF Actions */}
           <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-4 shadow-sm space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1203,6 +1799,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             includeAnswers={includeAnswers}
           />
         </main>
+        {renderUnlockModal()}
       </div>
     );
   }
@@ -1244,7 +1841,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               </button>
               <div className="min-w-0">
                 <h1 className="text-sm sm:text-base font-extrabold truncate">
-                  {subjectDisplayTitle} — બોર્ડ 80 ગુણ
+                  {subjectDisplayTitle} —{' '}
+                  {blueprint.subjectId === 'tst_paper_1' || blueprint.subjectId === 'tst_paper_2'
+                    ? `SEB બ્લુપ્રિન્ટ (${blueprint.totalMarks} ગુણ)`
+                    : `બોર્ડ ${blueprint.totalMarks} ગુણ`}
                 </h1>
                 <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
                   {selectedCount} / {totalSlotCount} પ્રશ્નો પસંદ • કુલ ગુણ {blueprint.totalMarks}

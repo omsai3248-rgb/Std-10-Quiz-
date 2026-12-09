@@ -35,15 +35,23 @@ import {
   type CodeBatchFolder,
 } from '../utils/batchCodeUtils';
 import {
+  ALL_PAPER_CODE_SCOPES,
+  ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
   displayPaymentTransactionRef,
   getDefaultPrefix,
   getFixedPlanPrice,
+  getPaperPriceInr,
+  getPaperUnlockDisplayName,
   getSubjectDisplayName,
+  isPaperCodeScope,
   resolveCodeSubjectId,
   resolvePaymentSubjectId,
+  studentHasAllPapersUnlocked,
+  studentHasPaperAccess,
   type AccessCode,
   type AdminFocusedTarget,
+  type PaperUnlockKey,
   type PaymentRequest,
   type StudentProfile,
   type SubjectId,
@@ -82,6 +90,7 @@ const DirectMobileCodeCard: React.FC<{
   const { lang, t } = useTranslation();
   const [mobileInput, setMobileInput] = useState('');
   const [nameInput, setNameInput] = useState('');
+  const [codeCategory, setCodeCategory] = useState<'quiz' | 'paper'>('quiz');
   const [subjectId, setSubjectId] = useState<string>('all');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedResult, setGeneratedResult] = useState<DirectMobileCodeResult | null>(null);
@@ -175,8 +184,41 @@ const DirectMobileCodeCard: React.FC<{
           </div>
         )}
 
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="direct_code_category_quiz"
+            onClick={() => {
+              setCodeCategory('quiz');
+              setSubjectId('all');
+            }}
+            className={`flex-1 min-h-[40px] rounded-xl px-3 py-1.5 text-xs font-extrabold border transition-colors cursor-pointer ${
+              codeCategory === 'quiz'
+                ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
+            }`}
+          >
+            {lang === 'en' ? 'Quiz Codes' : 'ક્વિઝ કોડ (Quiz)'}
+          </button>
+          <button
+            type="button"
+            data-testid="direct_code_category_paper"
+            onClick={() => {
+              setCodeCategory('paper');
+              setSubjectId('paper_maths');
+            }}
+            className={`flex-1 min-h-[40px] rounded-xl px-3 py-1.5 text-xs font-extrabold border transition-colors cursor-pointer ${
+              codeCategory === 'paper'
+                ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
+            }`}
+          >
+            {lang === 'en' ? 'Paper Codes (₹25)' : 'પેપર કોડ (Paper • ₹25)'}
+          </button>
+        </div>
+
         <div className="flex flex-wrap gap-1.5">
-          {SUBJECT_LIST.map((subId) => {
+          {(codeCategory === 'quiz' ? SUBJECT_LIST : ALL_PAPER_CODE_SCOPES).map((subId) => {
             const active = subjectId === subId;
             const price = getFixedPlanPrice(subId);
             return (
@@ -186,7 +228,9 @@ const DirectMobileCodeCard: React.FC<{
                 onClick={() => setSubjectId(subId)}
                 className={`min-h-[40px] rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                    ? codeCategory === 'paper'
+                      ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                      : 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
                     : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
                 }`}
               >
@@ -653,20 +697,39 @@ const PaymentRequestCard: React.FC<{
       {req.status === 'pending' && (
         <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-wrap gap-1.5">
-            {SUBJECT_LIST.map((subId) => (
+            {(isPaperCodeScope(selectedApproveSubject) ? ALL_PAPER_CODE_SCOPES : SUBJECT_LIST).map((subId) => (
               <button
                 key={subId}
                 type="button"
                 onClick={() => setSelectedApproveSubject(subId)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer ${
                   selectedApproveSubject === subId
-                    ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                    ? isPaperCodeScope(subId)
+                      ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                      : 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
                     : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
                 }`}
               >
                 {getSubjectDisplayName(subId, lang)}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedApproveSubject(
+                  isPaperCodeScope(selectedApproveSubject) ? 'all' : 'paper_maths'
+                )
+              }
+              className="rounded-lg px-2.5 py-1 text-xs font-extrabold border border-dashed border-[#6D28D9] text-[#6D28D9] dark:text-[#C4B5FD] cursor-pointer"
+            >
+              {isPaperCodeScope(selectedApproveSubject)
+                ? lang === 'en'
+                  ? 'Switch to Quiz'
+                  : 'ક્વિઝ પસંદ કરો'
+                : lang === 'en'
+                  ? 'Switch to Paper'
+                  : 'પેપર પસંદ કરો'}
+            </button>
           </div>
 
           <input
@@ -776,6 +839,7 @@ export const AdminAllCodesTab: React.FC<{
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_CODES);
 
   const [showGenerator, setShowGenerator] = useState(false);
+  const [genCategory, setGenCategory] = useState<'quiz' | 'paper'>('quiz');
   const [genSubjectId, setGenSubjectId] = useState('all');
   const [countInputText, setCountInputText] = useState('400');
   const [batchName, setBatchName] = useState('Batch 1');
@@ -1040,24 +1104,66 @@ export const AdminAllCodesTab: React.FC<{
             </button>
           </div>
 
-          {/* Subject Pills */}
-          <div className="space-y-1">
+          {/* Quiz vs Paper Category Toggle + Subject Pills */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="bulk_category_quiz"
+                onClick={() => {
+                  setGenCategory('quiz');
+                  setGenSubjectId('all');
+                }}
+                className={`flex-1 min-h-[40px] rounded-xl px-3 py-1.5 text-xs font-extrabold border transition-colors cursor-pointer ${
+                  genCategory === 'quiz'
+                    ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                    : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
+                }`}
+              >
+                {lang === 'en' ? 'Quiz Codes' : 'ક્વિઝ કોડ (Quiz)'}
+              </button>
+              <button
+                type="button"
+                data-testid="bulk_category_paper"
+                onClick={() => {
+                  setGenCategory('paper');
+                  setGenSubjectId('paper_maths');
+                }}
+                className={`flex-1 min-h-[40px] rounded-xl px-3 py-1.5 text-xs font-extrabold border transition-colors cursor-pointer ${
+                  genCategory === 'paper'
+                    ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                    : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
+                }`}
+              >
+                {lang === 'en' ? 'Paper Codes (₹25)' : 'પેપર કોડ (Paper • ₹25)'}
+              </button>
+            </div>
+
             <p className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
-              {lang === 'en' ? 'Select Subject Scope' : 'વિષય પસંદ કરો'}
+              {genCategory === 'paper'
+                ? lang === 'en'
+                  ? 'Select Paper Scope (₹25 per Std 10 subject or TST bundle, ₹125 All Papers)'
+                  : 'પેપર વિષય પસંદ કરો (ધો.10 દરેક વિષય ₹25, TST બંને પેપર ₹25, બધા ₹125)'
+                : lang === 'en'
+                  ? 'Select Quiz Subject Scope'
+                  : 'ક્વિઝ વિષય પસંદ કરો'}
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {SUBJECT_LIST.map((subId) => (
+              {(genCategory === 'quiz' ? SUBJECT_LIST : ALL_PAPER_CODE_SCOPES).map((subId) => (
                 <button
                   key={subId}
                   type="button"
                   onClick={() => setGenSubjectId(subId)}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-bold border cursor-pointer transition-colors ${
                     genSubjectId === subId
-                      ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                      ? genCategory === 'paper'
+                        ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                        : 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
                       : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
                   }`}
                 >
-                  {getSubjectDisplayName(subId, lang)} ({getDefaultPrefix(subId)})
+                  {getSubjectDisplayName(subId, lang)} ({getDefaultPrefix(subId)}) • ₹
+                  {getFixedPlanPrice(subId)}
                 </button>
               ))}
             </div>
@@ -1694,7 +1800,13 @@ export const AdminAllCodesTab: React.FC<{
                       </div>
 
                       <div className="flex flex-wrap gap-1.5 text-[11px]">
-                        <span className="rounded-md bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE] px-2 py-0.5 font-bold">
+                        <span
+                          className={`rounded-md px-2 py-0.5 font-bold ${
+                            isPaperCodeScope(resolvedSub)
+                              ? 'bg-[#EDE9FE] dark:bg-[#2E1065]/70 text-[#5B21B6] dark:text-[#DDD6FE]'
+                              : 'bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE]'
+                          }`}
+                        >
                           {getSubjectDisplayName(resolvedSub, lang)}
                         </span>
                         {item.batchName && (
@@ -1943,7 +2055,13 @@ export const AdminUsedCodesTab: React.FC<{
                     {item.code}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-md bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE] px-2 py-0.5 text-[11px] font-bold">
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                        isPaperCodeScope(resolvedSub)
+                          ? 'bg-[#EDE9FE] dark:bg-[#2E1065]/70 text-[#5B21B6] dark:text-[#DDD6FE]'
+                          : 'bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE]'
+                      }`}
+                    >
                       {getSubjectDisplayName(resolvedSub, lang)}
                     </span>
                     <button
@@ -2009,6 +2127,11 @@ export const AdminStudentsTab: React.FC<{
   onClearFocusedTarget?: () => void;
   onToggleStudentAccess: (student: StudentProfile, grantAccess: boolean) => void;
   onToggleStudentPaperAccess?: (student: StudentProfile, grantAccess: boolean) => void;
+  onUpdateStudentPaperSubjectAccess?: (
+    student: StudentProfile,
+    paperKey: PaperUnlockKey,
+    grantAccess: boolean
+  ) => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
     subjectId: SubjectId,
@@ -2025,6 +2148,7 @@ export const AdminStudentsTab: React.FC<{
   onClearFocusedTarget,
   onToggleStudentAccess,
   onToggleStudentPaperAccess,
+  onUpdateStudentPaperSubjectAccess,
   onUpdateStudentSubjectAccess,
   onDeleteStudent,
 }) => {
@@ -2112,6 +2236,11 @@ export const AdminStudentsTab: React.FC<{
                 : (st.unlockedSubjects ?? []).filter((s) => s !== 'all')
             );
             const hasFull = st.hasQuizAccess || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
+            const hasAllPapers = studentHasAllPapersUnlocked(st);
+            const unlockedPaperCount = ALL_PAPER_UNLOCK_KEYS.filter((k) =>
+              studentHasPaperAccess(st, k)
+            ).length;
+            const demoUsedCount = (st.paperDemoUsed ?? []).length;
             const highlighted = isFocusedStudent(st);
             return (
               <div
@@ -2138,21 +2267,44 @@ export const AdminStudentsTab: React.FC<{
                       +91 {st.mobileNumber} • {formatTimestampLabel(st.updatedAt ?? st.createdAt, lang)}
                     </p>
                   </div>
-                  <span
-                    className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                      hasFull
-                        ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                        hasFull
+                          ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
+                          : unlockedSet.size > 0
+                            ? 'bg-[#DBEAFE] text-[#1E3A8A] dark:bg-[#1E3A5F] dark:text-[#DBEAFE]'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {lang === 'en' ? 'Quiz: ' : 'ક્વિઝ: '}
+                      {hasFull
+                        ? t.unlockedBadge
                         : unlockedSet.size > 0
-                          ? 'bg-[#DBEAFE] text-[#1E3A8A] dark:bg-[#1E3A5F] dark:text-[#DBEAFE]'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    {hasFull
-                      ? t.unlockedBadge
-                      : unlockedSet.size > 0
-                        ? t.partialUnlockedBadge
-                        : t.lockedBadge}
-                  </span>
+                          ? `${unlockedSet.size}/${ALL_SUBJECT_IDS.length}`
+                          : t.lockedBadge}
+                    </span>
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                        hasAllPapers
+                          ? 'bg-[#EDE9FE] text-[#5B21B6] dark:bg-[#2E1065] dark:text-[#DDD6FE]'
+                          : unlockedPaperCount > 0
+                            ? 'bg-[#F3E8FF] text-[#6D28D9] dark:bg-[#3B0764] dark:text-[#E9D5FF]'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {lang === 'en' ? 'Paper: ' : 'પેપર: '}
+                      {hasAllPapers
+                        ? lang === 'en'
+                          ? 'All ON'
+                          : 'બધા અનલૉક'
+                        : unlockedPaperCount > 0
+                          ? `${unlockedPaperCount}/${ALL_PAPER_UNLOCK_KEYS.length}`
+                          : lang === 'en'
+                            ? 'Locked (1 Demo)'
+                            : 'લૉક (1 ડેમો)'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] p-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
@@ -2162,6 +2314,11 @@ export const AdminStudentsTab: React.FC<{
                   <span>
                     {t.bestScoreLabel} <strong>{st.bestScorePercent}%</strong>
                   </span>
+                  {demoUsedCount > 0 && (
+                    <span className="text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
+                      {lang === 'en' ? `Demos used: ${demoUsedCount}` : `ડેમો વપરાયા: ${demoUsedCount}`}
+                    </span>
+                  )}
                   {st.redeemedCode && (
                     <span className="font-mono font-bold text-[#047857] dark:text-[#6EE7B7]">
                       {st.redeemedCode}
@@ -2169,80 +2326,123 @@ export const AdminStudentsTab: React.FC<{
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {ALL_SUBJECT_IDS.map((subId) => {
-                    const active = unlockedSet.has(subId);
-                    return (
-                      <button
-                        key={subId}
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => onUpdateStudentSubjectAccess(st, subId, !active)}
-                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
-                          active
-                            ? 'bg-[#047857] text-white border-[#047857]'
-                            : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
-                        }`}
-                      >
-                        {active ? '✓ ' : ''}
-                        {getSubjectDisplayName(subId, lang)}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {onToggleStudentPaperAccess && (
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    data-testid={`toggle_paper_access_${st.id || st.userId}`}
-                    onClick={() =>
-                      onToggleStudentPaperAccess(st, !st.paperGeneratorAccess)
-                    }
-                    className={`w-full min-h-[42px] px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
-                      st.paperGeneratorAccess
-                        ? 'bg-[#EDE9FE] dark:bg-[#2E1065]/70 border-[#7C3AED] text-[#5B21B6] dark:text-[#DDD6FE]'
-                        : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8] hover:border-[#7C3AED]/60'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <FileText className="h-4 w-4 shrink-0" />
-                      <span>
-                        {lang === 'en' ? 'Paper Generator Access' : 'પેપર જનરેટર એક્સેસ'}
-                      </span>
+                {/* 1. Separate Quiz Access Section */}
+                <div className="rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0F172A]/70 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]">
+                      {lang === 'en' ? '1. Quiz Access (Separate)' : '૧. ક્વિઝ અનલૉક (અલગથી)'}
                     </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                        st.paperGeneratorAccess
-                          ? 'bg-[#7C3AED] text-white'
-                          : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      data-testid={`toggle_quiz_all_${st.id || st.userId}`}
+                      onClick={() => onToggleStudentAccess(st, !hasFull)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-60 ${
+                        hasFull
+                          ? 'bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400'
+                          : 'bg-[#1E3A8A] hover:bg-[#172554] text-white'
                       }`}
                     >
-                      {st.paperGeneratorAccess
+                      {hasFull
                         ? lang === 'en'
-                          ? 'ON'
-                          : 'ચાલુ (ON)'
+                          ? 'Lock All Quiz'
+                          : 'બધી ક્વિઝ લૉક'
                         : lang === 'en'
-                          ? 'OFF'
-                          : 'બંધ (OFF)'}
-                    </span>
-                  </button>
+                          ? 'Unlock All Quiz'
+                          : 'બધી ક્વિઝ અનલૉક'}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {ALL_SUBJECT_IDS.map((subId) => {
+                      const active = unlockedSet.has(subId);
+                      return (
+                        <button
+                          key={subId}
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => onUpdateStudentSubjectAccess(st, subId, !active)}
+                          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
+                            active
+                              ? 'bg-[#047857] text-white border-[#047857]'
+                              : 'bg-white dark:bg-[#1E293B] border-[#CBD5E1] dark:border-[#334155]'
+                          }`}
+                        >
+                          {active ? '✓ ' : ''}
+                          {getSubjectDisplayName(subId, lang)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Separate Paper Generator Access Section */}
+                {(onToggleStudentPaperAccess || onUpdateStudentPaperSubjectAccess) && (
+                  <div className="rounded-xl border border-[#DDD6FE] dark:border-[#4C1D95] bg-[#FAF5FF] dark:bg-[#1E1038]/60 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#5B21B6] dark:text-[#DDD6FE]">
+                        <FileText className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {lang === 'en'
+                            ? '2. Paper Generator Access (Separate)'
+                            : '૨. પેપર જનરેટર અનલૉક (અલગથી)'}
+                        </span>
+                      </span>
+                      {onToggleStudentPaperAccess && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          data-testid={`toggle_paper_access_${st.id || st.userId}`}
+                          onClick={() => onToggleStudentPaperAccess(st, !hasAllPapers)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-60 ${
+                            hasAllPapers
+                              ? 'bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400'
+                              : 'bg-[#6D28D9] hover:bg-[#5B21B6] text-white'
+                          }`}
+                        >
+                          {hasAllPapers
+                            ? lang === 'en'
+                              ? 'Lock All Papers'
+                              : 'બધા પેપર લૉક'
+                            : lang === 'en'
+                              ? 'Unlock All Papers'
+                              : 'બધા પેપર અનલૉક'}
+                        </button>
+                      )}
+                    </div>
+
+                    {onUpdateStudentPaperSubjectAccess && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {ALL_PAPER_UNLOCK_KEYS.map((paperKey) => {
+                          const active = studentHasPaperAccess(st, paperKey);
+                          const price = getPaperPriceInr(paperKey);
+                          return (
+                            <button
+                              key={paperKey}
+                              type="button"
+                              disabled={isBusy}
+                              data-testid={`toggle_paper_${paperKey}_${st.id || st.userId}`}
+                              onClick={() =>
+                                onUpdateStudentPaperSubjectAccess(st, paperKey, !active)
+                              }
+                              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
+                                active
+                                  ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                                  : 'bg-white dark:bg-[#1E293B] border-[#DDD6FE] dark:border-[#4C1D95] text-[#4C1D95] dark:text-[#DDD6FE]'
+                              }`}
+                            >
+                              {active ? '✓ ' : ''}
+                              {getPaperUnlockDisplayName(paperKey, lang)} • ₹{price}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => onToggleStudentAccess(st, !hasFull)}
-                    className={`flex-1 h-11 rounded-xl text-xs font-extrabold transition-colors cursor-pointer disabled:opacity-60 ${
-                      hasFull
-                        ? 'border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40'
-                        : 'bg-[#1E3A8A] hover:bg-[#172554] text-white'
-                    }`}
-                  >
-                    {hasFull ? t.revokeAccessBtn : t.grantAllAccessBtn}
-                  </button>
-                  {(hasFull || unlockedSet.size > 0) &&
+                  {(hasFull || unlockedSet.size > 0 || unlockedPaperCount > 0) &&
                     /^[0-9]{10}$/.test(st.mobileNumber.replace(/\D/g, '').slice(-10)) && (
                       <button
                         type="button"
@@ -2251,7 +2451,11 @@ export const AdminStudentsTab: React.FC<{
                         onClick={() => {
                           const unlockedScope = hasFull
                             ? 'all'
-                            : Array.from(unlockedSet)[0] || 'all';
+                            : unlockedSet.size > 0
+                              ? Array.from(unlockedSet)[0] || 'all'
+                              : hasAllPapers
+                                ? 'paper_all'
+                                : `paper_${ALL_PAPER_UNLOCK_KEYS.find((k) => studentHasPaperAccess(st, k)) || 'maths'}`;
                           launchExternalUrl(
                             buildQuizUnlockWhatsAppHref(
                               {
@@ -2269,10 +2473,12 @@ export const AdminStudentsTab: React.FC<{
                             : 'WhatsApp માં અનલૉક મેસેજ મોકલો'
                         }
                         aria-label={`Send WhatsApp unlock message to ${st.fullName}`}
-                        className="h-11 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer shrink-0"
+                        className="flex-1 h-11 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
                       >
                         <Send className="h-4 w-4" />
-                        <span>WhatsApp</span>
+                        <span>
+                          {lang === 'en' ? 'Send WhatsApp Unlock' : 'WhatsApp અનલૉક મેસેજ'}
+                        </span>
                       </button>
                     )}
                   <button
@@ -2281,7 +2487,7 @@ export const AdminStudentsTab: React.FC<{
                     onClick={() => onDeleteStudent(st)}
                     title={t.deleteBtn}
                     aria-label={`${t.deleteBtn} ${st.fullName}`}
-                    className="h-11 w-11 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 flex items-center justify-center hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-60 cursor-pointer shrink-0"
+                    className="h-11 w-11 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 flex items-center justify-center hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-60 cursor-pointer shrink-0 ml-auto"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -70,7 +70,9 @@ function normalizeSubjectId(raw: string): PaperSubjectId {
     raw === 'social_science' ||
     raw === 'maths' ||
     raw === 'gujarati' ||
-    raw === 'english'
+    raw === 'english' ||
+    raw === 'tst_paper_1' ||
+    raw === 'tst_paper_2'
   ) {
     return raw;
   }

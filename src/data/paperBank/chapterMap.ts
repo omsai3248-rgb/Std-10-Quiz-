@@ -213,6 +213,26 @@ export const PAPER_POOL_CHAPTER_MAP: Record<string, string> = {
   eng_57_email: 'Section E : Email Writing',
   eng_57_report: 'Section E : Report Writing',
   eng_58: 'Section E : Picture Description',
+
+  // ===== TST PAPER 1 (ધોરણ 9 — પ્રખરતા શોધ કસોટી) =====
+  tst1_guj_gadyansh: 'વિભાગ 1 (અ-1) : અપઠિત ગદ્યાંશ',
+  tst1_guj_kavyansh: 'વિભાગ 1 (અ-2) : અપઠિત કાવ્યાંશ',
+  tst1_guj_vyakaran: 'વિભાગ 1 (બ) : ગુજરાતી વ્યાકરણ',
+  tst1_guj_sahitya: 'વિભાગ 1 (ક) : ધો.9 સાહિત્ય-સર્જકો',
+  tst1_eng_passage: 'Section 2 (A-1) : Unseen Passage',
+  tst1_eng_poem: 'Section 2 (A-2) : Unseen Poem',
+  tst1_eng_data: 'Section 2 (A-3) : Non-Verbal Data / Chart',
+  tst1_eng_grammar: 'Section 2 (B) : English Vocab & Grammar',
+  tst1_ss_history: 'વિભાગ 3 (અ) : ધો.9 ઇતિહાસ',
+  tst1_ss_civics: 'વિભાગ 3 (બ) : ધો.9 નાગરિકશાસ્ત્ર',
+  tst1_ss_geography: 'વિભાગ 3 (ક) : ધો.9 ભૂગોળ',
+  tst1_gk: 'વિભાગ 4 : સામાન્ય જ્ઞાન (GK)',
+
+  // ===== TST PAPER 2 (ધોરણ 9 — પ્રખરતા શોધ કસોટી) =====
+  tst2_maths: 'વિભાગ 1 : ધો.9 ગણિત',
+  tst2_science: 'વિભાગ 2 : ધો.9 વિજ્ઞાન',
+  tst2_reasoning: 'વિભાગ 3 : માનસિક યોગ્યતા અને તાર્કિક કસોટી',
+  tst2_aptitude: 'વિભાગ 4 : સંખ્યા શ્રેણી અને ગાણિતિક તર્ક',
 };
 
 export function getChapterNameForPool(poolId: string): string {
@@ -220,7 +240,7 @@ export function getChapterNameForPool(poolId: string): string {
 }
 
 export function getChapterOrderKey(chapterName: string): number {
-  const m = /(?:પ્રકરણ|પાઠ|કવિતા|પ્રશ્ન|Unit|Poem)\s+(\d+)/i.exec(chapterName);
+  const m = /(?:પ્રકરણ|પાઠ|કવિતા|પ્રશ્ન|વિભાગ|Section|Unit|Poem)\s+(\d+)/i.exec(chapterName);
   return m ? Number(m[1]) : 999;
 }
 
@@ -234,7 +254,11 @@ export function getChaptersForSubject(subjectId: PaperSubjectId): string[] {
           ? 'guj_'
           : subjectId === 'english'
             ? 'eng_'
-            : 'ss_';
+            : subjectId === 'tst_paper_1'
+              ? 'tst1_'
+              : subjectId === 'tst_paper_2'
+                ? 'tst2_'
+                : 'ss_';
   const unique = new Set<string>();
   for (const [poolId, ch] of Object.entries(PAPER_POOL_CHAPTER_MAP)) {
     if (poolId.startsWith(prefix) && ch) {

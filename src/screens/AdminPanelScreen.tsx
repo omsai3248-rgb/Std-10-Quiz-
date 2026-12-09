@@ -56,6 +56,7 @@ import {
   type BookOrderPaymentStatus,
   type BookStockMap,
   type InstalledAppInfo,
+  type PaperUnlockKey,
   type PaymentRequest,
   type PublishAppUpdateInput,
   type PushBroadcastRecord,
@@ -144,6 +145,11 @@ interface AdminPanelScreenProps {
   onRejectPayment: (req: PaymentRequest, reason: string) => void;
   onToggleStudentAccess: (student: StudentProfile, grantAccess: boolean) => void;
   onToggleStudentPaperAccess?: (student: StudentProfile, grantAccess: boolean) => void;
+  onUpdateStudentPaperSubjectAccess?: (
+    student: StudentProfile,
+    paperKey: PaperUnlockKey,
+    grantAccess: boolean
+  ) => void;
   onOpenPaperGenerator?: () => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
@@ -257,6 +263,7 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
   onRejectPayment,
   onToggleStudentAccess,
   onToggleStudentPaperAccess,
+  onUpdateStudentPaperSubjectAccess,
   onOpenPaperGenerator,
   onUpdateStudentSubjectAccess,
   onPublishAppUpdate,
@@ -963,6 +970,7 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
             onClearFocusedTarget={onClearFocusedTarget}
             onToggleStudentAccess={onToggleStudentAccess}
             onToggleStudentPaperAccess={onToggleStudentPaperAccess}
+            onUpdateStudentPaperSubjectAccess={onUpdateStudentPaperSubjectAccess}
             onUpdateStudentSubjectAccess={onUpdateStudentSubjectAccess}
             onDeleteStudent={(st) =>
               openDeleteModal({

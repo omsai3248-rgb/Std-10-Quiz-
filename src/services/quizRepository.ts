@@ -105,16 +105,21 @@ import {
   type QueuedSyncOperation,
 } from './syncManager';
 import {
+  ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
   DEFAULT_ADMIN_NOTIFICATION_PREFS,
   DEFAULT_BOOK_STOCK,
   getDefaultPrefix,
   getFixedPlanPrice,
   getSubjectDisplayName,
+  isPaperCodeScope,
+  isValidAccessScope,
   isValidIndianMobile10,
   normalizeIndianMobile10,
+  paperCodeScopeToUnlockKey,
   resolveCodeSubjectId,
   resolvePaymentSubjectId,
+  studentHasAllPapersUnlocked,
   type AccessCode,
   type AccessCodeUsedBy,
   type AdminChatMessage,
@@ -134,6 +139,7 @@ import {
   type BookStockInventory,
   type BookStockMap,
   type ChatMessageStatus,
+  type PaperUnlockKey,
   type PaymentRequest,
   type PushBroadcastCategory,
   type PushBroadcastRecord,
@@ -814,6 +820,12 @@ function mapStudentDoc(id: string, d: Record<string, unknown>): StudentProfile {
     bestScorePercent: Number(d.bestScorePercent ?? 0),
     unlockedSubjects: Array.isArray(d.unlockedSubjects)
       ? d.unlockedSubjects.map((x) => String(x))
+      : [],
+    ...(Array.isArray(d.unlockedPaperSubjects)
+      ? { unlockedPaperSubjects: d.unlockedPaperSubjects.map((x) => String(x)) }
+      : {}),
+    paperDemoUsed: Array.isArray(d.paperDemoUsed)
+      ? d.paperDemoUsed.map((x) => String(x))
       : [],
     freeMockUsedSubjects: Array.isArray(d.freeMockUsedSubjects)
       ? d.freeMockUsedSubjects.map((x) => String(x))
@@ -1748,13 +1760,22 @@ export async function redeemAccessCodePublic(params: {
           String(d.batchName ?? ''),
           String(d.subjectId ?? '')
         );
-        if (
-          params.expectedSubjectId &&
-          params.expectedSubjectId !== 'all' &&
-          codeSubjectId !== 'all' &&
-          codeSubjectId !== params.expectedSubjectId
-        ) {
-          throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
+        const codeIsPaper = isPaperCodeScope(codeSubjectId);
+        const expectedClean = (params.expectedSubjectId ?? '').trim().toLowerCase();
+        if (expectedClean) {
+          if (expectedClean === 'paper_any') {
+            if (!codeIsPaper) {
+              throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
+            }
+          } else if (isPaperCodeScope(expectedClean)) {
+            if (!codeIsPaper || (codeSubjectId !== 'paper_all' && codeSubjectId !== expectedClean)) {
+              throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
+            }
+          } else if (expectedClean !== 'all') {
+            if (codeIsPaper || (codeSubjectId !== 'all' && codeSubjectId !== expectedClean)) {
+              throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
+            }
+          }
         }
 
         const usedByPayload: AccessCodeUsedBy = {
@@ -1776,39 +1797,79 @@ export async function redeemAccessCodePublic(params: {
         });
 
         if (canSyncStudent && stSnap && stSnap.exists()) {
-          const unlockedSet = new Set<string>(
-            Array.isArray(stSnap.data().unlockedSubjects)
-              ? stSnap.data().unlockedSubjects.map((x: unknown) => String(x))
-              : []
-          );
-          if (codeSubjectId === 'all') {
-            unlockedSet.add('all');
-            ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
+          if (codeIsPaper) {
+            const stData = stSnap.data();
+            const existingPaperList: string[] = Array.isArray(stData.unlockedPaperSubjects)
+              ? stData.unlockedPaperSubjects.map((x: unknown) => String(x))
+              : stData.paperGeneratorAccess === true
+                ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
+                : [];
+            const paperSet = new Set<string>(existingPaperList);
+            const unlockKey = paperCodeScopeToUnlockKey(codeSubjectId);
+            if (unlockKey === 'all') {
+              paperSet.add('all');
+              ALL_PAPER_UNLOCK_KEYS.forEach((k) => paperSet.add(k));
+            } else {
+              paperSet.add(unlockKey);
+              if (ALL_PAPER_UNLOCK_KEYS.every((k) => paperSet.has(k))) {
+                paperSet.add('all');
+              }
+            }
+            const nextUnlockedPapers = Array.from(paperSet).slice(0, 10);
+            tx.update(studentRef, {
+              paperGeneratorAccess: true,
+              unlockedPaperSubjects: nextUnlockedPapers,
+              redeemedCode: cleanCode,
+              updatedAt: serverTimestamp(),
+            });
+
+            const existingBackup = loadWebStudentBackup(studentId);
+            if (existingBackup) {
+              saveWebStudentBackup(
+                {
+                  ...existingBackup,
+                  paperGeneratorAccess: true,
+                  unlockedPaperSubjects: nextUnlockedPapers,
+                  redeemedCode: cleanCode,
+                },
+                false
+              );
+            }
           } else {
-            unlockedSet.add(codeSubjectId);
-          }
-          const hasFull =
-            unlockedSet.has('all') || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
-
-          const nextUnlocked = Array.from(unlockedSet).slice(0, 10);
-          tx.update(studentRef, {
-            hasQuizAccess: hasFull,
-            redeemedCode: cleanCode,
-            unlockedSubjects: nextUnlocked,
-            updatedAt: serverTimestamp(),
-          });
-
-          const existingBackup = loadWebStudentBackup(studentId);
-          if (existingBackup) {
-            saveWebStudentBackup(
-              {
-                ...existingBackup,
-                hasQuizAccess: hasFull,
-                redeemedCode: cleanCode,
-                unlockedSubjects: nextUnlocked,
-              },
-              false
+            const unlockedSet = new Set<string>(
+              Array.isArray(stSnap.data().unlockedSubjects)
+                ? stSnap.data().unlockedSubjects.map((x: unknown) => String(x))
+                : []
             );
+            if (codeSubjectId === 'all') {
+              unlockedSet.add('all');
+              ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
+            } else {
+              unlockedSet.add(codeSubjectId);
+            }
+            const hasFull =
+              unlockedSet.has('all') || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
+
+            const nextUnlocked = Array.from(unlockedSet).slice(0, 10);
+            tx.update(studentRef, {
+              hasQuizAccess: hasFull,
+              redeemedCode: cleanCode,
+              unlockedSubjects: nextUnlocked,
+              updatedAt: serverTimestamp(),
+            });
+
+            const existingBackup = loadWebStudentBackup(studentId);
+            if (existingBackup) {
+              saveWebStudentBackup(
+                {
+                  ...existingBackup,
+                  hasQuizAccess: hasFull,
+                  redeemedCode: cleanCode,
+                  unlockedSubjects: nextUnlocked,
+                },
+                false
+              );
+            }
           }
         }
 
@@ -1884,9 +1945,10 @@ export async function generateBulkAccessCodes(
     throw new Error('Please enter at least 1 code to generate.');
   }
 
-  const normalizedSubject = ALL_SUBJECT_IDS.includes(subjectId as SubjectId) ? subjectId : 'all';
+  const normalizedSubject = isValidAccessScope(subjectId) ? subjectId.trim().toLowerCase() : 'all';
   const subjectLabel = getSubjectDisplayName(normalizedSubject);
   const cleanBatch = (batchName.trim() || `${subjectLabel} Batch`).slice(0, 60);
+  const defaultAmount = isPaperCodeScope(normalizedSubject) ? getFixedPlanPrice(normalizedSubject) : 0;
 
   if (hasNativeFirebaseBridge()) {
     return invokeNativeBridgeCall<string[]>((callId) => {
@@ -1920,7 +1982,7 @@ export async function generateBulkAccessCodes(
           requestId: '',
           userName: '',
           mobileNumber: '',
-          amountRupees: 0,
+          amountRupees: defaultAmount,
           batchName: cleanBatch,
           status: 'unused',
           isUsed: false,
@@ -1963,8 +2025,8 @@ export async function generateDirectCodeForMobile(params: {
     throw new Error('INVALID_MOBILE');
   }
   const rawName = (params.userName ?? '').trim().slice(0, 60);
-  const normalizedSubject = ALL_SUBJECT_IDS.includes(params.subjectId as SubjectId)
-    ? (params.subjectId as SubjectId)
+  const normalizedSubject = isValidAccessScope(params.subjectId ?? '')
+    ? (params.subjectId ?? '').trim().toLowerCase()
     : 'all';
 
   if (hasNativeFirebaseBridge()) {
@@ -2507,6 +2569,53 @@ export async function markFreeMockTestUsed(
   }
 }
 
+const VALID_PAPER_DEMO_IDS = new Set([
+  'maths',
+  'science',
+  'social_science',
+  'gujarati',
+  'english',
+  'tst_paper_1',
+  'tst_paper_2',
+]);
+
+export async function markPaperDemoUsed(
+  studentId: string,
+  paperSubjectId: string
+): Promise<void> {
+  const uid = studentId.trim();
+  const cleanPaperId = paperSubjectId.trim().toLowerCase();
+  if (!uid || !VALID_PAPER_DEMO_IDS.has(cleanPaperId)) return;
+
+  const backup = loadWebStudentBackup(uid);
+  if (backup) {
+    const merged = Array.from(new Set([...(backup.paperDemoUsed ?? []), cleanPaperId])).slice(0, 10);
+    saveWebStudentBackup({ ...backup, paperDemoUsed: merged }, Boolean(backup.pendingServerSync));
+  }
+
+  if (hasNativeFirebaseBridge()) {
+    await invokeNativeBridgeCall((callId) => {
+      window.AndroidFirebaseBridge?.markPaperDemoUsed?.(
+        callId,
+        JSON.stringify({ studentId: uid, paperSubjectId: cleanPaperId })
+      );
+    }).catch(() => {});
+    return;
+  }
+
+  if (!canHitServer()) return;
+
+  try {
+    await updateDoc(doc(db, COLLECTION_STUDENTS, uid), {
+      paperDemoUsed: arrayUnion(cleanPaperId),
+      updatedAt: serverTimestamp(),
+    });
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
+  }
+}
+
 export function observeAllStudents(
   onData: (list: StudentProfile[]) => void,
   onError?: (err: Error) => void
@@ -2905,7 +3014,11 @@ export async function toggleStudentPaperAccess(
   student: StudentProfile,
   grantAccess: boolean
 ): Promise<void> {
-  if (Boolean(student.paperGeneratorAccess) === grantAccess) {
+  const hasAllNow = studentHasAllPapersUnlocked(student);
+  const hasNoneNow =
+    !student.paperGeneratorAccess &&
+    (!Array.isArray(student.unlockedPaperSubjects) || student.unlockedPaperSubjects.length === 0);
+  if ((grantAccess && hasAllNow) || (!grantAccess && hasNoneNow)) {
     return;
   }
   const studentId = (student.id || student.userId).trim();
@@ -2923,9 +3036,62 @@ export async function toggleStudentPaperAccess(
   }
   requireUserId();
   const studentRef = doc(db, COLLECTION_STUDENTS, studentId);
+  const nextPaperSubjects = grantAccess ? ['all', ...ALL_PAPER_UNLOCK_KEYS] : [];
   try {
     await updateDoc(studentRef, {
       paperGeneratorAccess: grantAccess,
+      unlockedPaperSubjects: nextPaperSubjects,
+      updatedAt: serverTimestamp(),
+    });
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
+    handleFirestoreError(error, OperationType.UPDATE, studentRef.path);
+  }
+}
+
+export async function updateStudentPaperSubjectAccess(
+  student: StudentProfile,
+  paperKey: PaperUnlockKey,
+  grantAccess: boolean
+): Promise<void> {
+  const studentId = (student.id || student.userId).trim();
+  if (hasNativeFirebaseBridge()) {
+    await invokeNativeBridgeCall((callId) => {
+      window.AndroidFirebaseBridge?.updateStudentPaperSubjectAccess?.(
+        callId,
+        JSON.stringify({
+          studentId,
+          paperKey,
+          grantAccess,
+        })
+      );
+    });
+    return;
+  }
+  requireUserId();
+  const studentRef = doc(db, COLLECTION_STUDENTS, studentId);
+  const baseKeys = Array.isArray(student.unlockedPaperSubjects)
+    ? student.unlockedPaperSubjects.includes('all')
+      ? ALL_PAPER_UNLOCK_KEYS
+      : student.unlockedPaperSubjects.filter((k) => k !== 'all')
+    : student.paperGeneratorAccess
+      ? ALL_PAPER_UNLOCK_KEYS
+      : [];
+  const currentSet = new Set<string>(baseKeys);
+  if (currentSet.has(paperKey) === grantAccess) return;
+
+  if (grantAccess) {
+    currentSet.add(paperKey);
+  } else {
+    currentSet.delete(paperKey);
+  }
+  const hasAll = ALL_PAPER_UNLOCK_KEYS.every((k) => currentSet.has(k));
+  const nextPaperSubjects = hasAll ? ['all', ...ALL_PAPER_UNLOCK_KEYS] : Array.from(currentSet);
+  try {
+    await updateDoc(studentRef, {
+      paperGeneratorAccess: nextPaperSubjects.length > 0,
+      unlockedPaperSubjects: nextPaperSubjects,
       updatedAt: serverTimestamp(),
     });
     markServerSyncSuccess();

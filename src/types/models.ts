@@ -1,7 +1,25 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type SubjectId = 'maths' | 'science' | 'social_science' | 'english' | 'gujarati' | 'hindi';
-export type AccessScopeId = SubjectId | 'all';
+
+export type PaperUnlockKey =
+  | 'maths'
+  | 'science'
+  | 'social_science'
+  | 'gujarati'
+  | 'english'
+  | 'tst_9';
+
+export type PaperCodeScopeId =
+  | 'paper_maths'
+  | 'paper_science'
+  | 'paper_social_science'
+  | 'paper_gujarati'
+  | 'paper_english'
+  | 'paper_tst_9'
+  | 'paper_all';
+
+export type AccessScopeId = SubjectId | 'all' | PaperCodeScopeId;
 
 export interface UserProfile {
   uid: string;
@@ -54,6 +72,8 @@ export interface StudentProfile {
   totalQuizzesTaken: number;
   bestScorePercent: number;
   unlockedSubjects: string[];
+  unlockedPaperSubjects?: string[];
+  paperDemoUsed?: string[];
   freeMockUsedSubjects?: string[];
   paymentRequestIds?: string[];
   activeDeviceId?: string;
@@ -329,16 +349,153 @@ export const ALL_SUBJECT_IDS: SubjectId[] = [
   'hindi',
 ];
 
+export const ALL_PAPER_UNLOCK_KEYS: PaperUnlockKey[] = [
+  'maths',
+  'science',
+  'social_science',
+  'gujarati',
+  'english',
+  'tst_9',
+];
+
+export const ALL_PAPER_CODE_SCOPES: PaperCodeScopeId[] = [
+  'paper_maths',
+  'paper_science',
+  'paper_social_science',
+  'paper_gujarati',
+  'paper_english',
+  'paper_tst_9',
+  'paper_all',
+];
+
 export const PRICE_SINGLE_SUBJECT = 24;
 export const PRICE_ALL_SUBJECTS = 49;
+export const PRICE_PAPER_SINGLE = 25;
+export const PRICE_PAPER_TST_BUNDLE = 25;
+export const PRICE_PAPER_ALL = 125;
+
+export function isPaperCodeScope(scope: string): scope is PaperCodeScopeId {
+  return ALL_PAPER_CODE_SCOPES.includes(scope.trim().toLowerCase() as PaperCodeScopeId);
+}
+
+export function isValidAccessScope(scope: string): scope is AccessScopeId {
+  const clean = scope.trim().toLowerCase();
+  return (
+    clean === 'all' ||
+    ALL_SUBJECT_IDS.includes(clean as SubjectId) ||
+    ALL_PAPER_CODE_SCOPES.includes(clean as PaperCodeScopeId)
+  );
+}
+
+export function paperCodeScopeToUnlockKey(scope: PaperCodeScopeId): PaperUnlockKey | 'all' {
+  switch (scope) {
+    case 'paper_maths':
+      return 'maths';
+    case 'paper_science':
+      return 'science';
+    case 'paper_social_science':
+      return 'social_science';
+    case 'paper_gujarati':
+      return 'gujarati';
+    case 'paper_english':
+      return 'english';
+    case 'paper_tst_9':
+      return 'tst_9';
+    case 'paper_all':
+      return 'all';
+  }
+}
+
+export function getPaperUnlockKeyForSubject(paperSubjectId: string): PaperUnlockKey {
+  const clean = paperSubjectId.trim().toLowerCase();
+  if (clean === 'tst_paper_1' || clean === 'tst_paper_2' || clean === 'tst_9') {
+    return 'tst_9';
+  }
+  if (
+    clean === 'maths' ||
+    clean === 'science' ||
+    clean === 'social_science' ||
+    clean === 'gujarati' ||
+    clean === 'english'
+  ) {
+    return clean;
+  }
+  return 'maths';
+}
+
+export function getPaperCodeScopeForSubject(paperSubjectId: string): PaperCodeScopeId {
+  const key = getPaperUnlockKeyForSubject(paperSubjectId);
+  return `paper_${key}` as PaperCodeScopeId;
+}
+
+export function getPaperPriceInr(subjectOrKey: string): number {
+  const clean = subjectOrKey.trim().toLowerCase();
+  if (clean === 'paper_all' || clean === 'all') return PRICE_PAPER_ALL;
+  if (clean === 'tst_9' || clean === 'paper_tst_9' || clean === 'tst_paper_1' || clean === 'tst_paper_2') {
+    return PRICE_PAPER_TST_BUNDLE;
+  }
+  return PRICE_PAPER_SINGLE;
+}
+
+export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu' | 'en' = 'gu'): string {
+  if (lang === 'en') {
+    switch (key) {
+      case 'maths':
+        return 'Std 10 Maths Paper';
+      case 'science':
+        return 'Std 10 Science Paper';
+      case 'social_science':
+        return 'Std 10 Social Science Paper';
+      case 'gujarati':
+        return 'Std 10 Gujarati Paper';
+      case 'english':
+        return 'Std 10 English Paper';
+      case 'tst_9':
+        return 'Std 9 TST Papers (1 & 2)';
+      case 'all':
+        return 'All Papers (Std 10 + Std 9 TST)';
+    }
+  }
+  switch (key) {
+    case 'maths':
+      return 'ધો.10 ગણિત પેપર';
+    case 'science':
+      return 'ધો.10 વિજ્ઞાન પેપર';
+    case 'social_science':
+      return 'ધો.10 સામાજિક વિજ્ઞાન પેપર';
+    case 'gujarati':
+      return 'ધો.10 ગુજરાતી પેપર';
+    case 'english':
+      return 'ધો.10 English પેપર';
+    case 'tst_9':
+      return 'ધો.9 TST પેપર (1 અને 2)';
+    case 'all':
+      return 'બધા પેપર (ધો.10 + ધો.9 TST)';
+  }
+}
 
 export function getFixedPlanPrice(subjectId: string): number {
-  return subjectId === 'all' ? PRICE_ALL_SUBJECTS : PRICE_SINGLE_SUBJECT;
+  const clean = subjectId.trim().toLowerCase();
+  if (clean === 'paper_all') return PRICE_PAPER_ALL;
+  if (clean === 'paper_tst_9') return PRICE_PAPER_TST_BUNDLE;
+  if (isPaperCodeScope(clean)) return PRICE_PAPER_SINGLE;
+  return clean === 'all' ? PRICE_ALL_SUBJECTS : PRICE_SINGLE_SUBJECT;
 }
 
 export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu'): string {
+  const clean = subjectId.trim().toLowerCase();
+  if (clean === 'paper_maths') return getPaperUnlockDisplayName('maths', lang);
+  if (clean === 'paper_science') return getPaperUnlockDisplayName('science', lang);
+  if (clean === 'paper_social_science') return getPaperUnlockDisplayName('social_science', lang);
+  if (clean === 'paper_gujarati') return getPaperUnlockDisplayName('gujarati', lang);
+  if (clean === 'paper_english') return getPaperUnlockDisplayName('english', lang);
+  if (clean === 'paper_tst_9' || clean === 'tst_9') return getPaperUnlockDisplayName('tst_9', lang);
+  if (clean === 'paper_all') return getPaperUnlockDisplayName('all', lang);
+  if (clean === 'tst_paper_1') return lang === 'en' ? 'Std 9 TST Paper 1' : 'ધો.9 TST પેપર 1';
+  if (clean === 'tst_paper_2') return lang === 'en' ? 'Std 9 TST Paper 2' : 'ધો.9 TST પેપર 2';
+
   if (lang === 'en') {
-    switch (subjectId) {
+    switch (clean) {
       case 'maths':
         return 'Mathematics';
       case 'science':
@@ -355,7 +512,7 @@ export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu
         return 'All Subjects';
     }
   }
-  switch (subjectId) {
+  switch (clean) {
     case 'maths':
       return 'ગણિત';
     case 'science':
@@ -375,6 +532,20 @@ export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu
 
 export function getDefaultPrefix(subjectId: string): string {
   switch (subjectId.trim().toLowerCase()) {
+    case 'paper_maths':
+      return 'PMT';
+    case 'paper_science':
+      return 'PSC';
+    case 'paper_social_science':
+      return 'PSS';
+    case 'paper_gujarati':
+      return 'PGJ';
+    case 'paper_english':
+      return 'PEN';
+    case 'paper_tst_9':
+      return 'TST';
+    case 'paper_all':
+      return 'PAL';
     case 'maths':
       return 'MAT';
     case 'science':
@@ -401,6 +572,9 @@ export function resolveCodeSubjectId(
   if (normalizedExplicit === 'all') {
     return 'all';
   }
+  if (isPaperCodeScope(normalizedExplicit)) {
+    return normalizedExplicit;
+  }
   if (
     normalizedExplicit === 'maths' ||
     normalizedExplicit === 'science' ||
@@ -412,6 +586,14 @@ export function resolveCodeSubjectId(
     return normalizedExplicit;
   }
   const upperCode = code.trim().toUpperCase();
+  if (upperCode.startsWith('PMT')) return 'paper_maths';
+  if (upperCode.startsWith('PSC')) return 'paper_science';
+  if (upperCode.startsWith('PSS')) return 'paper_social_science';
+  if (upperCode.startsWith('PGJ')) return 'paper_gujarati';
+  if (upperCode.startsWith('PEN')) return 'paper_english';
+  if (upperCode.startsWith('TST')) return 'paper_tst_9';
+  if (upperCode.startsWith('PAL')) return 'paper_all';
+
   if (upperCode.startsWith('MAT') || upperCode.startsWith('MTH')) return 'maths';
   if (upperCode.startsWith('SCI')) return 'science';
   if (upperCode.startsWith('SOC') || upperCode.startsWith('SS-')) return 'social_science';
@@ -421,6 +603,7 @@ export function resolveCodeSubjectId(
   if (upperCode.startsWith('ALL')) return 'all';
 
   const cleanBatch = batchName.trim().toLowerCase();
+  if (cleanBatch.includes('tst')) return 'paper_tst_9';
   if (cleanBatch.includes('ગણિત') || cleanBatch.includes('maths') || cleanBatch.includes('math')) {
     return 'maths';
   }
@@ -500,6 +683,48 @@ export function studentHasAccessToSubject(student: StudentProfile, subjectId: Su
     return true;
   }
   return false;
+}
+
+export function studentHasPaperAccess(
+  student: StudentProfile | null | undefined,
+  paperSubjectId: string,
+  isAdmin = false
+): boolean {
+  if (isAdmin) return true;
+  if (!student) return false;
+  const key = getPaperUnlockKeyForSubject(paperSubjectId);
+  if (Array.isArray(student.unlockedPaperSubjects)) {
+    return (
+      student.unlockedPaperSubjects.includes('all') ||
+      student.unlockedPaperSubjects.includes(key)
+    );
+  }
+  return Boolean(student.paperGeneratorAccess);
+}
+
+export function studentHasAllPapersUnlocked(
+  student: StudentProfile | null | undefined,
+  isAdmin = false
+): boolean {
+  if (isAdmin) return true;
+  if (!student) return false;
+  if (Array.isArray(student.unlockedPaperSubjects)) {
+    return (
+      student.unlockedPaperSubjects.includes('all') ||
+      ALL_PAPER_UNLOCK_KEYS.every((k) => student.unlockedPaperSubjects!.includes(k))
+    );
+  }
+  return Boolean(student.paperGeneratorAccess);
+}
+
+export function studentHasPaperDemoAvailable(
+  student: StudentProfile | null | undefined,
+  paperSubjectId: string,
+  isAdmin = false
+): boolean {
+  if (studentHasPaperAccess(student, paperSubjectId, isAdmin)) return false;
+  const used = student?.paperDemoUsed ?? [];
+  return !used.includes(paperSubjectId);
 }
 
 export type AdminNotificationCategory =

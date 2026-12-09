@@ -66,6 +66,7 @@ import {
   markAdminNotificationAsRead,
   markAllAdminNotificationsAsRead,
   markFreeMockTestUsed,
+  markPaperDemoUsed,
   observeAdminChatMessages,
   observeAdminChats,
   observeAdminDirectory,
@@ -110,6 +111,7 @@ import {
   toggleStudentQuizAccess,
   updateAdminNotificationPrefs,
   updateBookStockAdmin,
+  updateStudentPaperSubjectAccess,
   updateStudentSubjectAccess,
   verifyActiveSessionOnResume,
   type AdminPasscodeAuthResult,
@@ -141,10 +143,14 @@ import {
   subscribeWebSwUpdates,
 } from './services/webSwUpdateService';
 import {
+  ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
+  getPaperUnlockDisplayName,
   getSubjectDisplayName,
+  isPaperCodeScope,
   isValidIndianMobile10,
   normalizeIndianMobile10,
+  paperCodeScopeToUnlockKey,
   resolvePaymentSubjectId,
   type AccessCode,
   type ActionBanner,
@@ -162,6 +168,7 @@ import {
   type AppReleaseConfig,
   type GitHubReleaseInfo,
   type InstalledAppInfo,
+  type PaperUnlockKey,
   type PaymentRequest,
   type PublishAppUpdateInput,
   type PushBroadcastRecord,
@@ -598,13 +605,8 @@ const AppContent: React.FC = () => {
   }, [adminProfile?.role, authUser]);
 
   const isAdmin = isFirebaseAdmin;
-  const canUsePaperGenerator = isAdmin || Boolean(student?.paperGeneratorAccess);
-
-  useEffect(() => {
-    if (route.name === 'paper_generator' && !canUsePaperGenerator) {
-      setRoute({ name: 'public', tab: 'quiz' });
-    }
-  }, [route.name, canUsePaperGenerator]);
+  // Every signed-in user gets 1 Free Demo per Paper and can unlock via Code or Admin
+  const canUsePaperGenerator = isAdmin || Boolean(authUser);
 
   const currentNotificationPrefs = useMemo<AdminNotificationPrefs | null>(() => {
     if (!authUser) return null;
@@ -2219,7 +2221,35 @@ const AppContent: React.FC = () => {
         mobileNumber: params.mobile,
         expectedSubjectId: params.expectedSubjectId,
       });
-      persistUnlockedSubject(res.subjectId, params.mobile);
+      if (isPaperCodeScope(res.subjectId)) {
+        const unlockKey = paperCodeScopeToUnlockKey(res.subjectId);
+        setStudent((prev) => {
+          if (!prev) return prev;
+          const base = Array.isArray(prev.unlockedPaperSubjects)
+            ? prev.unlockedPaperSubjects
+            : prev.paperGeneratorAccess
+              ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
+              : [];
+          const nextSet = new Set(base);
+          if (unlockKey === 'all') {
+            nextSet.add('all');
+            ALL_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
+          } else {
+            nextSet.add(unlockKey);
+            if (ALL_PAPER_UNLOCK_KEYS.every((k) => nextSet.has(k))) {
+              nextSet.add('all');
+            }
+          }
+          return {
+            ...prev,
+            paperGeneratorAccess: true,
+            unlockedPaperSubjects: Array.from(nextSet),
+            redeemedCode: res.code,
+          };
+        });
+      } else {
+        persistUnlockedSubject(res.subjectId, params.mobile);
+      }
       setBanner({
         isError: false,
         message: `${t.codeSuccessTitle} (${res.code})`,
@@ -2229,6 +2259,30 @@ const AppContent: React.FC = () => {
       setIsBusy(false);
     }
   };
+
+  const handleConsumePaperDemo = useCallback(
+    (paperSubjectId: string) => {
+      const cleanId = paperSubjectId.trim().toLowerCase();
+      if (!cleanId) return;
+      setStudent((prev) => {
+        if (!prev) return prev;
+        const existing = prev.paperDemoUsed ?? [];
+        if (existing.includes(cleanId)) return prev;
+        return {
+          ...prev,
+          paperDemoUsed: [...existing, cleanId],
+        };
+      });
+      const studentDocId =
+        student?.id ||
+        (linkedMobile10 ? getStudentDocId(linkedMobile10) : '') ||
+        (savedUserMeta.mobile ? getStudentDocId(savedUserMeta.mobile) : '');
+      if (studentDocId) {
+        void markPaperDemoUsed(studentDocId, cleanId).catch(() => {});
+      }
+    },
+    [linkedMobile10, savedUserMeta.mobile, student?.id]
+  );
 
   const handleApprovePayment = async (
     req: PaymentRequest,
@@ -2477,16 +2531,45 @@ const AppContent: React.FC = () => {
         isError: false,
         message: grantAccess
           ? lang === 'en'
-            ? `Paper Generator access granted to ${st.fullName}`
-            : `${st.fullName} ને પેપર જનરેટર એક્સેસ આપવામાં આવ્યું`
+            ? `All Papers unlocked for ${st.fullName}`
+            : `${st.fullName} માટે બધા પેપર અનલૉક કરવામાં આવ્યા`
           : lang === 'en'
             ? `Paper Generator access revoked for ${st.fullName}`
-            : `${st.fullName} નું પેપર જનરેટર એક્સેસ બંધ કરવામાં આવ્યું`,
+            : `${st.fullName} નું બધા પેપરનું એક્સેસ બંધ કરવામાં આવ્યું`,
       });
     } catch (err) {
       setBanner({
         isError: true,
         message: formatAppError(err, 'Paper access update failed'),
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleUpdateStudentPaperSubjectAccess = async (
+    st: StudentProfile,
+    paperKey: PaperUnlockKey,
+    grantAccess: boolean
+  ) => {
+    setIsBusy(true);
+    try {
+      await updateStudentPaperSubjectAccess(st, paperKey, grantAccess);
+      const label = getPaperUnlockDisplayName(paperKey, lang);
+      setBanner({
+        isError: false,
+        message: grantAccess
+          ? lang === 'en'
+            ? `${label} unlocked for ${st.fullName}`
+            : `${st.fullName} માટે ${label} અનલૉક થયું`
+          : lang === 'en'
+            ? `${label} locked for ${st.fullName}`
+            : `${st.fullName} માટે ${label} લૉક કરવામાં આવ્યું`,
+      });
+    } catch (err) {
+      setBanner({
+        isError: true,
+        message: formatAppError(err, 'Paper subject update failed'),
       });
     } finally {
       setIsBusy(false);
@@ -2763,6 +2846,12 @@ const AppContent: React.FC = () => {
       <Suspense fallback={routeSpinner}>
         <LazyPaperGeneratorScreen
           currentUserId={authUser?.uid ?? ''}
+          student={student}
+          studentName={effectiveStudentName}
+          studentMobile={linkedMobile10 || savedUserMeta.mobile}
+          isAdmin={isAdmin}
+          onRedeemPaperCode={handleRedeemCode}
+          onConsumePaperDemo={handleConsumePaperDemo}
           onBack={() =>
             setRoute(
               route.returnTo === 'admin' && isAdmin
@@ -2822,6 +2911,9 @@ const AppContent: React.FC = () => {
           onToggleStudentAccess={(st, grant) => void handleToggleStudentAccess(st, grant)}
           onToggleStudentPaperAccess={(st, grant) =>
             void handleToggleStudentPaperAccess(st, grant)
+          }
+          onUpdateStudentPaperSubjectAccess={(st, paperKey, grant) =>
+            void handleUpdateStudentPaperSubjectAccess(st, paperKey, grant)
           }
           onOpenPaperGenerator={() => setRoute({ name: 'paper_generator', returnTo: 'admin' })}
           onUpdateStudentSubjectAccess={(st, subId, grant) =>

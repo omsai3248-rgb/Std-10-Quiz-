@@ -522,12 +522,22 @@ export function mergeStudentProfilesConflictSafe(
   const mergedFreeMocks = Array.from(
     new Set([...(remote.freeMockUsedSubjects ?? []), ...(local.freeMockUsedSubjects ?? [])])
   ).slice(0, 6);
+  const mergedPaperDemos = Array.from(
+    new Set([...(remote.paperDemoUsed ?? []), ...(local.paperDemoUsed ?? [])])
+  ).slice(0, 10);
+  const mergedUnlockedPapers = Array.isArray(remote.unlockedPaperSubjects)
+    ? remote.unlockedPaperSubjects.slice(0, 10)
+    : Array.isArray(local.unlockedPaperSubjects)
+      ? local.unlockedPaperSubjects.slice(0, 10)
+      : undefined;
 
   return {
     ...remote,
     hasQuizAccess: hasFull,
     paperGeneratorAccess: Boolean(remote.paperGeneratorAccess),
     unlockedSubjects: Array.from(unlocked).slice(0, 10),
+    ...(mergedUnlockedPapers !== undefined ? { unlockedPaperSubjects: mergedUnlockedPapers } : {}),
+    paperDemoUsed: mergedPaperDemos,
     freeMockUsedSubjects: mergedFreeMocks,
     redeemedCode: remote.redeemedCode || local.redeemedCode,
     totalQuizzesTaken: Math.max(remote.totalQuizzesTaken, local.totalQuizzesTaken),

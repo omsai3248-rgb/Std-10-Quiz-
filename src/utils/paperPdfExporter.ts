@@ -141,6 +141,32 @@ function getCustomSectionInstruction(
         return `લેખન વિભાગ : નીચે આપેલા લેખન વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
     }
   }
+  if (subjectId === 'tst_paper_1') {
+    switch (sectionId) {
+      case 'A':
+        return `વિભાગ – 1 : ગુજરાતી — નીચે આપેલા પ્રશ્નોના સાચા વિકલ્પ પસંદ કરો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'B':
+        return `વિભાગ – 2 : English — Choose the correct options. (Total ${sectionMarks} Marks)`;
+      case 'C':
+        return `વિભાગ – 3 : સામાજિક વિજ્ઞાન (ધોરણ 9) — સાચા વિકલ્પ પસંદ કરો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'D':
+      case 'E':
+        return `વિભાગ – 4 : સામાન્ય જ્ઞાન (GK & Current Affairs) — સાચા વિકલ્પ પસંદ કરો. (કુલ ${sectionMarks} ગુણ)`;
+    }
+  }
+  if (subjectId === 'tst_paper_2') {
+    switch (sectionId) {
+      case 'A':
+        return `વિભાગ – 1 : ગણિત (ધોરણ 9) — સાચા વિકલ્પ પસંદ કરો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'B':
+        return `વિભાગ – 2 : વિજ્ઞાન (ધોરણ 9) — સાચા વિકલ્પ પસંદ કરો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'C':
+        return `વિભાગ – 3 : માનસિક યોગ્યતા અને તાર્કિક કસોટી — સાચા વિકલ્પ પસંદ કરો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'D':
+      case 'E':
+        return `વિભાગ – 4 : સંખ્યા શ્રેણી અને ગાણિતિક તર્ક — સાચા વિકલ્પ પસંદ કરો. (કુલ ${sectionMarks} ગુણ)`;
+    }
+  }
   switch (sectionId) {
     case 'A':
       return `નીચે આપેલા હેતુલક્ષી પ્રશ્નોના સૂચના મુજબ જવાબ લખો. (કુલ ${sectionMarks} ગુણ)`;
@@ -238,12 +264,16 @@ export function resolvePaperLayout(
       const question = pool.find((q) => q.id === item.questionId);
       if (!question) return;
 
+      const isMultiSubPool =
+        item.poolId.startsWith('eng_') ||
+        item.poolId.startsWith('tst1_') ||
+        item.poolId.startsWith('tst2_');
       const span =
         item.format === 'matching_table' &&
         question.matchingTable &&
         question.matchingTable.leftItems.length > 0
           ? question.matchingTable.leftItems.length
-          : item.poolId.startsWith('eng_') && question.subItems && question.subItems.length > 1
+          : isMultiSubPool && question.subItems && question.subItems.length > 1
             ? question.subItems.length
             : 1;
 
@@ -256,7 +286,10 @@ export function resolvePaperLayout(
 
       const bpPoolSlot = bpSec?.slots.find((sl) => sl.poolId === item.poolId);
       const subGroupHeading =
-        blueprint.subjectId === 'gujarati' || blueprint.subjectId === 'english'
+        blueprint.subjectId === 'gujarati' ||
+        blueprint.subjectId === 'english' ||
+        blueprint.subjectId === 'tst_paper_1' ||
+        blueprint.subjectId === 'tst_paper_2'
           ? item.subGroupHeading ??
             bpPoolSlot?.subGroupHeading ??
             (bpPoolSlot?.topicHint ? `• ${bpPoolSlot.topicHint} :` : undefined)
@@ -311,11 +344,17 @@ export function resolvePaperLayout(
           `(2) Write clear, neat, and complete answers as directed in each section.`,
           `(3) Figures to the right indicate full marks for each section.`,
         ]
-      : [
-          `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
-          `(2) બધા જ પ્રશ્નોના જવાબ સ્પષ્ટ અને સુવાચ્ય અક્ષરે લખો.`,
-          `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
-        ];
+      : blueprint.subjectId === 'tst_paper_1' || blueprint.subjectId === 'tst_paper_2'
+        ? [
+            `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} બહુવિકલ્પ (MCQ) પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
+            `(2) દરેક સાચા ઉત્તરનો 1 ગુણ છે. દરેક ખોટા ઉત્તર માટે −0.33 ગુણનું નેગેટિવ માર્કિંગ રહેશે.`,
+            `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
+          ]
+        : [
+            `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
+            `(2) બધા જ પ્રશ્નોના જવાબ સ્પષ્ટ અને સુવાચ્ય અક્ષરે લખો.`,
+            `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
+          ];
 
   return {
     mode: 'custom_marks',
@@ -824,16 +863,21 @@ class A4CanvasPager {
   ): void {
     const ctx = this.ctx;
     const isEnglish = blueprint.subjectId === 'english';
+    const isTst = blueprint.subjectId === 'tst_paper_1' || blueprint.subjectId === 'tst_paper_2';
     const schoolName =
       metadata.schoolName.trim() ||
       (isEnglish
         ? 'Gujarat Secondary and Higher Secondary Education Board, Gandhinagar'
-        : 'ગુજરાત માધ્યમિક અને ઉચ્ચતર માધ્યમિક શિક્ષણ બોર્ડ, ગાંધીનગર');
+        : isTst
+          ? 'રાજ્ય પરીક્ષા બોર્ડ (SEB), ગાંધીનગર — પ્રખરતા શોધ કસોટી (TST — ધોરણ 9)'
+          : 'ગુજરાત માધ્યમિક અને ઉચ્ચતર માધ્યમિક શિક્ષણ બોર્ડ, ગાંધીનગર');
     const examName =
       metadata.examName.trim() ||
       (isEnglish
         ? `Annual / Prelim Examination — ${blueprint.standardLabel}`
-        : `વાર્ષિક / પ્રિલિમ પરીક્ષા — ${blueprint.standardLabel}`);
+        : isTst
+          ? `${blueprint.subjectShortGu} — પ્રેક્ટિસ પ્રશ્નપત્ર`
+          : `વાર્ષિક / પ્રિલિમ પરીક્ષા — ${blueprint.standardLabel}`);
     const subjectLine = isEnglish
       ? `Subject : ${formatSubjectDisplayTitle(blueprint)}`
       : `વિષય : ${formatSubjectDisplayTitle(blueprint)}`;
@@ -1153,8 +1197,11 @@ class A4CanvasPager {
       });
       const canTwoCol =
         !slot.poolId.startsWith('eng_') &&
+        !slot.poolId.startsWith('tst1_') &&
+        !slot.poolId.startsWith('tst2_') &&
         resolvedSubItems.length >= 2 &&
         resolvedSubItems.length <= 6 &&
+        resolvedSubItems.every((s) => !s.includes('\n')) &&
         singleSubMetrics.every((m) => m.w <= halfW);
 
       if (canTwoCol) {
@@ -1168,7 +1215,12 @@ class A4CanvasPager {
         blockH += 1.5;
       } else {
         subItemLines = resolvedSubItems.map((s) =>
-          wrapRichParagraph(measureCtx, this.scale, s, textW - 4, textW - 4, qPt, qLineH, 400)
+          s
+            .split('\n')
+            .filter((part) => part.trim().length > 0)
+            .flatMap((part) =>
+              wrapRichParagraph(measureCtx, this.scale, part, textW - 4, textW - 4, qPt, qLineH, 400)
+            )
         );
         blockH += subItemLines.reduce((acc, ls) => acc + ls.reduce((a, l) => a + l.heightPt, 0), 0) + 1.5;
       }
@@ -1625,7 +1677,12 @@ class A4CanvasPager {
           return ln.replace(/^\d+(\s*[–—.-]\s*)/, `${qn}$1`);
         })
         .join('\n');
-    } else if (slot.poolId.startsWith('eng_') && slot.questionNumbers.length > 1) {
+    } else if (
+      (slot.poolId.startsWith('eng_') ||
+        slot.poolId.startsWith('tst1_') ||
+        slot.poolId.startsWith('tst2_')) &&
+      slot.questionNumbers.length > 1
+    ) {
       let numberedIdx = 0;
       rawAnswer = rawAnswer
         .split('\n')
@@ -1974,7 +2031,11 @@ export async function generatePaperPdfDocument(
           ? 'Std10_Gujarati_001'
           : blueprint.subjectId === 'english'
             ? 'Std10_English_SL_16'
-            : 'Std10_SocialScience_10';
+            : blueprint.subjectId === 'tst_paper_1'
+              ? 'Std9_TST_Paper1'
+              : blueprint.subjectId === 'tst_paper_2'
+                ? 'Std9_TST_Paper2'
+                : 'Std10_SocialScience_10';
   const marksSlug = `${plan.totalMarks}M`;
   const ansSlug = includeAnswers ? '_WithAnswers' : '';
   const examSlug = sanitizeFileName(metadata.examName || 'Paper');

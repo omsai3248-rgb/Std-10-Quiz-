@@ -145,6 +145,7 @@ service cloud.firestore {
                'userId', 'fullName', 'mobileNumber', 'email', 'standard',
                'hasQuizAccess', 'paperGeneratorAccess', 'redeemedCode', 'paymentStatus',
                'totalQuizzesTaken', 'bestScorePercent', 'unlockedSubjects',
+               'unlockedPaperSubjects', 'paperDemoUsed',
                'freeMockUsedSubjects', 'paymentRequestIds', 'activeDeviceId', 'activeDeviceName',
                'createdAt', 'updatedAt'
              ]) &&
@@ -160,6 +161,8 @@ service cloud.firestore {
              data.totalQuizzesTaken is int && data.totalQuizzesTaken >= 0 && data.totalQuizzesTaken <= 100000 &&
              data.bestScorePercent is int && data.bestScorePercent >= 0 && data.bestScorePercent <= 100 &&
              (!('unlockedSubjects' in data) || (data.unlockedSubjects is list && data.unlockedSubjects.size() <= 10)) &&
+             (!('unlockedPaperSubjects' in data) || (data.unlockedPaperSubjects is list && data.unlockedPaperSubjects.size() <= 10 && data.unlockedPaperSubjects.hasOnly(['all', 'maths', 'science', 'social_science', 'gujarati', 'english', 'tst_9']))) &&
+             (!('paperDemoUsed' in data) || (data.paperDemoUsed is list && data.paperDemoUsed.size() <= 10 && data.paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'tst_paper_1', 'tst_paper_2']))) &&
              (!('freeMockUsedSubjects' in data) || (data.freeMockUsedSubjects is list && data.freeMockUsedSubjects.size() <= 6 && data.freeMockUsedSubjects.hasOnly(['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi']))) &&
              (!('paymentRequestIds' in data) || (data.paymentRequestIds is list && data.paymentRequestIds.size() <= 25)) &&
              (!('activeDeviceId' in data) || (data.activeDeviceId is string && data.activeDeviceId.size() <= 128)) &&
@@ -205,7 +208,7 @@ service cloud.firestore {
              data.usedByMobile is string && data.usedByMobile.size() <= 15 &&
              data.usedByName is string && data.usedByName.size() <= 60 &&
              data.source in ['book', 'upi_payment'] &&
-             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'all']) &&
+             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_tst_9', 'paper_all']) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -654,6 +657,8 @@ service cloud.firestore {
                        incoming().totalQuizzesTaken == 0 &&
                        incoming().bestScorePercent == 0 &&
                        (!('unlockedSubjects' in incoming()) || incoming().unlockedSubjects.size() == 0) &&
+                       (!('unlockedPaperSubjects' in incoming()) || incoming().unlockedPaperSubjects.size() == 0) &&
+                       (!('paperDemoUsed' in incoming()) || incoming().paperDemoUsed.size() == 0) &&
                        (!('freeMockUsedSubjects' in incoming()) || incoming().freeMockUsedSubjects.size() == 0) &&
                        (!('paymentRequestIds' in incoming()) || incoming().paymentRequestIds.size() == 0);
 
@@ -692,6 +697,14 @@ service cloud.firestore {
                                incoming().diff(existing()).affectedKeys().hasOnly(['freeMockUsedSubjects', 'updatedAt'])
                              ) ||
                              (
+                               'paperDemoUsed' in incoming() &&
+                               incoming().paperDemoUsed is list &&
+                               incoming().paperDemoUsed.size() <= 10 &&
+                               incoming().paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'tst_paper_1', 'tst_paper_2']) &&
+                               (!('paperDemoUsed' in existing()) || incoming().paperDemoUsed.hasAll(existing().paperDemoUsed)) &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['paperDemoUsed', 'updatedAt'])
+                             ) ||
+                             (
                                incoming().paymentStatus == 'pending' &&
                                incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentRequestIds', 'updatedAt'])
                              ) ||
@@ -702,10 +715,20 @@ service cloud.firestore {
                                getAfter(/databases/$(database)/documents/access_codes/$(incoming().redeemedCode)).data.isUsed == true &&
                                getAfter(/databases/$(database)/documents/access_codes/$(incoming().redeemedCode)).data.usedByUserId == userId &&
                                (
-                                 incoming().hasQuizAccess == true ||
-                                 ('unlockedSubjects' in incoming() && incoming().unlockedSubjects.size() >= 1)
-                               ) &&
-                               incoming().diff(existing()).affectedKeys().hasOnly(['hasQuizAccess', 'redeemedCode', 'unlockedSubjects', 'updatedAt'])
+                                 (
+                                   (
+                                     incoming().hasQuizAccess == true ||
+                                     ('unlockedSubjects' in incoming() && incoming().unlockedSubjects.size() >= 1)
+                                   ) &&
+                                   incoming().diff(existing()).affectedKeys().hasOnly(['hasQuizAccess', 'redeemedCode', 'unlockedSubjects', 'updatedAt'])
+                                 ) ||
+                                 (
+                                   incoming().paperGeneratorAccess == true &&
+                                   'unlockedPaperSubjects' in incoming() &&
+                                   incoming().unlockedPaperSubjects.size() >= 1 &&
+                                   incoming().diff(existing()).affectedKeys().hasOnly(['paperGeneratorAccess', 'unlockedPaperSubjects', 'redeemedCode', 'updatedAt'])
+                                 )
+                               )
                              ) ||
                              (
                                (existing().hasQuizAccess == true || ('unlockedSubjects' in existing() && existing().unlockedSubjects.size() >= 1)) &&
@@ -1135,40 +1158,36 @@ service cloud.firestore {
                'payloadJson', 'createdAt', 'updatedAt'
              ]) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.subjectId in ['maths', 'science', 'social_science', 'gujarati', 'english'] &&
+             data.subjectId in ['maths', 'science', 'social_science', 'gujarati', 'english', 'tst_paper_1', 'tst_paper_2'] &&
              data.mode in ['board_80', 'custom_marks'] &&
              data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 250 &&
-             data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 150 &&
+             data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 200 &&
              data.schoolName is string && data.schoolName.size() <= 140 &&
              data.examName is string && data.examName.size() <= 100 &&
              data.examDate is string && data.examDate.size() <= 32 &&
              data.examTime is string && data.examTime.size() <= 40 &&
              data.showYearTags is bool &&
-             data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 40000 &&
+             data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 120000 &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    // Saved Generated Exam Papers (Strictly isolated to Admin or users explicitly granted paperGeneratorAccess)
+    // Saved Generated Exam Papers (Strictly isolated to owner or Admin; supports 1 Free Demo + Unlocked Papers)
     match /generated_papers/{paperId} {
       allow get, list: if isSignedIn() &&
-                          hasPaperGeneratorAccess() &&
                           (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isValidId(paperId) &&
                        isSignedIn() &&
-                       hasPaperGeneratorAccess() &&
                        isValidGeneratedPaper(incoming()) &&
                        incoming().userId == request.auth.uid;
       allow update: if isValidId(paperId) &&
                        isSignedIn() &&
-                       hasPaperGeneratorAccess() &&
                        isValidGeneratedPaper(incoming()) &&
                        existing().userId == request.auth.uid &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(paperId) &&
                        isSignedIn() &&
-                       hasPaperGeneratorAccess() &&
                        (existing().userId == request.auth.uid || isAdmin());
     }
   }

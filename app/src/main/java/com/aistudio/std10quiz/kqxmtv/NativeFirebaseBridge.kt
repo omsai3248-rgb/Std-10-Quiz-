@@ -1598,6 +1598,54 @@ class NativeFirebaseBridge(
     }
 
     @JavascriptInterface
+    fun markPaperDemoUsed(callId: String, payloadJson: String) {
+        val obj = runCatching { JSONObject(payloadJson) }.getOrNull()
+        val studentId = obj?.optString("studentId", "").orEmpty().trim()
+        val paperSubjectId = obj?.optString("paperSubjectId", "").orEmpty().trim().lowercase()
+        val validPaperIds = listOf("maths", "science", "social_science", "gujarati", "english", "tst_paper_1", "tst_paper_2")
+        if (studentId.isBlank() || paperSubjectId !in validPaperIds) {
+            resolveCallSuccess(callId, "false")
+            return
+        }
+
+        val backup = loadLocalStudentBackup(studentId)
+        if (backup != null) {
+            val prevArr = backup.optJSONArray("paperDemoUsed") ?: JSONArray()
+            val mergedSet = linkedSetOf<String>()
+            for (i in 0 until prevArr.length()) {
+                val item = prevArr.optString(i, "").trim()
+                if (item.isNotBlank()) mergedSet.add(item)
+            }
+            mergedSet.add(paperSubjectId)
+            backup.put("paperDemoUsed", JSONArray(mergedSet.toList().take(10)))
+            saveLocalStudentBackup(backup, pendingSync = backup.optBoolean("pendingServerSync", false))
+        }
+
+        val localDb = db
+        if (localDb == null || !isInternetConnected() || System.currentTimeMillis() < serverQuotaDegradedUntilMs) {
+            resolveCallSuccess(callId, "true")
+            return
+        }
+
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            val ref = localDb.collection("students").document(studentId)
+            runCatching {
+                withTimeoutOrNull(4_000L) {
+                    ref.update(
+                        mapOf(
+                            "paperDemoUsed" to FieldValue.arrayUnion(paperSubjectId),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        )
+                    ).awaitResult()
+                }
+            }.onFailure { err ->
+                markQuotaDegradedIfApplicable(err)
+            }
+            resolveCallSuccess(callId, "true")
+        }
+    }
+
+    @JavascriptInterface
     fun submitPaymentRequest(callId: String, payloadJson: String) {
         val localDb = db ?: run {
             resolveCallError(callId, "Native Firebase is not initialized.")
@@ -1775,11 +1823,23 @@ class NativeFirebaseBridge(
                         throw IllegalStateException("STUDENT_DOC_MISSING_RETRY")
                     }
 
-                    val rawSub = snap.getString("subjectId").orEmpty()
+                    val rawSub = snap.getString("subjectId").orEmpty().trim().lowercase()
                     val batchName = snap.getString("batchName").orEmpty().lowercase()
                     val upperCode = cleanCode.trim().uppercase()
+                    val validPaperScopes = listOf(
+                        "paper_maths", "paper_science", "paper_social_science",
+                        "paper_gujarati", "paper_english", "paper_tst_9", "paper_all"
+                    )
                     val codeSub = when {
+                        rawSub in validPaperScopes -> rawSub
                         rawSub in listOf("maths", "science", "social_science", "english", "gujarati", "hindi", "all") -> rawSub
+                        upperCode.startsWith("PMT") -> "paper_maths"
+                        upperCode.startsWith("PSC") -> "paper_science"
+                        upperCode.startsWith("PSS") -> "paper_social_science"
+                        upperCode.startsWith("PGJ") -> "paper_gujarati"
+                        upperCode.startsWith("PEN") -> "paper_english"
+                        upperCode.startsWith("TST") -> "paper_tst_9"
+                        upperCode.startsWith("PAL") -> "paper_all"
                         upperCode.startsWith("MAT") || upperCode.startsWith("MTH") -> "maths"
                         upperCode.startsWith("SCI") -> "science"
                         upperCode.startsWith("SOC") || upperCode.startsWith("SS-") -> "social_science"
@@ -1787,6 +1847,7 @@ class NativeFirebaseBridge(
                         upperCode.startsWith("GUJ") -> "gujarati"
                         upperCode.startsWith("HIN") -> "hindi"
                         upperCode.startsWith("ALL") -> "all"
+                        batchName.contains("tst") -> "paper_tst_9"
                         batchName.contains("maths") -> "maths"
                         batchName.contains("english") || batchName.contains("અંગ્રેજી") -> "english"
                         batchName.contains("gujarati") || batchName.contains("ગુજરાતી") -> "gujarati"
@@ -1796,12 +1857,24 @@ class NativeFirebaseBridge(
                         else -> "all"
                     }
 
-                    if (expectedSubjectId.isNotBlank() &&
-                        expectedSubjectId != "all" &&
-                        codeSub != "all" &&
-                        codeSub != expectedSubjectId
-                    ) {
-                        throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
+                    val codeIsPaper = codeSub in validPaperScopes
+                    val expectedClean = expectedSubjectId.trim().lowercase()
+                    if (expectedClean.isNotBlank()) {
+                        when {
+                            expectedClean == "paper_any" -> {
+                                if (!codeIsPaper) throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
+                            }
+                            expectedClean in validPaperScopes -> {
+                                if (!codeIsPaper || (codeSub != "paper_all" && codeSub != expectedClean)) {
+                                    throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
+                                }
+                            }
+                            expectedClean != "all" -> {
+                                if (codeIsPaper || (codeSub != "all" && codeSub != expectedClean)) {
+                                    throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
+                                }
+                            }
+                        }
                     }
 
                     val effectiveUid = if (canSyncStudent) studentId else uid
@@ -1826,27 +1899,60 @@ class NativeFirebaseBridge(
                     )
 
                     if (canSyncStudent && stSnap != null && stSnap.exists()) {
-                        val unlockedSet = linkedSetOf<String>()
-                        (stSnap.get("unlockedSubjects") as? List<*>)?.forEach { item ->
-                            item?.toString()?.takeIf { it.isNotBlank() }?.let { unlockedSet.add(it) }
-                        }
-                        if (codeSub == "all") {
-                            unlockedSet.add("all")
-                            unlockedSet.addAll(listOf("maths", "science", "social_science", "english", "gujarati", "hindi"))
-                        } else {
-                            unlockedSet.add(codeSub)
-                        }
-                        val hasFull = unlockedSet.contains("all") ||
-                            listOf("maths", "science", "social_science", "english", "gujarati", "hindi").all { unlockedSet.contains(it) }
-                        tx.update(
-                            studentRef,
-                            mapOf(
-                                "hasQuizAccess" to hasFull,
-                                "redeemedCode" to cleanCode,
-                                "unlockedSubjects" to unlockedSet.toList().take(10),
-                                "updatedAt" to FieldValue.serverTimestamp(),
+                        if (codeIsPaper) {
+                            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "tst_9")
+                            val paperSet = linkedSetOf<String>()
+                            val existingPapers = stSnap.get("unlockedPaperSubjects") as? List<*>
+                            if (existingPapers != null) {
+                                existingPapers.forEach { item ->
+                                    item?.toString()?.takeIf { it.isNotBlank() }?.let { paperSet.add(it) }
+                                }
+                            } else if (stSnap.getBoolean("paperGeneratorAccess") == true) {
+                                paperSet.add("all")
+                                paperSet.addAll(allPaperKeys)
+                            }
+                            val unlockKey = codeSub.removePrefix("paper_")
+                            if (unlockKey == "all") {
+                                paperSet.add("all")
+                                paperSet.addAll(allPaperKeys)
+                            } else {
+                                paperSet.add(unlockKey)
+                                if (allPaperKeys.all { paperSet.contains(it) }) {
+                                    paperSet.add("all")
+                                }
+                            }
+                            tx.update(
+                                studentRef,
+                                mapOf(
+                                    "paperGeneratorAccess" to true,
+                                    "unlockedPaperSubjects" to paperSet.toList().take(10),
+                                    "redeemedCode" to cleanCode,
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                )
                             )
-                        )
+                        } else {
+                            val unlockedSet = linkedSetOf<String>()
+                            (stSnap.get("unlockedSubjects") as? List<*>)?.forEach { item ->
+                                item?.toString()?.takeIf { it.isNotBlank() }?.let { unlockedSet.add(it) }
+                            }
+                            if (codeSub == "all") {
+                                unlockedSet.add("all")
+                                unlockedSet.addAll(listOf("maths", "science", "social_science", "english", "gujarati", "hindi"))
+                            } else {
+                                unlockedSet.add(codeSub)
+                            }
+                            val hasFull = unlockedSet.contains("all") ||
+                                listOf("maths", "science", "social_science", "english", "gujarati", "hindi").all { unlockedSet.contains(it) }
+                            tx.update(
+                                studentRef,
+                                mapOf(
+                                    "hasQuizAccess" to hasFull,
+                                    "redeemedCode" to cleanCode,
+                                    "unlockedSubjects" to unlockedSet.toList().take(10),
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                )
+                            )
+                        }
                     }
 
                     JSONObject().apply {
@@ -1875,29 +1981,58 @@ class NativeFirebaseBridge(
                             fullName = cleanName.take(60),
                             cleanMobile = cleanMobile
                         )
-                        val unlockedSet = linkedSetOf<String>()
-                        val existingArr = existingBackup.optJSONArray("unlockedSubjects")
-                        if (existingArr != null) {
-                            for (i in 0 until existingArr.length()) {
-                                val s = existingArr.optString(i).trim()
-                                if (s.isNotBlank()) unlockedSet.add(s)
+                        if (unlockedCodeSub.startsWith("paper_")) {
+                            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "tst_9")
+                            val paperSet = linkedSetOf<String>()
+                            val existingPaperArr = existingBackup.optJSONArray("unlockedPaperSubjects")
+                            if (existingPaperArr != null) {
+                                for (i in 0 until existingPaperArr.length()) {
+                                    val s = existingPaperArr.optString(i).trim()
+                                    if (s.isNotBlank()) paperSet.add(s)
+                                }
+                            } else if (existingBackup.optBoolean("paperGeneratorAccess", false)) {
+                                paperSet.add("all")
+                                paperSet.addAll(allPaperKeys)
                             }
+                            val unlockKey = unlockedCodeSub.removePrefix("paper_")
+                            if (unlockKey == "all") {
+                                paperSet.add("all")
+                                paperSet.addAll(allPaperKeys)
+                            } else {
+                                paperSet.add(unlockKey)
+                                if (allPaperKeys.all { paperSet.contains(it) }) {
+                                    paperSet.add("all")
+                                }
+                            }
+                            existingBackup.put("paperGeneratorAccess", true)
+                            existingBackup.put("unlockedPaperSubjects", JSONArray(paperSet.toList().take(10)))
+                            existingBackup.put("redeemedCode", cleanCode)
+                            saveLocalStudentBackup(existingBackup, pendingSync = false, markActive = true)
+                        } else {
+                            val unlockedSet = linkedSetOf<String>()
+                            val existingArr = existingBackup.optJSONArray("unlockedSubjects")
+                            if (existingArr != null) {
+                                for (i in 0 until existingArr.length()) {
+                                    val s = existingArr.optString(i).trim()
+                                    if (s.isNotBlank()) unlockedSet.add(s)
+                                }
+                            }
+                            if (unlockedCodeSub == "all") {
+                                unlockedSet.add("all")
+                                unlockedSet.addAll(listOf("maths", "science", "social_science", "english", "gujarati", "hindi"))
+                            } else if (unlockedCodeSub.isNotBlank()) {
+                                unlockedSet.add(unlockedCodeSub)
+                            }
+                            val hasFull = unlockedSet.contains("all") ||
+                                listOf("maths", "science", "social_science", "english", "gujarati", "hindi").all { unlockedSet.contains(it) }
+                            val nextArr = JSONArray().apply {
+                                unlockedSet.take(10).forEach { put(it) }
+                            }
+                            existingBackup.put("hasQuizAccess", hasFull)
+                            existingBackup.put("redeemedCode", cleanCode)
+                            existingBackup.put("unlockedSubjects", nextArr)
+                            saveLocalStudentBackup(existingBackup, pendingSync = false, markActive = true)
                         }
-                        if (unlockedCodeSub == "all") {
-                            unlockedSet.add("all")
-                            unlockedSet.addAll(listOf("maths", "science", "social_science", "english", "gujarati", "hindi"))
-                        } else if (unlockedCodeSub.isNotBlank()) {
-                            unlockedSet.add(unlockedCodeSub)
-                        }
-                        val hasFull = unlockedSet.contains("all") ||
-                            listOf("maths", "science", "social_science", "english", "gujarati", "hindi").all { unlockedSet.contains(it) }
-                        val nextArr = JSONArray().apply {
-                            unlockedSet.take(10).forEach { put(it) }
-                        }
-                        existingBackup.put("hasQuizAccess", hasFull)
-                        existingBackup.put("redeemedCode", cleanCode)
-                        existingBackup.put("unlockedSubjects", nextArr)
-                        saveLocalStudentBackup(existingBackup, pendingSync = false, markActive = true)
                     }
                 }
 
@@ -2775,6 +2910,11 @@ class NativeFirebaseBridge(
                 codes.add(generate8CharCode(subjectId))
             }
             val codeList = codes.toList()
+            val defaultBulkAmount = when {
+                subjectId == "paper_all" -> 125
+                subjectId.startsWith("paper_") -> 25
+                else -> 0
+            }
 
             try {
                 codeList.chunked(400).forEach { chunk ->
@@ -2788,7 +2928,7 @@ class NativeFirebaseBridge(
                                 "requestId" to "",
                                 "userName" to "",
                                 "mobileNumber" to "",
-                                "amountRupees" to 0,
+                                "amountRupees" to defaultBulkAmount,
                                 "batchName" to batchName,
                                 "status" to "unused",
                                 "isUsed" to false,
@@ -2833,10 +2973,27 @@ class NativeFirebaseBridge(
                     return@launch
                 }
                 val rawName = obj.optString("userName", "").trim().take(60)
-                val rawSub = obj.optString("subjectId", "all").trim()
-                val subjectId = if (rawSub in listOf("maths", "science", "social_science", "english", "gujarati", "hindi", "all")) rawSub else "all"
-                val amountRupees = if (subjectId == "all") 49 else 24
+                val rawSub = obj.optString("subjectId", "all").trim().lowercase()
+                val validScopes = listOf(
+                    "maths", "science", "social_science", "english", "gujarati", "hindi", "all",
+                    "paper_maths", "paper_science", "paper_social_science",
+                    "paper_gujarati", "paper_english", "paper_tst_9", "paper_all"
+                )
+                val subjectId = if (rawSub in validScopes) rawSub else "all"
+                val amountRupees = when {
+                    subjectId == "paper_all" -> 125
+                    subjectId.startsWith("paper_") -> 25
+                    subjectId == "all" -> 49
+                    else -> 24
+                }
                 val subjectLabel = when (subjectId) {
+                    "paper_maths" -> "ધો.10 ગણિત પેપર"
+                    "paper_science" -> "ધો.10 વિજ્ઞાન પેપર"
+                    "paper_social_science" -> "ધો.10 સા.વિ. પેપર"
+                    "paper_gujarati" -> "ધો.10 ગુજરાતી પેપર"
+                    "paper_english" -> "ધો.10 English પેપર"
+                    "paper_tst_9" -> "ધો.9 TST પેપર (1 અને 2)"
+                    "paper_all" -> "બધા પેપર (ધો.10 + TST)"
                     "maths" -> "ગણિત (Maths)"
                     "science" -> "વિજ્ઞાન (Science)"
                     "social_science" -> "સામાજિક વિજ્ઞાન (SS)"
@@ -3361,10 +3518,12 @@ class NativeFirebaseBridge(
             val studentId = obj.getString("studentId")
             val grantAccess = obj.getBoolean("grantAccess")
             val ref = localDb.collection("students").document(studentId)
+            val allPaperKeys = listOf("all", "maths", "science", "social_science", "gujarati", "english", "tst_9")
             try {
                 ref.update(
                     mapOf(
                         "paperGeneratorAccess" to grantAccess,
+                        "unlockedPaperSubjects" to if (grantAccess) allPaperKeys else emptyList<String>(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
                 ).awaitResult()
@@ -3372,6 +3531,59 @@ class NativeFirebaseBridge(
             } catch (e: Exception) {
                 handleFirestoreError(e, OperationType.UPDATE, ref.path)
                 resolveCallError(callId, e.localizedMessage ?: "Failed to update paper generator access")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun updateStudentPaperSubjectAccess(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Native Firebase is not initialized.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            if (!isCurrentUserAdmin()) {
+                resolveCallError(callId, "Authentication session not ready.")
+                return@launch
+            }
+            val obj = JSONObject(payloadJson)
+            val studentId = obj.getString("studentId")
+            val paperKey = obj.getString("paperKey").trim().lowercase()
+            val grantAccess = obj.getBoolean("grantAccess")
+            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "tst_9")
+            if (paperKey !in allPaperKeys) {
+                resolveCallError(callId, "Invalid paper key")
+                return@launch
+            }
+            val ref = localDb.collection("students").document(studentId)
+            try {
+                val snap = ref.get().awaitResult()
+                val currentSet = linkedSetOf<String>()
+                val rawList = snap.get("unlockedPaperSubjects") as? List<*>
+                if (rawList != null) {
+                    val items = rawList.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
+                    if ("all" in items) {
+                        currentSet.addAll(allPaperKeys)
+                    } else {
+                        items.filter { it != "all" }.forEach { currentSet.add(it) }
+                    }
+                } else if (snap.getBoolean("paperGeneratorAccess") == true) {
+                    currentSet.addAll(allPaperKeys)
+                }
+                if (grantAccess) currentSet.add(paperKey) else currentSet.remove(paperKey)
+                val hasAll = allPaperKeys.all { currentSet.contains(it) }
+                val nextPapers = if (hasAll) listOf("all") + allPaperKeys else currentSet.toList()
+                ref.update(
+                    mapOf(
+                        "paperGeneratorAccess" to nextPapers.isNotEmpty(),
+                        "unlockedPaperSubjects" to nextPapers,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).awaitResult()
+                resolveCallSuccess(callId, "true")
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.UPDATE, ref.path)
+                resolveCallError(callId, e.localizedMessage ?: "Failed to update paper access")
             }
         }
     }
@@ -3449,13 +3661,13 @@ class NativeFirebaseBridge(
                     "subjectId" to obj.optString("subjectId", "maths"),
                     "mode" to obj.optString("mode", "board_80"),
                     "totalMarks" to obj.optInt("totalMarks", 80).coerceIn(1, 250),
-                    "questionCount" to obj.optInt("questionCount", 1).coerceIn(1, 150),
+                    "questionCount" to obj.optInt("questionCount", 1).coerceIn(1, 200),
                     "schoolName" to obj.optString("schoolName", "").take(140),
                     "examName" to obj.optString("examName", "").take(100),
                     "examDate" to obj.optString("examDate", "").take(32),
                     "examTime" to obj.optString("examTime", "").take(40),
                     "showYearTags" to obj.optBoolean("showYearTags", false),
-                    "payloadJson" to obj.optString("payloadJson", "{}").take(40000),
+                    "payloadJson" to obj.optString("payloadJson", "{}").take(120000),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
 
@@ -4799,6 +5011,13 @@ class NativeFirebaseBridge(
 
     private fun getSubjectCodePrefix(subjectId: String): String =
         when (subjectId.trim().lowercase()) {
+            "paper_maths" -> "PMT"
+            "paper_science" -> "PSC"
+            "paper_social_science" -> "PSS"
+            "paper_gujarati" -> "PGJ"
+            "paper_english" -> "PEN"
+            "paper_tst_9" -> "TST"
+            "paper_all" -> "PAL"
             "maths" -> "MAT"
             "science" -> "SCI"
             "social_science" -> "SOC"
@@ -4921,6 +5140,21 @@ class NativeFirebaseBridge(
                 item?.toString()?.let { put(it) }
             }
         }
+        val paperDemoArr = JSONArray().apply {
+            (doc.get("paperDemoUsed") as? List<*>)?.forEach { item ->
+                item?.toString()?.let { put(it) }
+            }
+        }
+        val hasUnlockedPaperField = doc.contains("unlockedPaperSubjects")
+        val unlockedPaperArr = if (hasUnlockedPaperField) {
+            JSONArray().apply {
+                (doc.get("unlockedPaperSubjects") as? List<*>)?.forEach { item ->
+                    item?.toString()?.let { put(it) }
+                }
+            }
+        } else {
+            null
+        }
         return JSONObject().apply {
             put("id", doc.id)
             put("userId", doc.getString("userId") ?: doc.id)
@@ -4935,6 +5169,10 @@ class NativeFirebaseBridge(
             put("totalQuizzesTaken", (doc.getLong("totalQuizzesTaken") ?: 0L).toInt())
             put("bestScorePercent", (doc.getLong("bestScorePercent") ?: 0L).toInt())
             put("unlockedSubjects", unlockedArr)
+            if (unlockedPaperArr != null) {
+                put("unlockedPaperSubjects", unlockedPaperArr)
+            }
+            put("paperDemoUsed", paperDemoArr)
             put("freeMockUsedSubjects", freeMockArr)
             put("paymentRequestIds", payIdsArr)
             put("createdAt", serializeTimestamp(doc.getTimestamp("createdAt")))
