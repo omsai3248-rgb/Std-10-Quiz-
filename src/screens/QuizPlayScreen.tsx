@@ -28,7 +28,7 @@ import type { QuizChapter, QuizQuestion, QuizSubject } from '../types/models';
 
 const LETTER_PREFIX_REGEX = /^\([A-D]\)\s+/;
 const POSITIONAL_TAIL_OPTION_REGEX =
-  /(આપેલ\s*(તમામ|બંને|બધા|પૈકી\s*કોઈ\s*નહીં)|ઉપરના\s*(તમામ|બધા|બંને)|(?:^|\s)(?:A|a)\s*અને\s*(?:B|b)|માત્ર\s*(?:A|B)|એક\s*પણ\s*નહીં|ત્રણેયમાંથી\s*એક\s*પણ\s*નહીં)/i;
+  /(આપેલ\s*(તમામ|બંને|બધા|પૈકી\s*કોઈ\s*નહીં)|ઉપરના\s*(તમામ|બધા|બંને)|(?:^|\s)(?:A|a|B|b)\s*(?:અને|,)\s*(?:B|b|C|c)|માત્ર\s*(?:A|B|C)|એક\s*પણ\s*નહીં|એકપણ\s*નહીં|ત્રણેયમાંથી\s*એક\s*પણ\s*નહીં|Both\s*\(?[A-D]\)?|All\s+of\s+the\s+above|None\s+of\s+the\s+above|Neither\s+True\s+nor\s+False)/i;
 
 function shuffleQuestionOptions(question: QuizQuestion): QuizQuestion {
   if (isTapFillQuestion(question)) return question;
@@ -41,6 +41,19 @@ function shuffleQuestionOptions(question: QuizQuestion): QuizQuestion {
       rawOptions[1].toLowerCase() === 'false')
   ) {
     return question;
+  }
+
+  // If any option directly references letter indices like "B અને C બંને" or "Both (A) and (B)", keep original order intact
+  const hasLetterReference = rawOptions.some((opt) =>
+    /(?:^|\s)\(?[A-D]\)?\s*(?:અને|and|,)\s*\(?[A-D]\)?|માત્ર\s*\(?[A-D]\)?/i.test(
+      opt.replace(LETTER_PREFIX_REGEX, '')
+    )
+  );
+  if (hasLetterReference) {
+    return {
+      ...question,
+      options: rawOptions.map((opt) => opt.replace(LETTER_PREFIX_REGEX, '')),
+    };
   }
 
   const shouldStripPrefix =

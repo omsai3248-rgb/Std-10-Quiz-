@@ -2318,7 +2318,7 @@ export async function recordQuizAttempt(params: {
   studentId?: string;
   studentName?: string;
   studentMobile?: string;
-  subjectId: SubjectId;
+  subjectId: QuizAttempt['subjectId'];
   subjectTitle: string;
   chapterTitle: string;
   score: number;
@@ -2475,7 +2475,7 @@ export async function recordQuizAttempt(params: {
 async function executeIdempotentQuizAttemptWrite(payload: {
   studentId: string;
   attemptId: string;
-  subjectId: SubjectId;
+  subjectId: QuizAttempt['subjectId'];
   subjectTitle: string;
   chapterTitle: string;
   score: number;

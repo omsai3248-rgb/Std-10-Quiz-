@@ -42,6 +42,73 @@ export function buildBoardExamMockTestChapter(
   subject: QuizSubject,
   rng: () => number = Math.random
 ): QuizChapter {
+  if (subject.id === 'tst_paper_1' || subject.id === 'tst_paper_2') {
+    const blueprintSlots: Array<{ chapterId: string; count: number }> =
+      subject.id === 'tst_paper_1'
+        ? [
+            { chapterId: 'tst_ch_tst1_guj_gadyansh', count: 6 },
+            { chapterId: 'tst_ch_tst1_guj_kavyansh', count: 4 },
+            { chapterId: 'tst_ch_tst1_guj_vyakaran', count: 14 },
+            { chapterId: 'tst_ch_tst1_guj_sahitya', count: 6 },
+            { chapterId: 'tst_ch_tst1_eng_passage', count: 4 },
+            { chapterId: 'tst_ch_tst1_eng_poem', count: 4 },
+            { chapterId: 'tst_ch_tst1_eng_data', count: 2 },
+            { chapterId: 'tst_ch_tst1_eng_grammar', count: 20 },
+            { chapterId: 'tst_ch_tst1_ss_history', count: 10 },
+            { chapterId: 'tst_ch_tst1_ss_civics', count: 8 },
+            { chapterId: 'tst_ch_tst1_ss_geography', count: 12 },
+            { chapterId: 'tst_ch_tst1_gk', count: 10 },
+          ]
+        : [
+            { chapterId: 'tst_ch_tst2_math_num_poly', count: 7 },
+            { chapterId: 'tst_ch_tst2_math_coord_eq_euclid', count: 9 },
+            { chapterId: 'tst_ch_tst2_math_lines_tri_quad', count: 14 },
+            { chapterId: 'tst_ch_tst2_math_circle_heron_prob', count: 10 },
+            { chapterId: 'tst_ch_tst2_sci_chemistry', count: 16 },
+            { chapterId: 'tst_ch_tst2_sci_biology', count: 12 },
+            { chapterId: 'tst_ch_tst2_sci_physics', count: 12 },
+            { chapterId: 'tst_ch_tst2_mat_series', count: 5 },
+            { chapterId: 'tst_ch_tst2_mat_data', count: 5 },
+            { chapterId: 'tst_ch_tst2_mat_logic', count: 10 },
+          ];
+
+    const chapterById = new Map(subject.chapters.map((c) => [c.id, c]));
+    const mockQuestions: QuizQuestion[] = [];
+    let qCounter = 1;
+
+    for (const slot of blueprintSlots) {
+      const ch = chapterById.get(slot.chapterId);
+      if (!ch || ch.questions.length === 0) continue;
+      const usedLocal = new Set<string>();
+      for (let i = 0; i < slot.count; i++) {
+        const unused = ch.questions.filter((q) => !usedLocal.has(q.id));
+        const pool = unused.length > 0 ? unused : ch.questions;
+        const pickedIdx = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+        const picked = pool[pickedIdx];
+        usedLocal.add(picked.id);
+        mockQuestions.push({
+          ...picked,
+          id: `mock_${subject.id}_${qCounter}_${picked.id}`,
+          options: [...picked.options],
+          sourceLabel: `પ્રશ્ન ${qCounter} • ${ch.title}`,
+        });
+        qCounter++;
+      }
+    }
+
+    return {
+      id: `mock_test_${subject.id}`,
+      subjectId: subject.id,
+      chapterNumber: '100 MCQ • 100 ગુણ',
+      title: `${subject.title} મોક ટેસ્ટ`,
+      subtitle: `${subject.title} • SEB બ્લુપ્રિન્ટ મુજબ 100 નવા રેન્ડમ MCQ`,
+      questions: mockQuestions,
+      questionTypeLabel: `મોક ટેસ્ટ (${mockQuestions.length} MCQ)`,
+      isFreeUnlocked: true,
+      isMockTest: true,
+    };
+  }
+
   if (subject.id === 'gujarati') {
     const eligibleChapters = subject.chapters.filter((c) => !c.isMockTest && c.questions.length > 0);
     const totalCount = eligibleChapters.length;

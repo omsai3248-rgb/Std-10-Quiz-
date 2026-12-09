@@ -148,6 +148,7 @@ import {
   getPaperUnlockDisplayName,
   getSubjectDisplayName,
   isPaperCodeScope,
+  isTstPracticeSubjectId,
   isValidIndianMobile10,
   normalizeIndianMobile10,
   paperCodeScopeToUnlockKey,
@@ -175,6 +176,7 @@ import {
   type QuizAttempt,
   type QuizChapter,
   type QuizSubject,
+  type QuizSubjectId,
   type SendPushBroadcastInput,
   type StudentProfile,
   type SubjectId,
@@ -203,8 +205,8 @@ const LazyPaperGeneratorScreen = lazy(() =>
 
 type AppRoute =
   | { name: 'public'; tab: PublicTabId }
-  | { name: 'subject'; subjectId: SubjectId }
-  | { name: 'quiz'; subjectId: SubjectId; chapterId: string }
+  | { name: 'subject'; subjectId: QuizSubjectId }
+  | { name: 'quiz'; subjectId: QuizSubjectId; chapterId: string }
   | { name: 'paper_generator'; returnTo?: 'quiz' | 'admin'; focusFolder?: 'std10' | 'std9' };
 
 const LOCAL_UNLOCKS_KEY = 'std10_unlocked_subjects_v2';
@@ -450,7 +452,7 @@ const AppContent: React.FC = () => {
   const [localPaperDemoUsed, setLocalPaperDemoUsed] = useState<string[]>(() =>
     loadSavedPaperDemoUsed(initialSession.meta.mobile)
   );
-  const [loadedSubjects, setLoadedSubjects] = useState<Partial<Record<SubjectId, QuizSubject>>>({});
+  const [loadedSubjects, setLoadedSubjects] = useState<Partial<Record<QuizSubjectId, QuizSubject>>>({});
   const [activeMockChapter, setActiveMockChapter] = useState<QuizChapter | null>(null);
   const [pendingSubjectUnlockModal, setPendingSubjectUnlockModal] = useState<'pay' | 'code' | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -1151,7 +1153,7 @@ const AppContent: React.FC = () => {
   }, [isFirebaseAdmin]);
 
   // Dynamically load heavy chapter question banks only when a subject or quiz route is active
-  const activeSubjectId: SubjectId | null =
+  const activeSubjectId: QuizSubjectId | null =
     route.name === 'subject' || route.name === 'quiz' ? route.subjectId : null;
 
   useEffect(() => {
@@ -3166,10 +3168,12 @@ const AppContent: React.FC = () => {
     if (!subject) {
       bodyNode = routeSpinner;
     } else {
+      const isTstPractice = isTstPracticeSubjectId(subject.id);
       const hasAccess =
+        isTstPractice ||
         effectiveUnlockedSubjects.includes('all') ||
         effectiveUnlockedSubjects.includes(subject.id);
-      const hasUsedFreeMock = effectiveFreeMockUsedSubjects.includes(subject.id);
+      const hasUsedFreeMock = !isTstPractice && effectiveFreeMockUsedSubjects.includes(subject.id);
       bodyNode = (
         <Suspense fallback={routeSpinner}>
           <LazySubjectChaptersScreen
@@ -3206,7 +3210,9 @@ const AppContent: React.FC = () => {
     if (!subject || !chapter) {
       bodyNode = routeSpinner;
     } else {
+      const isTstPractice = isTstPracticeSubjectId(subject.id);
       const hasFolderAccess =
+        isTstPractice ||
         effectiveUnlockedSubjects.includes('all') ||
         effectiveUnlockedSubjects.includes(subject.id);
       bodyNode = (
@@ -3215,7 +3221,11 @@ const AppContent: React.FC = () => {
             subject={subject}
             chapter={chapter}
             hasFolderAccess={hasFolderAccess}
-            onConsumeFreeMockTest={() => handleConsumeFreeMockTest(subject.id)}
+            onConsumeFreeMockTest={() => {
+              if (!isTstPracticeSubjectId(subject.id)) {
+                handleConsumeFreeMockTest(subject.id);
+              }
+            }}
             onRebuildMockTest={() => setActiveMockChapter(buildBoardExamMockTestChapter(subject))}
             onRequestUnlockForMockTest={() => {
               setActiveMockChapter(null);

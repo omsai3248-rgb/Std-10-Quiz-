@@ -1,24 +1,25 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
+  Calculator,
   CheckCircle2,
   Clock,
   Copy,
+  Feather,
   FileText,
-  Folder,
+  FlaskConical,
   FolderOpen,
-  Gift,
+  Globe,
   GraduationCap,
   History,
   IndianRupee,
   KeyRound,
+  Languages,
   Lock,
   Monitor,
   Radio,
-  ShieldCheck,
-  Sparkles,
+  ScrollText,
   Trophy,
   WifiOff,
   XCircle,
@@ -26,28 +27,68 @@ import {
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
 import { std10SubjectMetas } from '../data/curriculum/std10Curriculum';
 import { AppUpdateFooterCard } from '../components/AppUpdateComponents';
+import { ProFolderGraphic } from '../components/ProFolderCard';
 import { SubjectPaymentModal } from '../components/SubjectPaymentModal';
 import { useTranslation } from '../i18n/translations';
 import type { SyncStatusSnapshot } from '../services/syncManager';
 import {
-  ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
   PRICE_ALL_SUBJECTS,
   PRICE_SINGLE_SUBJECT,
   displayPaymentTransactionRef,
   getSubjectDisplayName,
   resolvePaymentSubjectId,
-  studentHasAllPapersUnlocked,
-  studentHasPaperAccess,
-  studentHasUsedGlobalPaperDemo,
   type PaymentRequest,
   type QuizAttempt,
+  type QuizSubjectId,
   type StudentProfile,
   type SubjectId,
 } from '../types/models';
 import { formatTimestampLabel, resolvePaymentImageSrc } from '../utils/imageUtils';
 
 export type HomeFolderId = 'root' | 'std9' | 'std10';
+
+const SUBJECT_FOLDER_STYLE: Record<
+  SubjectId,
+  { tab: string; start: string; end: string; icon: React.ReactNode }
+> = {
+  maths: {
+    tab: '#1E3A8A',
+    start: '#3B82F6',
+    end: '#1D4ED8',
+    icon: <Calculator className="h-4.5 w-4.5" />,
+  },
+  science: {
+    tab: '#065F46',
+    start: '#10B981',
+    end: '#047857',
+    icon: <FlaskConical className="h-4.5 w-4.5" />,
+  },
+  social_science: {
+    tab: '#92400E',
+    start: '#F59E0B',
+    end: '#B45309',
+    icon: <Globe className="h-4.5 w-4.5" />,
+  },
+  english: {
+    tab: '#115E59',
+    start: '#14B8A6',
+    end: '#0F766E',
+    icon: <Languages className="h-4.5 w-4.5" />,
+  },
+  gujarati: {
+    tab: '#831843',
+    start: '#EC4899',
+    end: '#9D174D',
+    icon: <Feather className="h-4.5 w-4.5" />,
+  },
+  hindi: {
+    tab: '#9A3412',
+    start: '#F97316',
+    end: '#C2410C',
+    icon: <ScrollText className="h-4.5 w-4.5" />,
+  },
+};
 
 interface UseCodeScreenProps {
   studentName: string;
@@ -78,7 +119,7 @@ interface UseCodeScreenProps {
     mobile: string;
     expectedSubjectId?: string;
   }) => Promise<{ code: string; subjectId: string } | undefined>;
-  onOpenSubject: (subjectId: SubjectId) => void;
+  onOpenSubject: (subjectId: QuizSubjectId) => void;
   onOpenDisplaySettings?: () => void;
   onNotify?: (message: string, isError?: boolean) => void;
   currentVersionName?: string;
@@ -93,8 +134,6 @@ interface UseCodeScreenProps {
 export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   studentName,
   studentMobile,
-  student = null,
-  isAdmin = false,
   syncStatus,
   unlockedSubjects,
   myPayments,
@@ -122,7 +161,6 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
     useNavigationRail,
     useSplitLayout,
     isLargeScreen,
-    isTvOrSmartBoard,
     gridColumns,
     screenProfileLabel,
   } = useAdaptiveDisplay();
@@ -151,13 +189,6 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
 
   const allUnlocked = ALL_SUBJECT_IDS.every((id) => hasSubjectAccess(id));
   const anyUnlocked = ALL_SUBJECT_IDS.some((id) => hasSubjectAccess(id));
-  const unlockedQuizCount = ALL_SUBJECT_IDS.filter((id) => hasSubjectAccess(id)).length;
-
-  const hasAllPapers = studentHasAllPapersUnlocked(student, isAdmin);
-  const unlockedPaperCount = ALL_PAPER_UNLOCK_KEYS.filter((k) =>
-    studentHasPaperAccess(student, k, isAdmin)
-  ).length;
-  const hasGlobalDemoLeft = !isAdmin && !studentHasUsedGlobalPaperDemo(student);
 
   const handleCopyCode = async (code: string) => {
     try {
@@ -176,15 +207,9 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
     isLargeScreen || gridColumns >= 2
       ? 'max-w-[1480px] px-3 sm:px-5'
       : 'max-w-2xl px-3 sm:px-4';
-  const subjectGridCls =
-    gridColumns === 3 && !hasSideActivity
-      ? 'grid grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4'
-      : gridColumns >= 2
-        ? 'grid grid-cols-2 gap-3 sm:gap-4'
-        : 'space-y-3.5';
 
   return (
-    <div className={`${containerMaxCls} mx-auto py-4 sm:py-5 space-y-4 sm:space-y-5`}>
+    <div className={`${containerMaxCls} mx-auto py-5 sm:py-6 space-y-5`}>
       {/* Offline / Quota Protection Notice */}
       {syncStatus && (!syncStatus.isOnline || syncStatus.errorKind === 'quota') && (
         <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03]/70 border border-[#F59E0B]/40 p-3 flex items-start gap-2.5 text-xs font-semibold text-[#92400E] dark:text-[#FDE68A]">
@@ -218,7 +243,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
               }`}
             >
               <FolderOpen className="h-4 w-4 shrink-0" />
-              <span>{lang === 'en' ? 'Home Folders' : 'હોમ ફોલ્ડર્સ (3)'}</span>
+              <span>હોમ</span>
             </button>
             <button
               type="button"
@@ -230,7 +255,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
               }`}
             >
               <GraduationCap className="h-4 w-4 shrink-0 text-[#6D28D9]" />
-              <span>{lang === 'en' ? 'Std 9' : 'ધોરણ 9'}</span>
+              <span>ધોરણ 9</span>
             </button>
             <button
               type="button"
@@ -242,7 +267,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
               }`}
             >
               <BookOpen className="h-4 w-4 shrink-0 text-[#1E3A8A] dark:text-[#93C5FD]" />
-              <span>{lang === 'en' ? 'Std 10 Quizzes' : 'ધોરણ 10'}</span>
+              <span>ધોરણ 10</span>
             </button>
             {onOpenPaperGenerator && (
               <button
@@ -251,32 +276,8 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                 className="w-full min-h-[46px] px-3 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-extrabold flex items-center gap-2.5 text-left cursor-pointer text-[#047857] dark:text-[#6EE7B7]"
               >
                 <FileText className="h-4 w-4 shrink-0" />
-                <span>{lang === 'en' ? 'Paper Generate' : 'પેપર જનરેટ'}</span>
+                <span>પેપર જનરેટ</span>
               </button>
-            )}
-            {!allUnlocked && (
-              <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setUnlockModalState({ isOpen: true, mode: 'pay', code: prefilledCode })
-                  }
-                  className="w-full min-h-[44px] px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-2.5 text-left cursor-pointer"
-                >
-                  <IndianRupee className="h-4 w-4 shrink-0 text-[#D97706]" />
-                  <span>{t.payTabLabel}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setUnlockModalState({ isOpen: true, mode: 'code', code: prefilledCode })
-                  }
-                  className="w-full min-h-[44px] px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-2.5 text-left cursor-pointer"
-                >
-                  <KeyRound className="h-4 w-4 shrink-0 text-[#047857]" />
-                  <span>{t.codeTabLabel}</span>
-                </button>
-              </div>
             )}
             {onOpenDisplaySettings && (
               <button
@@ -295,7 +296,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
           className={
             useSplitLayout && hasSideActivity
               ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start'
-              : 'space-y-5'
+              : 'space-y-6'
           }
         >
           {/* MAIN CONTENT COLUMN */}
@@ -303,242 +304,183 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
             id="subjects-section"
             className={`${useSplitLayout && hasSideActivity ? 'xl:col-span-8' : ''} space-y-4`}
           >
-            {/* ==================== HOME ROOT: 3 MAIN FOLDERS ==================== */}
+            {/* ==================== HOME ROOT: ONLY 3 CLEAN PROFESSIONAL FOLDERS ==================== */}
             {currentFolder === 'root' && (
-              <div className="space-y-4" data-testid="home_three_folders_view">
-                <div className="rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#27307A] to-[#4C1D95] text-white p-4 sm:p-5 shadow-md space-y-1">
-                  <h2 className="text-base sm:text-xl font-extrabold leading-snug">
-                    {lang === 'en' ? 'Choose Your Folder' : 'હોમ પેજ — ફોલ્ડર પસંદ કરો'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-blue-100/95 leading-relaxed">
-                    {lang === 'en'
-                      ? 'Select Std 9, Std 10 Quizzes, or Paper Generator to start.'
-                      : 'ધોરણ 9, ધોરણ 10 ક્વિઝ અથવા પેપર જનરેટ ફોલ્ડર ખોલો.'}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {/* FOLDER 1: ધોરણ 9 */}
-                  <div className="w-full flex flex-col">
-                    <div className="ml-4 self-start inline-flex items-center gap-1.5 rounded-t-xl px-3.5 py-1 bg-[#6D28D9] text-white text-xs font-extrabold shadow-xs">
-                      <Folder className="h-3.5 w-3.5" />
-                      <span>STD 9</span>
-                    </div>
-                    <button
-                      type="button"
-                      data-testid="home_folder_std9"
-                      onClick={() => selectFolder('std9')}
-                      className="w-full flex-1 text-left rounded-tr-2xl rounded-b-2xl rounded-tl-md bg-white dark:bg-[#1E293B] border-2 border-violet-200 dark:border-violet-900/70 shadow-sm hover:shadow-md hover:border-[#6D28D9] transition-all p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="h-12 w-12 rounded-2xl bg-[#EDE9FE] dark:bg-[#2E1065] text-[#6D28D9] dark:text-[#DDD6FE] flex items-center justify-center shadow-xs shrink-0">
-                            <GraduationCap className="h-6 w-6" />
-                          </div>
-                          <span className="rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200 px-2.5 py-0.5 text-[10px] font-extrabold">
-                            TST &amp; ધોરણ 9
-                          </span>
-                        </div>
-                        <div>
-                          <h3 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                            ધોરણ 9
-                          </h3>
-                          <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                            પ્રખરતા શોધ કસોટી (TST) અને ધોરણ 9 ની તૈયારી માટેનું ફોલ્ડર.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-extrabold text-[#6D28D9] dark:text-[#C4B5FD]">
-                        <span>ફોલ્ડર ખોલો</span>
-                        <ArrowRight className="h-4 w-4" />
-                      </div>
-                    </button>
+              <div
+                className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-5 pt-1"
+                data-testid="home_three_folders_view"
+              >
+                {/* FOLDER 1: ધોરણ 9 */}
+                <button
+                  type="button"
+                  data-testid="home_folder_std9"
+                  onClick={() => selectFolder('std9')}
+                  className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-violet-400 dark:hover:border-violet-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(109,40,217,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                >
+                  <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                    <ProFolderGraphic
+                      size="lg"
+                      tabColor="#4C1D95"
+                      frontStart="#8B5CF6"
+                      frontEnd="#6D28D9"
+                      icon={<GraduationCap className="h-6 w-6" />}
+                    />
                   </div>
+                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+                    ધોરણ 9
+                  </h3>
+                </button>
 
-                  {/* FOLDER 2: ધોરણ 10 (All Std 10 Quizzes) */}
-                  <div className="w-full flex flex-col">
-                    <div className="ml-4 self-start inline-flex items-center gap-1.5 rounded-t-xl px-3.5 py-1 bg-[#1E3A8A] text-white text-xs font-extrabold shadow-xs">
-                      <Folder className="h-3.5 w-3.5" />
-                      <span>STD 10</span>
-                    </div>
-                    <button
-                      type="button"
-                      data-testid="home_folder_std10"
-                      onClick={() => selectFolder('std10')}
-                      className="w-full flex-1 text-left rounded-tr-2xl rounded-b-2xl rounded-tl-md bg-white dark:bg-[#1E293B] border-2 border-blue-200 dark:border-blue-900/70 shadow-sm hover:shadow-md hover:border-[#1E3A8A] transition-all p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="h-12 w-12 rounded-2xl bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#93C5FD] flex items-center justify-center shadow-xs shrink-0">
-                            <BookOpen className="h-6 w-6" />
-                          </div>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                              allUnlocked
-                                ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
-                                : anyUnlocked
-                                  ? 'bg-[#DBEAFE] text-[#1E3A8A] dark:bg-[#1E3A5F] dark:text-[#DBEAFE]'
-                                  : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#451A03] dark:text-[#FDE68A]'
-                            }`}
-                          >
-                            {allUnlocked
-                              ? '6/6 અનલૉક ✓'
-                              : anyUnlocked
-                                ? `${unlockedQuizCount}/6 અનલૉક`
-                                : '6 વિષયો ક્વિઝ'}
-                          </span>
-                        </div>
-                        <div>
-                          <h3 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                            ધોરણ 10
-                          </h3>
-                          <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                            ધોરણ 10 ની બધી ક્વિઝ — ગણિત, વિજ્ઞાન, સામાજિક વિજ્ઞાન, English, ગુજરાતી અને હિન્દી.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]">
-                        <span>બધી ક્વિઝ ખોલો</span>
-                        <ArrowRight className="h-4 w-4" />
-                      </div>
-                    </button>
+                {/* FOLDER 2: ધોરણ 10 */}
+                <button
+                  type="button"
+                  data-testid="home_folder_std10"
+                  onClick={() => selectFolder('std10')}
+                  className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(29,78,216,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                >
+                  <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                    <ProFolderGraphic
+                      size="lg"
+                      tabColor="#1E3A8A"
+                      frontStart="#3B82F6"
+                      frontEnd="#1D4ED8"
+                      icon={<BookOpen className="h-6 w-6" />}
+                    />
                   </div>
+                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+                    ધોરણ 10
+                  </h3>
+                </button>
 
-                  {/* FOLDER 3: પેપર જનરેટ */}
-                  <div className="w-full flex flex-col">
-                    <div className="ml-4 self-start inline-flex items-center gap-1.5 rounded-t-xl px-3.5 py-1 bg-[#047857] text-white text-xs font-extrabold shadow-xs">
-                      <Folder className="h-3.5 w-3.5" />
-                      <span>PAPER</span>
-                    </div>
-                    <button
-                      type="button"
-                      data-testid="home_folder_paper_gen"
-                      onClick={() => onOpenPaperGenerator?.()}
-                      className="w-full flex-1 text-left rounded-tr-2xl rounded-b-2xl rounded-tl-md bg-white dark:bg-[#1E293B] border-2 border-emerald-200 dark:border-emerald-900/70 shadow-sm hover:shadow-md hover:border-[#047857] transition-all p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="h-12 w-12 rounded-2xl bg-[#D1FAE5] dark:bg-[#064E3B] text-[#047857] dark:text-[#6EE7B7] flex items-center justify-center shadow-xs shrink-0">
-                            <FileText className="h-6 w-6" />
-                          </div>
-                          {hasAllPapers ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold">
-                              <ShieldCheck className="h-3 w-3" />
-                              <span>{isAdmin ? 'Admin ✓' : 'અનલૉક ✓'}</span>
-                            </span>
-                          ) : hasGlobalDemoLeft ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-900 dark:text-violet-200 px-2.5 py-0.5 text-[10px] font-extrabold">
-                              <Gift className="h-3 w-3" />
-                              <span>1 ફ્રી ડેમો</span>
-                            </span>
-                          ) : unlockedPaperCount > 0 ? (
-                            <span className="rounded-full bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-blue-200 px-2.5 py-0.5 text-[10px] font-extrabold">
-                              {unlockedPaperCount}/{ALL_PAPER_UNLOCK_KEYS.length} અનલૉક
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold">
-                              <Lock className="h-3 w-3" />
-                              <span>₹25 • લૉક</span>
-                            </span>
-                          )}
-                        </div>
-                        <div>
-                          <h3 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                            પેપર જનરેટ
-                          </h3>
-                          <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                            ધોરણ 10 પેપર (5 વિષયો) અને ધોરણ 9 TST પેપર (Paper 1 &amp; 2) — ફોલ્ડર મુજબ A4 PDF બનાવો.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-extrabold text-[#047857] dark:text-[#6EE7B7]">
-                        <span>પેપર ફોલ્ડર ખોલો</span>
-                        <ArrowRight className="h-4 w-4" />
-                      </div>
-                    </button>
+                {/* FOLDER 3: પેપર જનરેટ */}
+                <button
+                  type="button"
+                  data-testid="home_folder_paper_gen"
+                  onClick={() => onOpenPaperGenerator?.()}
+                  className="col-span-2 sm:col-span-1 group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-emerald-400 dark:hover:border-emerald-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(4,120,87,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                >
+                  <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                    <ProFolderGraphic
+                      size="lg"
+                      tabColor="#065F46"
+                      frontStart="#10B981"
+                      frontEnd="#047857"
+                      icon={<FileText className="h-6 w-6" />}
+                    />
                   </div>
-                </div>
+                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+                    પેપર જનરેટ
+                  </h3>
+                </button>
               </div>
             )}
 
-            {/* ==================== FOLDER VIEW: ધોરણ 9 ==================== */}
+            {/* ==================== INNER FOLDER VIEW: ધોરણ 9 ==================== */}
             {currentFolder === 'std9' && (
               <div className="space-y-4" data-testid="home_folder_std9_content">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <button
-                      type="button"
-                      data-testid="home_std9_back_btn"
-                      onClick={() => selectFolder('root')}
-                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
-                      aria-label="હોમ ફોલ્ડર્સ પર પાછા જાઓ"
-                    >
-                      <ArrowLeft className="h-5 w-5" />
-                    </button>
-                    <div className="min-w-0">
-                      <h2 className="text-base sm:text-lg font-extrabold truncate">
-                        ધોરણ 9 ફોલ્ડર
-                      </h2>
-                      <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
-                        પ્રખરતા શોધ કસોટી (TST) અને ધોરણ 9 પ્રેક્ટિસ
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 rounded-lg bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-2.5 py-1 text-xs font-extrabold">
-                    STD 9
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    data-testid="home_std9_back_btn"
+                    onClick={() => selectFolder('root')}
+                    className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
+                    aria-label="પાછા જાઓ"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                    ધોરણ 9
+                  </h2>
                 </div>
 
-                {/* Std 9 TST Paper Direct Shortcut Card */}
-                {onOpenPaperGenerator && (
-                  <div className="rounded-2xl bg-gradient-to-br from-[#5B21B6] via-[#4C1D95] to-[#1E3A8A] text-white p-5 shadow-md space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-extrabold">
-                          <Sparkles className="h-3.5 w-3.5" />
-                          <span>SEB પ્રખરતા શોધ કસોટી (TST)</span>
-                        </span>
-                        <h3 className="text-base sm:text-lg font-extrabold">
-                          ધોરણ 9 TST પેપર (Paper 1 અને Paper 2)
-                        </h3>
-                        <p className="text-xs text-violet-100 leading-relaxed">
-                          પેપર જનરેટ ફોલ્ડરમાંથી TST PAPER 1 અને TST PAPER 2 (100 MCQ • 100 ગુણ) ના
-                          પ્રોફેશનલ A4 PDF પેપર અને Answer Key બનાવો.
-                        </p>
-                      </div>
+                {/* Clean, Sleek Inner Folders for Std 9 (TST Paper 1 Practice, TST Paper 2 Practice, TST Paper Generate) */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
+                  {/* TST PAPER 1 — Practice */}
+                  <button
+                    type="button"
+                    data-testid="std9_practice_tst_paper_1"
+                    onClick={() => onOpenSubject('tst_paper_1')}
+                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-teal-400 dark:hover:border-teal-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(15,118,110,0.28)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
+                  >
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                      <ProFolderGraphic
+                        size="md"
+                        tabColor="#115E59"
+                        frontStart="#14B8A6"
+                        frontEnd="#0F766E"
+                        icon={<BookOpen className="h-5 w-5" />}
+                      />
                     </div>
+                    <div className="text-center space-y-1">
+                      <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                        TST PAPER 1
+                      </h3>
+                      <span className="inline-block rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 px-2.5 py-0.5 text-[10px] font-extrabold">
+                        પ્રેક્ટિસ
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* TST PAPER 2 — Practice */}
+                  <button
+                    type="button"
+                    data-testid="std9_practice_tst_paper_2"
+                    onClick={() => onOpenSubject('tst_paper_2')}
+                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(29,78,216,0.28)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
+                  >
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                      <ProFolderGraphic
+                        size="md"
+                        tabColor="#1E3A8A"
+                        frontStart="#3B82F6"
+                        frontEnd="#1D4ED8"
+                        icon={<Calculator className="h-5 w-5" />}
+                      />
+                    </div>
+                    <div className="text-center space-y-1">
+                      <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                        TST PAPER 2
+                      </h3>
+                      <span className="inline-block rounded-full bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 px-2.5 py-0.5 text-[10px] font-extrabold">
+                        પ્રેક્ટિસ
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* TST પેપર જનરેટ Shortcut */}
+                  {onOpenPaperGenerator && (
                     <button
                       type="button"
                       data-testid="std9_open_tst_papers_btn"
                       onClick={() => onOpenPaperGenerator('std9')}
-                      className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-white text-[#4C1D95] hover:bg-violet-50 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                      className="col-span-2 sm:col-span-1 group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-violet-400 dark:hover:border-violet-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(109,40,217,0.28)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
                     >
-                      <FileText className="h-4 w-4" />
-                      <span>પેપર જનરેટમાં TST પેપર ખોલો</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                        <ProFolderGraphic
+                          size="md"
+                          tabColor="#4C1D95"
+                          frontStart="#8B5CF6"
+                          frontEnd="#6D28D9"
+                          icon={<FileText className="h-5 w-5" />}
+                        />
+                      </div>
+                      <div className="text-center space-y-1">
+                        <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                          TST પેપર
+                        </h3>
+                        <span className="inline-block rounded-full bg-violet-50 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 px-2.5 py-0.5 text-[10px] font-extrabold">
+                          PDF જનરેટ
+                        </span>
+                      </div>
                     </button>
-                  </div>
-                )}
-
-                {/* Std 9 Quiz Status Card */}
-                <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-6 text-center space-y-2.5 shadow-sm">
-                  <div className="mx-auto h-12 w-12 rounded-2xl bg-violet-100 dark:bg-violet-950/70 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
-                    <GraduationCap className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-sm sm:text-base font-extrabold">
-                    ધોરણ 9 ક્વિઝ ટૂંક સમયમાં ઉમેરવામાં આવશે
-                  </h3>
-                  <p className="text-xs text-[#475569] dark:text-[#94A3B8] max-w-md mx-auto leading-relaxed">
-                    હાલમાં ધોરણ 9 ના <strong>TST PAPER 1</strong> અને <strong>TST PAPER 2</strong>{' '}
-                    પેપર જનરેટ ફોલ્ડરમાં ઉપલબ્ધ છે. ધોરણ 9 ની વિષયવાર ક્વિઝ ટૂંક સમયમાં અહીં ઉમેરાશે.
-                  </p>
+                  )}
                 </div>
               </div>
             )}
 
-            {/* ==================== FOLDER VIEW: ધોરણ 10 (ALL STD 10 QUIZZES) ==================== */}
+            {/* ==================== INNER FOLDER VIEW: ધોરણ 10 ==================== */}
             {currentFolder === 'std10' && (
-              <div className="space-y-3.5" data-testid="home_folder_std10_content">
+              <div className="space-y-4" data-testid="home_folder_std10_content">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button
@@ -546,21 +488,16 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                       data-testid="home_std10_back_btn"
                       onClick={() => selectFolder('root')}
                       className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
-                      aria-label="હોમ ફોલ્ડર્સ પર પાછા જાઓ"
+                      aria-label="પાછા જાઓ"
                     >
                       <ArrowLeft className="h-5 w-5" />
                     </button>
-                    <div className="min-w-0">
-                      <h2 className="text-base sm:text-lg font-extrabold truncate">
-                        {lang === 'en' ? 'Std 10 — All Quizzes' : 'ધોરણ 10 — બધી ક્વિઝ'}
-                      </h2>
-                      <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
-                        {t.unlockedContentSubtitle}
-                      </p>
-                    </div>
+                    <h2 className="text-lg sm:text-xl font-extrabold truncate text-[#0F172A] dark:text-[#F8FAFC]">
+                      ધોરણ 10
+                    </h2>
                   </div>
                   <span
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${
+                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold ${
                       allUnlocked
                         ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
                         : anyUnlocked
@@ -576,35 +513,29 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                   </span>
                 </div>
 
-                {/* All Subjects ₹49 Quick Unlock Strip */}
+                {/* Compact Unlock Strip (Only when locked) */}
                 {!allUnlocked && !useSplitLayout && (
-                  <div className="rounded-2xl bg-gradient-to-r from-[#FEF3C7] to-[#FDE68A]/70 dark:from-[#451A03] dark:to-[#78350F]/60 border border-[#F59E0B]/35 p-4 text-[#92400E] dark:text-[#FDE68A] space-y-2.5">
-                    <div className="space-y-0.5">
-                      <h3 className="text-sm sm:text-base font-extrabold">{t.unlockAllBannerTitle}</h3>
-                      <p className="text-xs opacity-90">{t.unlockAllBannerDesc}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                  <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03]/75 border border-[#F59E0B]/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-[#92400E] dark:text-[#FDE68A]">
+                    <span className="text-xs sm:text-sm font-extrabold">
+                      બધા વિષયો અનલૉક • ₹{PRICE_ALL_SUBJECTS}
+                    </span>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() =>
                           setUnlockModalState({ isOpen: true, mode: 'pay', code: prefilledCode })
                         }
-                        className="min-h-[44px] px-3.5 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[38px] px-3 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <IndianRupee className="h-3.5 w-3.5" />
-                        <span>
-                          {lang === 'en'
-                            ? `Pay ₹${PRICE_ALL_SUBJECTS} via UPI`
-                            : `₹${PRICE_ALL_SUBJECTS} UPI પેમેન્ટ કરો`}
-                        </span>
+                        <span>{t.payTabLabel}</span>
                       </button>
-
                       <button
                         type="button"
                         onClick={() =>
                           setUnlockModalState({ isOpen: true, mode: 'code', code: prefilledCode })
                         }
-                        className="min-h-[44px] px-3.5 rounded-xl bg-white/85 dark:bg-black/30 hover:bg-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[38px] px-3 rounded-xl bg-white/90 dark:bg-black/30 hover:bg-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
                         <span>{t.codeTabLabel}</span>
@@ -613,82 +544,45 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                   </div>
                 )}
 
-                {/* Std 10 Subject Folders Responsive Grid */}
-                <div className={subjectGridCls}>
+                {/* Sleek, Minimal, Professional Std 10 Subject Folders Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
                   {std10SubjectMetas.map((subject) => {
                     const access = hasSubjectAccess(subject.id);
+                    const fStyle = SUBJECT_FOLDER_STYLE[subject.id];
                     return (
-                      <div key={subject.id} className="w-full flex flex-col">
-                        <div
-                          className="ml-4 self-start inline-flex items-center gap-1.5 rounded-t-xl px-3.5 py-1 text-white text-xs font-bold"
-                          style={{ backgroundColor: subject.accentHex }}
-                        >
-                          <Folder className="h-3.5 w-3.5" />
-                          <span>{subject.englishSubtitle}</span>
+                      <button
+                        key={subject.id}
+                        type="button"
+                        data-testid={`std10_subject_folder_${subject.id}`}
+                        onClick={() => onOpenSubject(subject.id)}
+                        className="group relative rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-slate-400 dark:hover:border-slate-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(15,23,42,0.22)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
+                      >
+                        {/* Compact Top-Right Status Icon */}
+                        <div className="absolute top-3 right-3">
+                          {access ? (
+                            <CheckCircle2 className="h-4.5 w-4.5 text-[#047857] dark:text-[#34D399]" />
+                          ) : (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold tabular-nums">
+                              <Lock className="h-2.5 w-2.5" />
+                              <span>₹{PRICE_SINGLE_SUBJECT}</span>
+                            </span>
+                          )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onOpenSubject(subject.id)}
-                          className={`w-full flex-1 text-left rounded-tr-2xl rounded-b-2xl rounded-tl-md bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] shadow-sm hover:shadow-md transition-all ${
-                            isTvOrSmartBoard ? 'p-4.5 gap-4' : 'p-3.5 gap-3.5'
-                          } flex items-center cursor-pointer`}
-                        >
-                          <div className="relative w-22 h-18 sm:w-28 sm:h-20 rounded-xl overflow-hidden shrink-0">
-                            <img
-                              src={subject.imageUrl}
-                              alt={subject.title}
-                              className="w-full h-full object-cover"
-                            />
-                            <div
-                              className="absolute inset-0"
-                              style={{
-                                background: `linear-gradient(180deg, ${subject.accentHex}10 0%, ${subject.accentHex}75 100%)`,
-                              }}
-                            />
-                            <div className="absolute top-1.5 right-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 p-1 shadow">
-                              {access ? (
-                                <CheckCircle2 className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
-                              ) : (
-                                <Lock className="h-4 w-4" style={{ color: subject.accentHex }} />
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex-1 min-w-0 space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <h4 className="text-base sm:text-lg font-bold truncate">
-                                {lang === 'en'
-                                  ? `${subject.englishSubtitle} (${subject.title})`
-                                  : subject.title}
-                              </h4>
-                              {!access && (
-                                <span className="shrink-0 rounded-md bg-[#FEF3C7] dark:bg-[#451A03] text-[#92400E] dark:text-[#FDE68A] px-2 py-0.5 text-[11px] font-extrabold tabular-nums">
-                                  ₹{PRICE_SINGLE_SUBJECT}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-[#475569] dark:text-[#94A3B8] line-clamp-2">
-                              {subject.description}
-                            </p>
-                            <span
-                              className="inline-block rounded-md px-2 py-0.5 text-xs font-bold tabular-nums"
-                              style={{
-                                backgroundColor: `${subject.accentHex}1F`,
-                                color: subject.accentHex,
-                              }}
-                            >
-                              {subject.chapterCount} / {subject.questionCount}{' '}
-                              {t.chaptersAndQuestions}
-                            </span>
-                          </div>
-
-                          <ArrowRight
-                            className="h-5 w-5 shrink-0"
-                            style={{ color: subject.accentHex }}
+                        <div className="group-hover:-translate-y-1 transition-transform duration-200 pt-1">
+                          <ProFolderGraphic
+                            size="md"
+                            tabColor={fStyle.tab}
+                            frontStart={fStyle.start}
+                            frontEnd={fStyle.end}
+                            icon={fStyle.icon}
                           />
-                        </button>
-                      </div>
+                        </div>
+
+                        <h4 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC] text-center leading-tight">
+                          {subject.title}
+                        </h4>
+                      </button>
                     );
                   })}
                 </div>
@@ -701,25 +595,20 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
             className={`${useSplitLayout && hasSideActivity ? 'xl:col-span-4 space-y-4' : 'space-y-5'}`}
           >
             {currentFolder === 'std10' && !allUnlocked && useSplitLayout && (
-              <div className="rounded-2xl bg-gradient-to-r from-[#FEF3C7] to-[#FDE68A]/70 dark:from-[#451A03] dark:to-[#78350F]/60 border border-[#F59E0B]/35 p-4 text-[#92400E] dark:text-[#FDE68A] space-y-3">
-                <div className="space-y-1">
-                  <h3 className="text-base font-extrabold">{t.unlockAllBannerTitle}</h3>
-                  <p className="text-xs opacity-90">{t.unlockAllBannerDesc}</p>
-                </div>
+              <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03]/75 border border-[#F59E0B]/35 p-4 text-[#92400E] dark:text-[#FDE68A] space-y-3">
+                <h3 className="text-sm font-extrabold">
+                  બધા વિષયો અનલૉક • ₹{PRICE_ALL_SUBJECTS}
+                </h3>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() =>
                       setUnlockModalState({ isOpen: true, mode: 'pay', code: prefilledCode })
                     }
-                    className="min-h-[48px] flex-1 px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] flex-1 px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <IndianRupee className="h-4 w-4" />
-                    <span>
-                      {lang === 'en'
-                        ? `Pay ₹${PRICE_ALL_SUBJECTS} via UPI`
-                        : `₹${PRICE_ALL_SUBJECTS} UPI પેમેન્ટ`}
-                    </span>
+                    <span>{t.payTabLabel}</span>
                   </button>
 
                   <button
@@ -727,7 +616,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                     onClick={() =>
                       setUnlockModalState({ isOpen: true, mode: 'code', code: prefilledCode })
                     }
-                    className="min-h-[48px] px-4 rounded-xl bg-white/90 dark:bg-black/30 hover:bg-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] px-4 rounded-xl bg-white/90 dark:bg-black/30 hover:bg-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <KeyRound className="h-4 w-4" />
                     <span>{t.codeTabLabel}</span>

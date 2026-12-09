@@ -229,10 +229,16 @@ export const PAPER_POOL_CHAPTER_MAP: Record<string, string> = {
   tst1_gk: 'વિભાગ 4 : સામાન્ય જ્ઞાન (GK)',
 
   // ===== TST PAPER 2 (ધોરણ 9 — પ્રખરતા શોધ કસોટી) =====
-  tst2_maths: 'વિભાગ 1 : ધો.9 ગણિત',
-  tst2_science: 'વિભાગ 2 : ધો.9 વિજ્ઞાન',
-  tst2_reasoning: 'વિભાગ 3 : માનસિક યોગ્યતા અને તાર્કિક કસોટી',
-  tst2_aptitude: 'વિભાગ 4 : સંખ્યા શ્રેણી અને ગાણિતિક તર્ક',
+  tst2_math_num_poly: 'વિભાગ 1 (અ) : સંખ્યા પદ્ધતિ અને બહુપદીઓ',
+  tst2_math_coord_eq_euclid: 'વિભાગ 1 (બ) : યામ ભૂમિતિ, સમીકરણ અને યુક્લિડ',
+  tst2_math_lines_tri_quad: 'વિભાગ 1 (ક) : રેખાઓ-ખૂણાઓ, ત્રિકોણ અને ચતુષ્કોણ',
+  tst2_math_circle_heron_prob: 'વિભાગ 1 (ડ) : વર્તુળ, હેરોનનું સૂત્ર અને સંભાવના',
+  tst2_sci_chemistry: 'વિભાગ 2 (અ) : રસાયણવિજ્ઞાન',
+  tst2_sci_biology: 'વિભાગ 2 (બ) : જીવવિજ્ઞાન અને અન્નસ્રોતો',
+  tst2_sci_physics: 'વિભાગ 2 (ક) : ભૌતિકવિજ્ઞાન',
+  tst2_mat_series: 'વિભાગ 3 (અ) : સંખ્યાશ્રેણી',
+  tst2_mat_data: 'વિભાગ 3 (બ) : માહિતી અર્થઘટન (કોષ્ટક / પાઈ-ચાર્ટ)',
+  tst2_mat_logic: 'વિભાગ 3 (ક) : તાર્કિક કસોટી અને કોડિંગ-ડિકોડિંગ',
 };
 
 export function getChapterNameForPool(poolId: string): string {

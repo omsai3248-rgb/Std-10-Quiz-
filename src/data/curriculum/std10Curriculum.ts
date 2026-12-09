@@ -1,4 +1,11 @@
-import type { QuizChapter, QuizSubject, SubjectId } from '../../types/models';
+import {
+  isTstPracticeSubjectId,
+  type QuizChapter,
+  type QuizSubject,
+  type QuizSubjectId,
+  type SubjectId,
+} from '../../types/models';
+import { loadTstPracticeSubject } from './std9TstPractice';
 
 export interface SubjectMeta {
   id: SubjectId;
@@ -74,8 +81,8 @@ export const std10SubjectMetas: SubjectMeta[] = [
   },
 ];
 
-const subjectCache = new Map<SubjectId, QuizSubject>();
-const inflightLoads = new Map<SubjectId, Promise<QuizSubject>>();
+const subjectCache = new Map<QuizSubjectId, QuizSubject>();
+const inflightLoads = new Map<QuizSubjectId, Promise<QuizSubject>>();
 
 async function loadChaptersForSubject(subjectId: SubjectId): Promise<QuizChapter[]> {
   switch (subjectId) {
@@ -107,19 +114,32 @@ async function loadChaptersForSubject(subjectId: SubjectId): Promise<QuizChapter
 }
 
 export function getCachedSubject(subjectId: string): QuizSubject | undefined {
-  return subjectCache.get(subjectId as SubjectId);
+  return subjectCache.get(subjectId as QuizSubjectId);
 }
 
 export function getCachedChapter(subjectId: string, chapterId: string): QuizChapter | undefined {
-  return subjectCache.get(subjectId as SubjectId)?.chapters.find((c) => c.id === chapterId);
+  return subjectCache.get(subjectId as QuizSubjectId)?.chapters.find((c) => c.id === chapterId);
 }
 
-export async function loadSubjectWithChapters(subjectId: SubjectId): Promise<QuizSubject> {
+export async function loadSubjectWithChapters(subjectId: QuizSubjectId): Promise<QuizSubject> {
   const cached = subjectCache.get(subjectId);
   if (cached) return cached;
 
   const existingPromise = inflightLoads.get(subjectId);
   if (existingPromise) return existingPromise;
+
+  if (isTstPracticeSubjectId(subjectId)) {
+    const promise = loadTstPracticeSubject(subjectId)
+      .then((subject) => {
+        subjectCache.set(subjectId, subject);
+        return subject;
+      })
+      .finally(() => {
+        inflightLoads.delete(subjectId);
+      });
+    inflightLoads.set(subjectId, promise);
+    return promise;
+  }
 
   const meta = std10SubjectMetas.find((m) => m.id === subjectId);
   if (!meta) {

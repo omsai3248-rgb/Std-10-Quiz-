@@ -2,6 +2,14 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type SubjectId = 'maths' | 'science' | 'social_science' | 'english' | 'gujarati' | 'hindi';
 
+export type TstPracticeSubjectId = 'tst_paper_1' | 'tst_paper_2';
+
+export type QuizSubjectId = SubjectId | TstPracticeSubjectId;
+
+export function isTstPracticeSubjectId(id: string): id is TstPracticeSubjectId {
+  return id === 'tst_paper_1' || id === 'tst_paper_2';
+}
+
 export type PaperUnlockKey =
   | 'maths'
   | 'science'
@@ -134,7 +142,7 @@ export interface PaymentRequest {
 export interface QuizAttempt {
   id: string;
   userId: string;
-  subjectId: SubjectId;
+  subjectId: QuizSubjectId;
   subjectTitle: string;
   chapterTitle: string;
   score: number;
@@ -179,7 +187,7 @@ export interface QuizQuestion {
 
 export interface QuizChapter {
   id: string;
-  subjectId: SubjectId;
+  subjectId: QuizSubjectId;
   chapterNumber: string;
   title: string;
   subtitle: string;
@@ -193,7 +201,7 @@ export interface QuizChapter {
 }
 
 export interface QuizSubject {
-  id: SubjectId;
+  id: QuizSubjectId;
   title: string;
   englishSubtitle: string;
   description: string;
@@ -729,9 +737,11 @@ export function studentHasPaperDemoAvailable(
   isAdmin = false
 ): boolean {
   if (isAdmin) return false;
-  if (paperSubjectId && studentHasPaperAccess(student, paperSubjectId, isAdmin)) return false;
-  const used = student?.paperDemoUsed ?? [];
-  return used.length === 0;
+  if (!paperSubjectId) return false;
+  if (studentHasPaperAccess(student, paperSubjectId, isAdmin)) return false;
+  const cleanId = paperSubjectId.trim().toLowerCase();
+  const used = (student?.paperDemoUsed ?? []).map((x) => x.trim().toLowerCase());
+  return !used.includes(cleanId);
 }
 
 export type AdminNotificationCategory =

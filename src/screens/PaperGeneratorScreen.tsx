@@ -69,7 +69,6 @@ import {
   getSubjectDisplayName,
   studentHasPaperAccess,
   studentHasPaperDemoAvailable,
-  studentHasUsedGlobalPaperDemo,
   type StudentProfile,
 } from '../types/models';
 import {
@@ -79,6 +78,7 @@ import {
 import { PaperCompactPreview } from '../components/PaperCompactPreview';
 import { PaperCustomBuilder } from '../components/PaperCustomBuilder';
 import { PaperSavedList } from '../components/PaperSavedList';
+import { ProFolderGraphic } from '../components/ProFolderCard';
 import { MathFormattedText } from '../components/MathFormattedText';
 
 interface PaperGeneratorScreenProps {
@@ -583,7 +583,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     const isUnlocked = studentHasPaperAccess(student, paper.subjectId, isAdmin);
     if (targetStage === 'builder' && !isUnlocked) {
       onNotify?.(
-        'ડેમો પેપર ફક્ત એક જ વખત બનાવી શકાય છે. નવું પેપર બનાવવા અથવા એડિટ કરવા માટે કોડ અથવા એડમિન દ્વારા અનલૉક કરો.',
+        'આ વિષયનો 1 ફ્રી ડેમો પૂર્ણ થઈ ગયો છે. નવું પેપર બનાવવા કોડ અથવા એડમિન દ્વારા અનલૉક કરો.',
         true
       );
       openUnlockModal(paper.subjectId);
@@ -753,7 +753,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     setStage('preview');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // Consume global 1-time demo immediately upon generating the demo paper
+    // Consume 1-time demo for ONLY this subject upon generating its demo paper
     const isUnlocked = studentHasPaperAccess(student, blueprint.subjectId, isAdmin);
     const hasDemo = studentHasPaperDemoAvailable(student, blueprint.subjectId, isAdmin);
     if (!isUnlocked && hasDemo) {
@@ -1006,105 +1006,82 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     const priceInr = getPaperPriceInr(bp.subjectId);
     const isTst = bp.subjectId === 'tst_paper_1' || bp.subjectId === 'tst_paper_2';
     const fullBlueprintLabel = isTst
-      ? `SEB બ્લુપ્રિન્ટ (${bp.totalMarks} ગુણ)`
-      : `બોર્ડ બ્લુપ્રિન્ટ (${bp.totalMarks} ગુણ)`;
+      ? `${bp.totalMarks} ગુણ (SEB)`
+      : `બોર્ડ ${bp.totalMarks} ગુણ`;
 
     return (
       <div
         key={bp.subjectId}
         data-testid={`paper_subject_${bp.subjectId}`}
-        className={`rounded-2xl bg-white dark:bg-[#1E293B] border-2 ${style.border} p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4`}
+        className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600 p-4 shadow-[0_4px_16px_-6px_rgba(15,23,42,0.08)] flex flex-col justify-between gap-3.5 transition-all"
       >
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`h-10 w-10 rounded-xl ${style.iconBg} flex items-center justify-center shadow-sm shrink-0`}
+              className={`h-11 w-11 rounded-xl ${style.iconBg} flex items-center justify-center shadow-xs shrink-0`}
             >
               <BookOpen className="h-5 w-5" />
             </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${style.badgeBg}`}
-              >
-                {isTst ? bp.subjectCode : `કોડ (${bp.subjectCode})`}
-              </span>
-
-              {isUnlocked ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 text-[10px] font-extrabold">
-                  <ShieldCheck className="h-3 w-3" />
-                  <span>અનલૉક ✓</span>
-                </span>
-              ) : hasDemo ? (
-                <>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
-                    <Lock className="h-3 w-3" />
-                    <span>₹{priceInr}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200 px-2 py-0.5 text-[10px] font-extrabold">
-                    <Gift className="h-3 w-3" />
-                    <span>1 ફ્રી ડેમો</span>
-                  </span>
-                </>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 px-2 py-0.5 text-[10px] font-extrabold">
-                  <Lock className="h-3 w-3" />
-                  <span>લૉક • ₹{priceInr}</span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-base sm:text-lg font-extrabold leading-tight">
+            <h3 className="text-base font-extrabold leading-tight truncate text-[#0F172A] dark:text-[#F8FAFC]">
               {bp.subjectNameGu}
             </h3>
-            <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-              {style.desc}
-            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isUnlocked ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                <ShieldCheck className="h-3 w-3" />
+                <span>અનલૉક</span>
+              </span>
+            ) : hasDemo ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950/80 text-violet-900 dark:text-violet-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                <Gift className="h-3 w-3" />
+                <span>1 ડેમો</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                <Lock className="h-3 w-3" />
+                <span>₹{priceInr}</span>
+              </span>
+            )}
           </div>
         </div>
 
-        {/* 2 Mode Buttons + Unlock Button when locked */}
-        <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+        {/* Clean Action Buttons */}
+        <div className="space-y-2 pt-2.5 border-t border-slate-100 dark:border-slate-800">
           {isUnlocked || hasDemo ? (
             <>
-              <button
-                type="button"
-                data-testid={`paper_subject_${bp.subjectId}_board80`}
-                onClick={() => void handleStartNewPaper(bp.subjectId, 'board_80')}
-                className="w-full min-h-[44px] rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                <Layers className="h-4 w-4" />
-                <span>
-                  {fullBlueprintLabel}
-                  {!isUnlocked && hasDemo ? ' (ફ્રી ડેમો)' : ''}
-                </span>
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid={`paper_subject_${bp.subjectId}_board80`}
+                  onClick={() => void handleStartNewPaper(bp.subjectId, 'board_80')}
+                  className="min-h-[42px] px-2.5 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <Layers className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{fullBlueprintLabel}</span>
+                </button>
 
-              <button
-                type="button"
-                data-testid={`paper_subject_${bp.subjectId}_custom`}
-                onClick={() => void handleStartNewPaper(bp.subjectId, 'custom_marks')}
-                className="w-full min-h-[44px] rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] hover:bg-blue-100 dark:hover:bg-slate-800 border border-[#CBD5E1] dark:border-[#334155] text-[#1E3A8A] dark:text-[#93C5FD] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-                <span>કસ્ટમ માર્ક્સ પેપર</span>
-              </button>
+                <button
+                  type="button"
+                  data-testid={`paper_subject_${bp.subjectId}_custom`}
+                  onClick={() => void handleStartNewPaper(bp.subjectId, 'custom_marks')}
+                  className="min-h-[42px] px-2.5 rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] hover:bg-blue-100 dark:hover:bg-slate-800 border border-[#CBD5E1] dark:border-[#334155] text-[#1E3A8A] dark:text-[#93C5FD] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">કસ્ટમ માર્ક્સ</span>
+                </button>
+              </div>
 
               {!isUnlocked && (
                 <button
                   type="button"
                   data-testid={`paper_subject_${bp.subjectId}_unlock_btn`}
                   onClick={() => openUnlockModal(bp.subjectId)}
-                  className="w-full min-h-[38px] rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-[36px] rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300/80 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
-                  <span>
-                    {isTst
-                      ? '₹25 માં TST બંને પેપર અનલૉક કરો'
-                      : `₹${priceInr} માં કાયમી અનલૉક કરો`}
-                  </span>
+                  <span>અનલૉક કરો • ₹{priceInr}</span>
                 </button>
               )}
             </>
@@ -1113,14 +1090,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               type="button"
               data-testid={`paper_subject_${bp.subjectId}_locked_unlock_btn`}
               onClick={() => openUnlockModal(bp.subjectId)}
-              className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-[#D97706] to-[#B45309] hover:from-[#B45309] hover:to-[#92400E] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+              className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#D97706] to-[#B45309] hover:from-[#B45309] hover:to-[#92400E] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
             >
               <Lock className="h-4 w-4" />
-              <span>
-                {isTst
-                  ? 'અનલૉક કરો — ₹25 (TST Paper 1 & 2)'
-                  : `અનલૉક કરો — ₹${priceInr} (કોડ / એડમિન)`}
-              </span>
+              <span>અનલૉક કરો • ₹{priceInr}</span>
             </button>
           )}
         </div>
@@ -1134,15 +1107,13 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
       studentHasPaperAccess(student, bp.subjectId, isAdmin)
     ).length;
     const tstUnlocked = studentHasPaperAccess(student, 'tst_paper_1', isAdmin);
-    const hasUsedGlobalDemo = studentHasUsedGlobalPaperDemo(student);
-    const hasGlobalDemoLeft = !isAdmin && !hasUsedGlobalDemo;
 
     return (
       <div className="min-h-[100dvh] bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] pb-12">
         <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
           <div className="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
                   data-testid="paper_gen_back_home_btn"
@@ -1152,23 +1123,14 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <div className="min-w-0">
-                  <h1 className="text-sm sm:text-base font-extrabold truncate">
-                    પેપર જનરેટર (ધોરણ 10 &amp; ધોરણ 9 TST)
-                  </h1>
-                  <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
-                    {isAdmin
-                      ? 'Admin Studio • બધા પેપર અનલૉક • A4 2-કોલમ PDF'
-                      : hasGlobalDemoLeft
-                        ? 'ફક્ત 1 વખત ફ્રી ડેમો પેપર • પછી દરેક વિષય લૉક (₹25)'
-                        : '1 ફ્રી ડેમો પૂર્ણ • હવે કોડ અથવા એડમિન દ્વારા અનલૉક કરો'}
-                  </p>
-                </div>
+                <h1 className="text-base sm:text-lg font-extrabold truncate">
+                  પેપર જનરેટ
+                </h1>
               </div>
 
               {isAdmin ? (
                 <span className="shrink-0 rounded-full bg-[#EDE9FE] dark:bg-[#2E1065] text-[#5B21B6] dark:text-[#DDD6FE] px-2.5 py-1 text-[11px] font-extrabold">
-                  Admin Studio
+                  Admin
                 </span>
               ) : (
                 <button
@@ -1196,7 +1158,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                 }`}
               >
                 <Sparkles className="h-4 w-4" />
-                <span>નવું પેપર બનાવો</span>
+                <span>નવું પેપર</span>
               </button>
               <button
                 type="button"
@@ -1231,97 +1193,58 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             />
           ) : (
             <>
-              <div className="rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#312E81] to-[#5B21B6] text-white p-4 sm:p-5 shadow-md space-y-1.5">
-                <h2 className="text-base sm:text-xl font-extrabold leading-snug">
-                  ધોરણ અને પેપર ફોલ્ડર પસંદ કરો
-                </h2>
-                <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
-                  {hasGlobalDemoLeft ? (
-                    <>
-                      તમે કોઈપણ એક વિષયમાં <strong>માત્ર 1 વખત ફ્રી ડેમો પેપર</strong> બનાવી શકો છો.
-                      ડેમો વપરાયા પછી દરેક વિષય લૉક થઈ જશે — ધોરણ 10 (<strong>₹25/વિષય</strong>) અને
-                      ધોરણ 9 TST (<strong>₹25 બંને પેપર</strong>) માત્ર <strong>કોડ</strong> અથવા{' '}
-                      <strong>એડમિન</strong> દ્વારા અનલૉક થશે.
-                    </>
-                  ) : (
-                    <>
-                      {!isAdmin && (
-                        <>
-                          <strong>તમારો 1 ફ્રી ડેમો પૂર્ણ થઈ ગયો છે.</strong>{' '}
-                        </>
-                      )}
-                      ધોરણ 10 માં દરેક વિષય <strong>₹25</strong> અને ધોરણ 9 TST માં{' '}
-                      <strong>₹25 માં બંને પેપર (Paper 1 &amp; 2)</strong> માત્ર{' '}
-                      <strong>એક્સેસ કોડ</strong> અથવા <strong>એડમિન</strong> દ્વારા અનલૉક કરી
-                      શકાય છે.
-                    </>
-                  )}
-                </p>
-              </div>
-
               {isLoadingBank ? (
                 <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-10 flex flex-col items-center justify-center gap-3">
                   <Loader2 className="h-8 w-8 animate-spin text-[#6D28D9]" />
-                  <p className="text-sm font-bold">Quick Book પ્રશ્નબેંક લોડ થઈ રહી છે…</p>
+                  <p className="text-sm font-bold">પ્રશ્નબેંક લોડ થઈ રહી છે…</p>
                 </div>
               ) : (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   {/* ================= FOLDER 1: ધોરણ 10 પેપર ================= */}
                   <section
                     data-testid="paper_folder_std10"
-                    className="rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-[#CBD5E1] dark:border-[#334155] shadow-sm overflow-hidden"
+                    className="rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] overflow-hidden"
                   >
                     <button
                       type="button"
                       data-testid="paper_folder_std10_toggle"
                       onClick={() => setStd10FolderOpen((v) => !v)}
-                      className="w-full px-4 py-3.5 bg-gradient-to-r from-[#EFF4FA] to-white dark:from-[#0F172A] dark:to-[#1E293B] border-b border-[#E2E8F0] dark:border-[#334155] flex items-center justify-between gap-3 text-left cursor-pointer"
+                      className="w-full px-4 py-3.5 bg-gradient-to-r from-[#F8FAFC] to-white dark:from-[#0F172A]/60 dark:to-[#1E293B] flex items-center justify-between gap-3 text-left cursor-pointer"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-11 w-11 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center shadow-sm shrink-0">
-                          {std10FolderOpen ? (
-                            <FolderOpen className="h-5 w-5" />
-                          ) : (
-                            <Folder className="h-5 w-5" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                              ધોરણ 10 પેપર
-                            </h3>
-                            <span className="rounded-full bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-blue-200 px-2 py-0.5 text-[10px] font-extrabold">
-                              5 વિષયો
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <ProFolderGraphic
+                          size="sm"
+                          tabColor="#1E3A8A"
+                          frontStart="#3B82F6"
+                          frontEnd="#1D4ED8"
+                          icon={<BookOpen className="h-3.5 w-3.5" />}
+                        />
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                            ધોરણ 10 પેપર
+                          </h3>
+                          {std10UnlockedCount === STD10_PAPER_SUBJECTS.length ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                              <Unlock className="h-3 w-3" />
+                              <span>અનલૉક</span>
                             </span>
-                            {std10UnlockedCount === STD10_PAPER_SUBJECTS.length ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 text-[10px] font-extrabold">
-                                <Unlock className="h-3 w-3" />
-                                <span>બધા અનલૉક ✓</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
-                                <Lock className="h-3 w-3" />
-                                <span>
-                                  {std10UnlockedCount}/5 અનલૉક • ₹25/વિષય
-                                </span>
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">
-                            ગણિત, વિજ્ઞાન, સામાજિક વિજ્ઞાન, ગુજરાતી, English • બોર્ડ 80 ગુણ + કસ્ટમ માર્ક્સ
-                            {hasGlobalDemoLeft ? ' • 1 વખત ફ્રી ડેમો' : ''}
-                          </p>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                              <Lock className="h-3 w-3" />
+                              <span>₹25</span>
+                            </span>
+                          )}
                         </div>
                       </div>
                       {std10FolderOpen ? (
-                        <ChevronDown className="h-5 w-5 text-[#475569] shrink-0" />
+                        <ChevronDown className="h-5 w-5 text-slate-400 shrink-0" />
                       ) : (
-                        <ChevronRight className="h-5 w-5 text-[#475569] shrink-0" />
+                        <ChevronRight className="h-5 w-5 text-slate-400 shrink-0" />
                       )}
                     </button>
 
                     {std10FolderOpen && (
-                      <div className="p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="p-3.5 sm:p-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         {STD10_PAPER_SUBJECTS.map((bp) => renderPaperSubjectCard(bp))}
                       </div>
                     )}
@@ -1330,89 +1253,70 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                   {/* ================= FOLDER 2: ધોરણ 9 પેપર -> SUBFOLDER: TST પેપર ================= */}
                   <section
                     data-testid="paper_folder_std9"
-                    className="rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-violet-300 dark:border-violet-800/80 shadow-sm overflow-hidden"
+                    className="rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] overflow-hidden"
                   >
                     <button
                       type="button"
                       data-testid="paper_folder_std9_toggle"
                       onClick={() => setStd9FolderOpen((v) => !v)}
-                      className="w-full px-4 py-3.5 bg-gradient-to-r from-[#F5F3FF] to-white dark:from-[#1E1B4B]/70 dark:to-[#1E293B] border-b border-violet-200 dark:border-violet-900/70 flex items-center justify-between gap-3 text-left cursor-pointer"
+                      className="w-full px-4 py-3.5 bg-gradient-to-r from-[#F5F3FF]/80 to-white dark:from-[#1E1B4B]/40 dark:to-[#1E293B] flex items-center justify-between gap-3 text-left cursor-pointer"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-11 w-11 rounded-xl bg-[#6D28D9] text-white flex items-center justify-center shadow-sm shrink-0">
-                          {std9FolderOpen ? (
-                            <FolderOpen className="h-5 w-5" />
-                          ) : (
-                            <Folder className="h-5 w-5" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                              ધોરણ 9 પેપર
-                            </h3>
-                            <span className="rounded-full bg-violet-100 dark:bg-violet-950 text-violet-900 dark:text-violet-200 px-2 py-0.5 text-[10px] font-extrabold">
-                              TST પેપર ફોલ્ડર
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <ProFolderGraphic
+                          size="sm"
+                          tabColor="#4C1D95"
+                          frontStart="#8B5CF6"
+                          frontEnd="#6D28D9"
+                          icon={<FileText className="h-3.5 w-3.5" />}
+                        />
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                            ધોરણ 9 પેપર
+                          </h3>
+                          {tstUnlocked ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                              <Unlock className="h-3 w-3" />
+                              <span>અનલૉક</span>
                             </span>
-                            {tstUnlocked ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 text-[10px] font-extrabold">
-                                <Unlock className="h-3 w-3" />
-                                <span>અનલૉક ✓</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold">
-                                <Lock className="h-3 w-3" />
-                                <span>
-                                  ₹25 (TST બંને પેપર){hasGlobalDemoLeft ? ' • 1 ફ્રી ડેમો' : ' • લૉક'}
-                                </span>
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">
-                            પ્રખરતા શોધ કસોટી (SEB TST — ધોરણ 9) • TST PAPER 1 અને TST PAPER 2
-                          </p>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                              <Lock className="h-3 w-3" />
+                              <span>₹25</span>
+                            </span>
+                          )}
                         </div>
                       </div>
                       {std9FolderOpen ? (
-                        <ChevronDown className="h-5 w-5 text-[#6D28D9] shrink-0" />
+                        <ChevronDown className="h-5 w-5 text-slate-400 shrink-0" />
                       ) : (
-                        <ChevronRight className="h-5 w-5 text-[#6D28D9] shrink-0" />
+                        <ChevronRight className="h-5 w-5 text-slate-400 shrink-0" />
                       )}
                     </button>
 
                     {std9FolderOpen && (
-                      <div className="p-3.5 sm:p-4">
+                      <div className="p-3.5 sm:p-4 border-t border-slate-100 dark:border-slate-800">
                         {/* Inner Subfolder: TST પેપર */}
                         <div
                           data-testid="paper_subfolder_tst"
-                          className="rounded-2xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-violet-200 dark:border-violet-900/70 overflow-hidden"
+                          className="rounded-2xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-violet-200/80 dark:border-violet-900/60 overflow-hidden"
                         >
-                          <div className="px-3.5 py-3 bg-violet-50/80 dark:bg-violet-950/30 border-b border-violet-200/80 dark:border-violet-900/60 flex flex-wrap items-center justify-between gap-2">
+                          <div className="px-3.5 py-3 bg-violet-50/60 dark:bg-violet-950/30 flex items-center justify-between gap-2">
                             <button
                               type="button"
                               data-testid="paper_subfolder_tst_toggle"
                               onClick={() => setTstSubfolderOpen((v) => !v)}
-                              className="flex items-center gap-2.5 text-left cursor-pointer min-w-0 flex-1"
+                              className="flex items-center gap-3 text-left cursor-pointer min-w-0 flex-1"
                             >
-                              <div className="h-9 w-9 rounded-lg bg-[#5B21B6] text-white flex items-center justify-center shrink-0">
-                                {tstSubfolderOpen ? (
-                                  <FolderOpen className="h-4 w-4" />
-                                ) : (
-                                  <Folder className="h-4 w-4" />
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="text-sm sm:text-base font-extrabold text-[#3B0764] dark:text-[#DDD6FE] flex items-center gap-1.5 flex-wrap">
-                                  <span>TST પેપર</span>
-                                  <span className="text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
-                                    (TST PAPER 1 &amp; TST PAPER 2)
-                                  </span>
-                                </div>
-                                <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                                  ₹25 માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક
-                                  {hasGlobalDemoLeft ? ' • 1 વખત ફ્રી ડેમો' : ' • કોડ / એડમિનથી અનલૉક'}
-                                </p>
-                              </div>
+                              <ProFolderGraphic
+                                size="sm"
+                                tabColor="#115E59"
+                                frontStart="#14B8A6"
+                                frontEnd="#0F766E"
+                                icon={<Folder className="h-3.5 w-3.5" />}
+                              />
+                              <span className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                                TST પેપર
+                              </span>
                             </button>
 
                             <div className="flex items-center gap-2 shrink-0">
@@ -1421,16 +1325,16 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                                   type="button"
                                   data-testid="paper_tst_bundle_unlock_btn"
                                   onClick={() => openUnlockModal('tst_paper_1')}
-                                  className="min-h-[36px] px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                                  className="min-h-[34px] px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shadow-xs"
                                 >
                                   <KeyRound className="h-3.5 w-3.5" />
-                                  <span>₹25 માં અનલૉક</span>
+                                  <span>₹25</span>
                                 </button>
                               )}
                               <button
                                 type="button"
                                 onClick={() => setTstSubfolderOpen((v) => !v)}
-                                className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center hover:bg-violet-100 dark:hover:bg-violet-900/40 cursor-pointer"
+                                className="min-h-[34px] min-w-[34px] rounded-lg flex items-center justify-center hover:bg-violet-100 dark:hover:bg-violet-900/40 cursor-pointer"
                                 aria-label="TST ફોલ્ડર ખોલો/બંધ કરો"
                               >
                                 {tstSubfolderOpen ? (
@@ -1443,7 +1347,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                           </div>
 
                           {tstSubfolderOpen && (
-                            <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="p-3 sm:p-3.5 border-t border-violet-200/70 dark:border-violet-900/50 grid grid-cols-1 md:grid-cols-2 gap-3.5">
                               {STD9_TST_PAPER_SUBJECTS.map((bp) => renderPaperSubjectCard(bp))}
                             </div>
                           )}
