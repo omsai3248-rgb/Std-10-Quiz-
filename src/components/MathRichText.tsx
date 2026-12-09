@@ -553,13 +553,15 @@ function renderTopLevelNodes(nodes: MathNode[], keyPrefix = 'm'): React.ReactNod
   return out;
 }
 
-const UNDERLINE_TAG_REGEX = /(\[\[u\]\][\s\S]*?\[\[\/u\]\])/g;
+const UNDERLINE_TAG_REGEX = /(\[\[u\]\][\s\S]*?\[\[\/u\]\]|<u>[\s\S]*?<\/u>)/g;
 
 function renderPlainWithUnderlines(text: string): React.ReactNode[] {
   const parts = text.split(UNDERLINE_TAG_REGEX);
   return parts.map((part, idx) => {
-    if (part.startsWith('[[u]]') && part.endsWith('[[/u]]')) {
-      const inner = part.slice(5, -6);
+    const isBracketUnderline = part.startsWith('[[u]]') && part.endsWith('[[/u]]');
+    const isHtmlUnderline = part.startsWith('<u>') && part.endsWith('</u>');
+    if (isBracketUnderline || isHtmlUnderline) {
+      const inner = isBracketUnderline ? part.slice(5, -6) : part.slice(3, -4);
       return (
         <span
           key={`u_${idx}`}
@@ -584,7 +586,7 @@ export const MathRichText: React.FC<MathRichTextProps> = ({
   className = '',
   plainText = false,
 }) => {
-  const hasUnderlineTag = text.includes('[[u]]');
+  const hasUnderlineTag = text.includes('[[u]]') || text.includes('<u>');
   const [nodes] = React.useMemo(() => {
     if (plainText || hasUnderlineTag) return [[] as MathNode[], 0] as const;
     const normalized = normalizeMathMacros(text);

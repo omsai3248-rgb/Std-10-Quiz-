@@ -250,10 +250,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   const [stage, setStage] = useState<GeneratorStage>('subjects');
   const [homeTab, setHomeTab] = useState<HomeTab>('create');
 
-  // Collapsible Folder States (Std 10 on top, Std 9 -> TST subfolder below)
-  const [std10FolderOpen, setStd10FolderOpen] = useState(initialFocusFolder !== 'std9');
-  const [std9FolderOpen, setStd9FolderOpen] = useState(true);
-  const [tstSubfolderOpen, setTstSubfolderOpen] = useState(true);
+  // Collapsible Folder States (All folders closed by default — user taps to open)
+  const [std10FolderOpen, setStd10FolderOpen] = useState(initialFocusFolder === 'std10');
+  const [std9FolderOpen, setStd9FolderOpen] = useState(initialFocusFolder === 'std9');
+  const [tstSubfolderOpen, setTstSubfolderOpen] = useState(initialFocusFolder === 'std9');
 
   // Unlock Modal State
   const [unlockModalTarget, setUnlockModalTarget] = useState<{

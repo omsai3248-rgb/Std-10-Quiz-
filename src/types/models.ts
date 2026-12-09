@@ -179,6 +179,7 @@ export interface QuizQuestion {
   explanation: string;
   graphPattern?: PolynomialGraphPattern;
   sourceLabel?: string;
+  groupId?: string;
   questionMode?: 'mcq' | 'true_false' | 'tap_fill_bank' | 'tap_fill_per_blank';
   dialogueLines?: Array<{ speaker: string; text: string }>;
   blanks?: TapFillBlankSpec[];

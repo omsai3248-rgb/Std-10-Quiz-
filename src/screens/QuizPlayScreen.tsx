@@ -389,7 +389,10 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   }, [isFinished, showNavigatorDialog, questions, currentIndex, selectedAnswers, isMuted]);
 
   const activeQuestion = questions[currentIndex];
-  const isEnglishPlain = subject.id === 'english';
+  const isEnglishPlain =
+    subject.id === 'english' ||
+    (subject.id === 'tst_paper_1' &&
+      (chapter.id.includes('tst1_eng_') || Boolean(activeQuestion?.id.includes('tst1_eng_'))));
   const isTapFill = activeQuestion ? isTapFillQuestion(activeQuestion) : false;
   const parsedMatching = useMemo(
     () => (activeQuestion ? parseMatchingPairQuestion(activeQuestion.questionText) : null),
@@ -691,8 +694,32 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
             </h4>
           </div>
 
+          {!isUserCorrect && !isTapFill && chosenOption !== undefined && chosenOption !== null && (
+            <div
+              style={{
+                fontSize: `${Math.max(12.5, metrics.explanationFontPx - 0.5)}px`,
+                lineHeight: 1.6,
+              }}
+              className="rounded-lg bg-white/75 dark:bg-[#0F172A]/55 border border-[#DC2626]/25 px-2.5 py-2 space-y-1 text-[#0F172A] dark:text-[#F1F5F9]"
+            >
+              <div className="text-[#991B1B] dark:text-[#FCA5A5] font-semibold">
+                <span className="font-extrabold">
+                  ✕ તમારો વિકલ્પ ({OPTION_LABELS[chosenOption] ?? ''}) ખોટો કેમ?{' '}
+                </span>
+                ‘<MathRichText text={question.options[chosenOption] ?? ''} plainText={isEnglishPlain} />’ આ પ્રશ્નની શરત/નિયમ મુજબ બંધબેસતો નથી.
+              </div>
+              <div className="text-[#166534] dark:text-[#86EFAC] font-bold">
+                <span>✓ સાચો જવાબ ({OPTION_LABELS[question.correctIndex] ?? ''}): </span>
+                <MathRichText
+                  text={question.options[question.correctIndex] ?? ''}
+                  plainText={isEnglishPlain}
+                />
+              </div>
+            </div>
+          )}
+
           <p className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-            સમજૂતી (બધા સ્ટેપ સાથે):
+            {isUserCorrect ? 'આ જવાબ કેમ સાચો છે? (સમજૂતી):' : 'સાચા જવાબની સમજૂતી:'}
           </p>
 
           <div

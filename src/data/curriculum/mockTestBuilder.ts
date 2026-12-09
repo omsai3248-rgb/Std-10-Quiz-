@@ -76,9 +76,84 @@ export function buildBoardExamMockTestChapter(
     const mockQuestions: QuizQuestion[] = [];
     let qCounter = 1;
 
+    const getGroupLabel = (chapterId: string): string => {
+      if (chapterId.includes('gadyansh')) return 'ગદ્યાંશ';
+      if (chapterId.includes('kavyansh')) return 'કાવ્યાંશ';
+      if (chapterId.includes('eng_passage')) return 'Passage';
+      if (chapterId.includes('eng_poem')) return 'Poem';
+      if (chapterId.includes('data')) return 'ડેટા સેટ';
+      return 'સેટ';
+    };
+
     for (const slot of blueprintSlots) {
       const ch = chapterById.get(slot.chapterId);
       if (!ch || ch.questions.length === 0) continue;
+
+      const hasGroupedQuestions = ch.questions.some((q) => Boolean(q.groupId));
+      if (hasGroupedQuestions) {
+        // Group consecutive sub-questions by groupId (e.g., 3 ગદ્યાંશ × 2 Qs = 6, 1 MAT Data Set × 5 Qs = 5)
+        const groupOrder: string[] = [];
+        const groupMap = new Map<string, QuizQuestion[]>();
+        for (const q of ch.questions) {
+          const gid = q.groupId ?? q.id;
+          let bucket = groupMap.get(gid);
+          if (!bucket) {
+            bucket = [];
+            groupMap.set(gid, bucket);
+            groupOrder.push(gid);
+          }
+          bucket.push(q);
+        }
+
+        // Fisher-Yates shuffle groups
+        const shuffledIds = [...groupOrder];
+        for (let i = shuffledIds.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const tmp = shuffledIds[i];
+          shuffledIds[i] = shuffledIds[j];
+          shuffledIds[j] = tmp;
+        }
+
+        const usedStoryKeys = new Set<string>();
+        const groupLabel = getGroupLabel(slot.chapterId);
+        let pickedForSlot = 0;
+        let groupSeq = 0;
+
+        // First pass: prefer distinct stories (avoid picking both 01a and 01b variants of the same passage)
+        const orderedCandidates: string[] = [];
+        const fallbackCandidates: string[] = [];
+        for (const gid of shuffledIds) {
+          const storyKey = gid.replace(/[a-z]$/i, '');
+          if (!usedStoryKeys.has(storyKey)) {
+            usedStoryKeys.add(storyKey);
+            orderedCandidates.push(gid);
+          } else {
+            fallbackCandidates.push(gid);
+          }
+        }
+        const finalGroupOrder = [...orderedCandidates, ...fallbackCandidates];
+
+        for (const gid of finalGroupOrder) {
+          if (pickedForSlot >= slot.count) break;
+          const grpQuestions = groupMap.get(gid) ?? [];
+          if (grpQuestions.length === 0) continue;
+          groupSeq++;
+          const takeCount = Math.min(grpQuestions.length, slot.count - pickedForSlot);
+          for (let subIdx = 0; subIdx < takeCount; subIdx++) {
+            const picked = grpQuestions[subIdx];
+            mockQuestions.push({
+              ...picked,
+              id: `mock_${subject.id}_${qCounter}_${picked.id}`,
+              options: [...picked.options],
+              sourceLabel: `પ્રશ્ન ${qCounter} • ${ch.title} (${groupLabel} ${groupSeq} — પ્રશ્ન ${subIdx + 1}/${takeCount})`,
+            });
+            qCounter++;
+            pickedForSlot++;
+          }
+        }
+        continue;
+      }
+
       const usedLocal = new Set<string>();
       for (let i = 0; i < slot.count; i++) {
         const unused = ch.questions.filter((q) => !usedLocal.has(q.id));

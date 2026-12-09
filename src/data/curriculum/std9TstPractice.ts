@@ -73,8 +73,39 @@ function parseSubItemOptions(optionLine: string): string[] {
   return options;
 }
 
-function convertPoolToQuizQuestions(items: PaperQuestionItem[]): QuizQuestion[] {
+interface ExplanationContext {
+  explanationsMap: Record<string, string>;
+  buildPassageEvidence?: (
+    passageText: string,
+    subQuestionText: string,
+    correctOptionText: string,
+    isEnglish: boolean
+  ) => string;
+  buildFactual?: (
+    questionText: string,
+    correctOptionText: string,
+    chapterName?: string
+  ) => string;
+}
+
+function getPoolGroupLabel(poolKey: string): string {
+  if (poolKey.includes('gadyansh')) return 'ગદ્યાંશ';
+  if (poolKey.includes('kavyansh')) return 'કાવ્યાંશ';
+  if (poolKey.includes('eng_passage')) return 'Passage';
+  if (poolKey.includes('eng_poem')) return 'Poem';
+  if (poolKey.includes('data')) return 'ડેટા સેટ';
+  return 'સેટ';
+}
+
+function convertPoolToQuizQuestions(
+  items: PaperQuestionItem[],
+  poolKey: string,
+  explCtx: ExplanationContext
+): QuizQuestion[] {
   const result: QuizQuestion[] = [];
+  const isEnglishPool = poolKey.includes('tst1_eng_');
+  const groupLabel = getPoolGroupLabel(poolKey);
+  let groupSeq = 0;
 
   for (const item of items) {
     // 1) Standard 4-option MCQ
@@ -84,14 +115,20 @@ function convertPoolToQuizQuestions(items: PaperQuestionItem[]): QuizQuestion[] 
         item.options.length - 1,
         Math.max(0, extractAnswerLetter(answerStr))
       );
+      const correctOptionText = (item.options[correctIndex] ?? '').trim();
+      const customExpl = explCtx.explanationsMap[item.id];
+      const explanation =
+        customExpl ||
+        (explCtx.buildFactual
+          ? explCtx.buildFactual(item.text, correctOptionText, item.chapterName)
+          : `પ્રશ્નના નિયમ/સૂત્ર મુજબ સાચો જવાબ ‘${correctOptionText}’ છે.`);
+
       result.push({
         id: `q_${item.id}`,
         questionText: item.text.trim(),
         options: item.options.map((opt) => opt.trim()),
         correctIndex,
-        explanation: answerStr
-          ? `સાચો જવાબ : ${answerStr}`
-          : `સાચો જવાબ : ${item.options[correctIndex] ?? ''}`,
+        explanation,
         sourceLabel: item.yearTag || item.chapterName || undefined,
         questionMode: 'mcq',
       });
@@ -100,10 +137,18 @@ function convertPoolToQuizQuestions(items: PaperQuestionItem[]): QuizQuestion[] 
 
     // 2) Grouped subItems (Passages, Poems, Non-verbal Data, MAT Data Sets)
     if (Array.isArray(item.subItems) && item.subItems.length > 0) {
+      groupSeq++;
       const answerLines = (item.answer ?? '')
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean);
+
+      const parsedSubs: Array<{
+        subQuestionLines: string;
+        parsedOptions: string[];
+        correctIndex: number;
+        subIdx: number;
+      }> = [];
 
       item.subItems.forEach((rawSub, subIdx) => {
         const lines = rawSub
@@ -116,13 +161,19 @@ function convertPoolToQuizQuestions(items: PaperQuestionItem[]): QuizQuestion[] 
         const optLineIdx = lines.findIndex((l) => /\(A\)/i.test(l) && /\(B\)/i.test(l));
         if (optLineIdx < 0) return;
 
-        const subQuestionLines = lines.slice(0, optLineIdx).join('\n').replace(/^\d+[.)]\s*/, '').trim();
+        const subQuestionLines = lines
+          .slice(0, optLineIdx)
+          .join('\n')
+          .replace(/^\d+[.)]\s*/, '')
+          .trim();
         const optionsLine = lines.slice(optLineIdx).join(' ');
         const parsedOptions = parseSubItemOptions(optionsLine);
         if (parsedOptions.length < 2) return;
 
         const matchingAnsLine =
-          answerLines.find((line) => line.startsWith(`${subIdx + 1}.`) || line.startsWith(`${subIdx + 1})`)) ??
+          answerLines.find(
+            (line) => line.startsWith(`${subIdx + 1}.`) || line.startsWith(`${subIdx + 1})`)
+          ) ??
           answerLines[subIdx] ??
           '';
         const correctIndex = Math.min(
@@ -130,19 +181,39 @@ function convertPoolToQuizQuestions(items: PaperQuestionItem[]): QuizQuestion[] 
           Math.max(0, extractAnswerLetter(matchingAnsLine))
         );
 
-        const combinedQuestion = `${item.text.trim()}\n\nપ્રશ્ન : ${subQuestionLines}`;
+        parsedSubs.push({ subQuestionLines, parsedOptions, correctIndex, subIdx });
+      });
+
+      const totalSubs = parsedSubs.length;
+      for (let i = 0; i < parsedSubs.length; i++) {
+        const sub = parsedSubs[i];
+        const correctOptionText = (sub.parsedOptions[sub.correctIndex] ?? '').trim();
+        const subKey = `${item.id}_sub_${sub.subIdx + 1}`;
+        const customExpl = explCtx.explanationsMap[subKey];
+        const explanation =
+          customExpl ||
+          (explCtx.buildPassageEvidence
+            ? explCtx.buildPassageEvidence(
+                item.text,
+                sub.subQuestionLines,
+                correctOptionText,
+                isEnglishPool
+              )
+            : `આપેલ માહિતી મુજબ સાચો જવાબ ‘${correctOptionText}’ છે.`);
+
+        const yearSuffix = item.yearTag ? ` • ${item.yearTag}` : '';
+        const combinedQuestion = `${item.text.trim()}\n\nપ્રશ્ન ${i + 1}/${totalSubs} : ${sub.subQuestionLines}`;
         result.push({
-          id: `q_${item.id}_sub_${subIdx + 1}`,
+          id: `q_${subKey}`,
+          groupId: item.id,
           questionText: combinedQuestion,
-          options: parsedOptions,
-          correctIndex,
-          explanation: matchingAnsLine
-            ? `સાચો જવાબ : ${matchingAnsLine.replace(/^\d+[.)]\s*/, '').trim()}`
-            : `સાચો જવાબ : ${parsedOptions[correctIndex] ?? ''}`,
-          sourceLabel: item.yearTag || item.chapterName || undefined,
+          options: sub.parsedOptions,
+          correctIndex: sub.correctIndex,
+          explanation,
+          sourceLabel: `${groupLabel} ${groupSeq} • પ્રશ્ન ${i + 1}/${totalSubs}${yearSuffix}`,
           questionMode: 'mcq',
         });
-      });
+      }
     }
   }
 
@@ -371,20 +442,35 @@ export async function loadTstPracticeSubject(id: TstPracticeSubjectId): Promise<
 
   let pools: Record<string, PaperQuestionItem[]>;
   let specs: PoolChapterSpec[];
+  let explCtx: ExplanationContext;
 
   if (id === 'tst_paper_1') {
-    const mod = await import('../paperBank/tstPaper1Bank');
+    const [mod, explMod] = await Promise.all([
+      import('../paperBank/tstPaper1Bank'),
+      import('./tstPaper1Explanations'),
+    ]);
     pools = mod.TST1_BOOK_POOLS;
     specs = TST1_CHAPTER_SPECS;
+    explCtx = {
+      explanationsMap: explMod.TST1_EXPLANATIONS,
+      buildPassageEvidence: explMod.buildPassageEvidenceExplanation,
+      buildFactual: explMod.buildFactualExplanation,
+    };
   } else {
-    const mod = await import('../paperBank/tstPaper2Bank');
+    const [mod, explMod] = await Promise.all([
+      import('../paperBank/tstPaper2Bank'),
+      import('./tstPaper2Explanations'),
+    ]);
     pools = mod.TST2_BOOK_POOLS;
     specs = TST2_CHAPTER_SPECS;
+    explCtx = {
+      explanationsMap: explMod.TST2_EXPLANATIONS,
+    };
   }
 
   const chapters: QuizChapter[] = specs
     .map((spec) => {
-      const questions = convertPoolToQuizQuestions(pools[spec.poolKey] ?? []);
+      const questions = convertPoolToQuizQuestions(pools[spec.poolKey] ?? [], spec.poolKey, explCtx);
       return {
         id: `tst_ch_${spec.poolKey}`,
         subjectId: id,

@@ -48,6 +48,8 @@ function readBracedGroup(src: string, startIdx: number): { content: string; next
 
 function preprocessEquationMarkup(raw: string): string {
   return raw
+    .replace(/\[\[u\]\]/g, '<u>')
+    .replace(/\[\[\/u\]\]/g, '</u>')
     .replace(/\\left\(/g, '(')
     .replace(/\\right\)/g, ')')
     .replace(/\\left\[/g, '[')
@@ -222,7 +224,7 @@ export function measureRichNodes(
       const m = measureRichNodes(ctx, scale, node.inner, sizePt, boldW);
       widthPt += m.widthPt;
       ascentPt = Math.max(ascentPt, m.ascentPt);
-      descentPt = Math.max(descentPt, m.descentPt + 1.2);
+      descentPt = Math.max(descentPt, m.descentPt + 2.2);
       continue;
     }
 
@@ -309,9 +311,9 @@ export function drawRichNodes(
       const endX = drawRichNodes(ctx, scale, node.inner, curX, baselineYPt, sizePt, boldW, color);
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(0.75, sizePt * 0.08) * scale;
+      ctx.lineWidth = Math.max(0.85, sizePt * 0.085) * scale;
       ctx.beginPath();
-      const ulY = (baselineYPt + 1.5) * scale;
+      const ulY = (baselineYPt + 2.3) * scale;
       ctx.moveTo(startX * scale, ulY);
       ctx.lineTo(endX * scale, ulY);
       ctx.stroke();
@@ -422,12 +424,15 @@ export function drawRichNodes(
 // Split raw paragraph into atomic whitespace-separated word tokens WITHOUT breaking inside {...}
 // Also expands multi-word <u>...</u> spans into per-word <u>w</u> tokens so underlined phrases wrap cleanly across lines
 function splitEquationSafeWords(para: string): string[] {
-  const expanded = para.replace(/<u>([\s\S]*?)<\/u>/g, (_m, inner: string) =>
-    inner
-      .split(/(\s+)/)
-      .map((part) => (/^\s+$/.test(part) || !part ? part : `<u>${part}</u>`))
-      .join('')
-  );
+  const expanded = para
+    .replace(/\[\[u\]\]/g, '<u>')
+    .replace(/\[\[\/u\]\]/g, '</u>')
+    .replace(/<u>([\s\S]*?)<\/u>/g, (_m, inner: string) =>
+      inner
+        .split(/(\s+)/)
+        .map((part) => (/^\s+$/.test(part) || !part ? part : `<u>${part}</u>`))
+        .join('')
+    );
   const words: string[] = [];
   let cur = '';
   let depth = 0;

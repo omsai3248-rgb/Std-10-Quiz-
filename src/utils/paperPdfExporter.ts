@@ -223,7 +223,7 @@ export function resolvePaperLayout(
       mode: 'board_80',
       totalMarks: blueprint.totalMarks,
       questionCount: maxQ || 54,
-      generalInstructions: blueprint.generalInstructions,
+      generalInstructions: [],
       sections,
     };
   }
@@ -337,30 +337,12 @@ export function resolvePaperLayout(
   }
 
   const questionCount = Math.max(0, runningQNum - 1);
-  const generalInstructions =
-    blueprint.subjectId === 'english'
-      ? [
-          `(1) This question paper contains ${questionCount} questions carrying a total of ${totalMarks} marks.`,
-          `(2) Write clear, neat, and complete answers as directed in each section.`,
-          `(3) Figures to the right indicate full marks for each section.`,
-        ]
-      : blueprint.subjectId === 'tst_paper_1' || blueprint.subjectId === 'tst_paper_2'
-        ? [
-            `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} બહુવિકલ્પ (MCQ) પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
-            `(2) દરેક સાચા ઉત્તરનો 1 ગુણ છે. દરેક ખોટા ઉત્તર માટે −0.33 ગુણનું નેગેટિવ માર્કિંગ રહેશે.`,
-            `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
-          ]
-        : [
-            `(1) આ પ્રશ્નપત્રમાં કુલ ${questionCount} પ્રશ્નો અને કુલ ${totalMarks} ગુણ છે.`,
-            `(2) બધા જ પ્રશ્નોના જવાબ સ્પષ્ટ અને સુવાચ્ય અક્ષરે લખો.`,
-            `(3) જમણી બાજુના અંક દરેક વિભાગના કુલ ગુણ દર્શાવે છે.`,
-          ];
 
   return {
     mode: 'custom_marks',
     totalMarks,
     questionCount,
-    generalInstructions,
+    generalInstructions: [],
     sections,
   };
 }
@@ -941,7 +923,8 @@ class A4CanvasPager {
     this.drawPlainTextLine(dateLine, MARGIN_X + 8, cy, 10.5, 600, '#0F172A', 'left');
     this.drawPlainTextLine(timeLine, A4_WIDTH_PT - MARGIN_X - 8, cy, 10.5, 600, '#0F172A', 'right');
 
-    this.y = boxTop + headerContentH + 5;
+    this.y = boxTop + headerContentH + 6;
+    this.beginColumnsBelowCurrentY();
   }
 
   // Full-width compact General Instructions box on Page 1
@@ -1934,7 +1917,6 @@ async function renderPaperToCanvases(
   const isEnglish = blueprint.subjectId === 'english';
   const pager = new A4CanvasPager(scale, columns);
   pager.drawHeader(blueprint, metadata, plan.totalMarks);
-  pager.drawGeneralInstructions(plan.generalInstructions, isEnglish);
 
   for (const section of plan.sections) {
     pager.drawSectionHeader(section);
