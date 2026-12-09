@@ -143,12 +143,14 @@ import {
   subscribeWebSwUpdates,
 } from './services/webSwUpdateService';
 import {
+  ALL_FREE_MOCK_SUBJECT_IDS,
   ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
   getPaperUnlockDisplayName,
   getSubjectDisplayName,
+  hasUnlockedQuizSubject,
   isPaperCodeScope,
-  isTstPracticeSubjectId,
+  isValidAccessScope,
   isValidIndianMobile10,
   normalizeIndianMobile10,
   paperCodeScopeToUnlockKey,
@@ -241,7 +243,7 @@ function loadSavedFreeMockUsedSubjects(mobileNumber = ''): string[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.map((x) => String(x)).filter((s) => ALL_SUBJECT_IDS.includes(s as SubjectId))
+      ? parsed.map((x) => String(x)).filter((s) => ALL_FREE_MOCK_SUBJECT_IDS.includes(s as QuizSubjectId))
       : [];
   } catch {
     return [];
@@ -361,7 +363,7 @@ function loadInitialStudentSession(): {
   const freeMockUsedSet = new Set<string>(loadSavedFreeMockUsedSubjects(meta.mobile));
   if (nativeSnapshot && nativeMobile === meta.mobile) {
     (nativeSnapshot.freeMockUsedSubjects ?? []).forEach((s) => {
-      if (ALL_SUBJECT_IDS.includes(s as SubjectId)) freeMockUsedSet.add(String(s));
+      if (ALL_FREE_MOCK_SUBJECT_IDS.includes(s as QuizSubjectId)) freeMockUsedSet.add(String(s));
     });
   }
   if (freeMockUsedSet.size > 0 && meta.mobile) {
@@ -1455,7 +1457,7 @@ const AppContent: React.FC = () => {
     }
 
     const remoteFreeMock = (student.freeMockUsedSubjects ?? []).filter((s) =>
-      ALL_SUBJECT_IDS.includes(s as SubjectId)
+      ALL_FREE_MOCK_SUBJECT_IDS.includes(s as QuizSubjectId)
     );
     if (remoteFreeMock.length > 0) {
       setLocalFreeMockUsedSubjects((prev) => {
@@ -1906,7 +1908,7 @@ const AppContent: React.FC = () => {
         new Set([
           ...loadSavedFreeMockUsedSubjects(cleanMobile),
           ...(studentProfile.freeMockUsedSubjects ?? []).filter((s) =>
-            ALL_SUBJECT_IDS.includes(s as SubjectId)
+            ALL_FREE_MOCK_SUBJECT_IDS.includes(s as QuizSubjectId)
           ),
         ])
       );
@@ -2049,7 +2051,7 @@ const AppContent: React.FC = () => {
   };
 
   const handleConsumeFreeMockTest = useCallback(
-    (subjectId: SubjectId) => {
+    (subjectId: QuizSubjectId) => {
       const cleanMob = savedUserMeta.mobile.replace(/\D/g, '').slice(-10);
       setLocalFreeMockUsedSubjects((prev) => {
         const next = Array.from(new Set([...prev, subjectId]));
@@ -2454,8 +2456,8 @@ const AppContent: React.FC = () => {
   ): Promise<{ batchName: string; codes: string[] } | null> => {
     setIsBusy(true);
     try {
-      const normalizedSubject = ALL_SUBJECT_IDS.includes(subjectId as SubjectId)
-        ? (subjectId as SubjectId)
+      const normalizedSubject = isValidAccessScope(subjectId)
+        ? subjectId.trim().toLowerCase()
         : 'all';
       const cleanBatch = (
         batchName.trim() || `${getSubjectDisplayName(normalizedSubject)} Batch`
@@ -2685,7 +2687,7 @@ const AppContent: React.FC = () => {
 
   const handleUpdateStudentSubjectAccess = async (
     st: StudentProfile,
-    subjectId: SubjectId,
+    subjectId: SubjectId | 'tst_quiz',
     grantAccess: boolean
   ) => {
     setIsBusy(true);
@@ -3168,12 +3170,8 @@ const AppContent: React.FC = () => {
     if (!subject) {
       bodyNode = routeSpinner;
     } else {
-      const isTstPractice = isTstPracticeSubjectId(subject.id);
-      const hasAccess =
-        isTstPractice ||
-        effectiveUnlockedSubjects.includes('all') ||
-        effectiveUnlockedSubjects.includes(subject.id);
-      const hasUsedFreeMock = !isTstPractice && effectiveFreeMockUsedSubjects.includes(subject.id);
+      const hasAccess = hasUnlockedQuizSubject(effectiveUnlockedSubjects, subject.id, isAdmin);
+      const hasUsedFreeMock = !isAdmin && effectiveFreeMockUsedSubjects.includes(subject.id);
       bodyNode = (
         <Suspense fallback={routeSpinner}>
           <LazySubjectChaptersScreen
@@ -3210,22 +3208,14 @@ const AppContent: React.FC = () => {
     if (!subject || !chapter) {
       bodyNode = routeSpinner;
     } else {
-      const isTstPractice = isTstPracticeSubjectId(subject.id);
-      const hasFolderAccess =
-        isTstPractice ||
-        effectiveUnlockedSubjects.includes('all') ||
-        effectiveUnlockedSubjects.includes(subject.id);
+      const hasFolderAccess = hasUnlockedQuizSubject(effectiveUnlockedSubjects, subject.id, isAdmin);
       bodyNode = (
         <Suspense fallback={routeSpinner}>
           <LazyQuizPlayScreen
             subject={subject}
             chapter={chapter}
             hasFolderAccess={hasFolderAccess}
-            onConsumeFreeMockTest={() => {
-              if (!isTstPracticeSubjectId(subject.id)) {
-                handleConsumeFreeMockTest(subject.id);
-              }
-            }}
+            onConsumeFreeMockTest={() => handleConsumeFreeMockTest(subject.id)}
             onRebuildMockTest={() => setActiveMockChapter(buildBoardExamMockTestChapter(subject))}
             onRequestUnlockForMockTest={() => {
               setActiveMockChapter(null);
@@ -3394,6 +3384,7 @@ const AppContent: React.FC = () => {
               isAdmin={isAdmin}
               syncStatus={syncStatus}
               unlockedSubjects={effectiveUnlockedSubjects}
+              freeMockUsedSubjects={effectiveFreeMockUsedSubjects}
               myPayments={myPayments}
               recentAttempts={myAttempts}
               prefilledCode={prefilledCode}

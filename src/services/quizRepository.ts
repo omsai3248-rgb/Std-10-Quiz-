@@ -105,6 +105,7 @@ import {
   type QueuedSyncOperation,
 } from './syncManager';
 import {
+  ALL_FREE_MOCK_SUBJECT_IDS,
   ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
   DEFAULT_ADMIN_NOTIFICATION_PREFS,
@@ -113,6 +114,7 @@ import {
   getFixedPlanPrice,
   getSubjectDisplayName,
   isPaperCodeScope,
+  isTstQuizScope,
   isValidAccessScope,
   isValidIndianMobile10,
   normalizeIndianMobile10,
@@ -122,6 +124,7 @@ import {
   studentHasAllPapersUnlocked,
   type AccessCode,
   type AccessCodeUsedBy,
+  type QuizSubjectId,
   type AdminChatMessage,
   type AdminChatParticipantMeta,
   type AdminChatThread,
@@ -1311,9 +1314,12 @@ export async function submitPaymentRequest(params: {
   const autoRef = `SS-${requestId.slice(4, 14).toUpperCase()}`;
   const rawUtr = (params.upiTransactionRef ?? '').trim().slice(0, 64) || autoRef;
   const utrNormalized = normalizeUtrId(rawUtr) || autoRef;
-  const normalizedSubject = ALL_SUBJECT_IDS.includes(params.subjectId as SubjectId)
-    ? (params.subjectId as SubjectId)
-    : 'all';
+  const rawPaySubject = (params.subjectId ?? '').trim().toLowerCase();
+  const normalizedSubject = isTstQuizScope(rawPaySubject)
+    ? 'tst_quiz'
+    : isValidAccessScope(rawPaySubject)
+      ? rawPaySubject
+      : 'all';
   const cleanAmount = getFixedPlanPrice(normalizedSubject);
 
   if (!cleanName) throw new Error('INVALID_NAME');
@@ -1509,9 +1515,12 @@ export async function approvePaymentAndAssignCode(params: {
     approvedSubjectId = resolvePaymentSubjectId(paymentRequest),
   } = params;
 
-  const normalizedSubject = ALL_SUBJECT_IDS.includes(approvedSubjectId as SubjectId)
-    ? approvedSubjectId
-    : 'all';
+  const rawApproveSubject = (approvedSubjectId ?? '').trim().toLowerCase();
+  const normalizedSubject = isTstQuizScope(rawApproveSubject)
+    ? 'tst_quiz'
+    : isValidAccessScope(rawApproveSubject)
+      ? rawApproveSubject
+      : 'all';
 
   if (hasNativeFirebaseBridge()) {
     const amount = Math.max(0, Math.round(Number(paymentRequest.amountRupees ?? 24)));
@@ -1761,6 +1770,7 @@ export async function redeemAccessCodePublic(params: {
           String(d.subjectId ?? '')
         );
         const codeIsPaper = isPaperCodeScope(codeSubjectId);
+        const codeIsTstQuiz = codeSubjectId === 'tst_quiz';
         const expectedClean = (params.expectedSubjectId ?? '').trim().toLowerCase();
         if (expectedClean) {
           if (expectedClean === 'paper_any') {
@@ -1771,8 +1781,12 @@ export async function redeemAccessCodePublic(params: {
             if (!codeIsPaper || (codeSubjectId !== 'paper_all' && codeSubjectId !== expectedClean)) {
               throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
             }
+          } else if (isTstQuizScope(expectedClean)) {
+            if (!codeIsTstQuiz) {
+              throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
+            }
           } else if (expectedClean !== 'all') {
-            if (codeIsPaper || (codeSubjectId !== 'all' && codeSubjectId !== expectedClean)) {
+            if (codeIsPaper || codeIsTstQuiz || (codeSubjectId !== 'all' && codeSubjectId !== expectedClean)) {
               throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
             }
           }
@@ -1850,7 +1864,7 @@ export async function redeemAccessCodePublic(params: {
             const hasFull =
               unlockedSet.has('all') || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
 
-            const nextUnlocked = Array.from(unlockedSet).slice(0, 10);
+            const nextUnlocked = Array.from(unlockedSet).slice(0, 12);
             tx.update(studentRef, {
               hasQuizAccess: hasFull,
               redeemedCode: cleanCode,
@@ -1948,7 +1962,10 @@ export async function generateBulkAccessCodes(
   const normalizedSubject = isValidAccessScope(subjectId) ? subjectId.trim().toLowerCase() : 'all';
   const subjectLabel = getSubjectDisplayName(normalizedSubject);
   const cleanBatch = (batchName.trim() || `${subjectLabel} Batch`).slice(0, 60);
-  const defaultAmount = isPaperCodeScope(normalizedSubject) ? getFixedPlanPrice(normalizedSubject) : 0;
+  const defaultAmount =
+    isPaperCodeScope(normalizedSubject) || normalizedSubject === 'tst_quiz'
+      ? getFixedPlanPrice(normalizedSubject)
+      : 0;
 
   if (hasNativeFirebaseBridge()) {
     return invokeNativeBridgeCall<string[]>((callId) => {
@@ -2522,14 +2539,14 @@ async function executeIdempotentQuizAttemptWrite(payload: {
 
 export async function markFreeMockTestUsed(
   studentId: string,
-  subjectId: SubjectId
+  subjectId: QuizSubjectId
 ): Promise<void> {
   const uid = studentId.trim();
-  if (!uid || !ALL_SUBJECT_IDS.includes(subjectId)) return;
+  if (!uid || !ALL_FREE_MOCK_SUBJECT_IDS.includes(subjectId)) return;
 
   const backup = loadWebStudentBackup(uid);
   if (backup) {
-    const merged = Array.from(new Set([...(backup.freeMockUsedSubjects ?? []), subjectId])).slice(0, 6);
+    const merged = Array.from(new Set([...(backup.freeMockUsedSubjects ?? []), subjectId])).slice(0, 10);
     saveWebStudentBackup({ ...backup, freeMockUsedSubjects: merged }, Boolean(backup.pendingServerSync));
   }
 
@@ -2894,8 +2911,8 @@ export async function flushPendingSyncOperations(options: { forceDue?: boolean }
       }
       case 'free_mock_used': {
         const uid = String(p.studentId ?? '').trim();
-        const subId = String(p.subjectId ?? '').trim() as SubjectId;
-        if (uid && ALL_SUBJECT_IDS.includes(subId)) {
+        const subId = String(p.subjectId ?? '').trim() as QuizSubjectId;
+        if (uid && ALL_FREE_MOCK_SUBJECT_IDS.includes(subId)) {
           await updateDoc(doc(db, COLLECTION_STUDENTS, uid), {
             freeMockUsedSubjects: arrayUnion(subId),
             updatedAt: serverTimestamp(),
@@ -2918,7 +2935,7 @@ export async function flushPendingSyncOperations(options: { forceDue?: boolean }
         const redeemedCode = String(p.redeemedCode ?? '');
         await updateDoc(doc(db, COLLECTION_STUDENTS, studentId), {
           hasQuizAccess: grantAccess,
-          unlockedSubjects: grantAccess ? ['all', ...ALL_SUBJECT_IDS] : [],
+          unlockedSubjects: grantAccess ? ['all', ...ALL_SUBJECT_IDS, 'tst_quiz'] : [],
           ...(grantAccess ? { redeemedCode: redeemedCode || 'ADMIN-GRANTED' } : {}),
           updatedAt: serverTimestamp(),
         });
@@ -2985,7 +3002,7 @@ export async function toggleStudentQuizAccess(
     if (grantAccess) {
       await updateDoc(studentRef, {
         hasQuizAccess: true,
-        unlockedSubjects: ['all', ...ALL_SUBJECT_IDS],
+        unlockedSubjects: ['all', ...ALL_SUBJECT_IDS, 'tst_quiz'],
         redeemedCode: student.redeemedCode || 'ADMIN-GRANTED',
         updatedAt: serverTimestamp(),
       });
@@ -3103,7 +3120,7 @@ export async function updateStudentPaperSubjectAccess(
 
 export async function updateStudentSubjectAccess(
   student: StudentProfile,
-  subjectId: SubjectId,
+  subjectId: SubjectId | 'tst_quiz',
   grantAccess: boolean
 ): Promise<void> {
   if (hasNativeFirebaseBridge()) {
@@ -3122,8 +3139,11 @@ export async function updateStudentSubjectAccess(
   requireUserId();
   const studentRef = doc(db, COLLECTION_STUDENTS, student.id || student.userId);
   const currentSet = new Set<string>(
-    student.hasQuizAccess ? ALL_SUBJECT_IDS : student.unlockedSubjects.filter((s) => s !== 'all')
+    (student.unlockedSubjects ?? []).filter((s) => s !== 'all')
   );
+  if (student.hasQuizAccess) {
+    ALL_SUBJECT_IDS.forEach((s) => currentSet.add(s));
+  }
   const alreadyHas = currentSet.has(subjectId);
   if (alreadyHas === grantAccess) return;
 
@@ -3133,7 +3153,9 @@ export async function updateStudentSubjectAccess(
     currentSet.delete(subjectId);
   }
   const hasFullAccess = ALL_SUBJECT_IDS.every((s) => currentSet.has(s));
-  const nextSubjects = hasFullAccess ? ['all', ...ALL_SUBJECT_IDS] : Array.from(currentSet);
+  const nextSubjects = hasFullAccess
+    ? Array.from(new Set(['all', ...ALL_SUBJECT_IDS, ...Array.from(currentSet)])).slice(0, 12)
+    : Array.from(currentSet).slice(0, 12);
   try {
     await updateDoc(studentRef, {
       hasQuizAccess: hasFullAccess,

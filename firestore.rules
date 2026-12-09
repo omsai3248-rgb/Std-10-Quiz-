@@ -128,11 +128,16 @@ service cloud.firestore {
     }
 
     function hasSubjectAccess(studentData, subjectId) {
-      return studentData.hasQuizAccess == true ||
-             ('unlockedSubjects' in studentData && (
-               'all' in studentData.unlockedSubjects ||
-               subjectId in studentData.unlockedSubjects
-             ));
+      return (subjectId in ['tst_paper_1', 'tst_paper_2'])
+        ? ('unlockedSubjects' in studentData && (
+            'tst_quiz' in studentData.unlockedSubjects ||
+            subjectId in studentData.unlockedSubjects
+          ))
+        : (studentData.hasQuizAccess == true ||
+          ('unlockedSubjects' in studentData && (
+            'all' in studentData.unlockedSubjects ||
+            subjectId in studentData.unlockedSubjects
+          )));
     }
 
     function isValidStudent(data) {
@@ -160,10 +165,10 @@ service cloud.firestore {
              data.paymentStatus in ['none', 'pending', 'approved', 'rejected'] &&
              data.totalQuizzesTaken is int && data.totalQuizzesTaken >= 0 && data.totalQuizzesTaken <= 100000 &&
              data.bestScorePercent is int && data.bestScorePercent >= 0 && data.bestScorePercent <= 100 &&
-             (!('unlockedSubjects' in data) || (data.unlockedSubjects is list && data.unlockedSubjects.size() <= 10)) &&
+             (!('unlockedSubjects' in data) || (data.unlockedSubjects is list && data.unlockedSubjects.size() <= 12)) &&
              (!('unlockedPaperSubjects' in data) || (data.unlockedPaperSubjects is list && data.unlockedPaperSubjects.size() <= 10 && data.unlockedPaperSubjects.hasOnly(['all', 'maths', 'science', 'social_science', 'gujarati', 'english', 'tst_9']))) &&
              (!('paperDemoUsed' in data) || (data.paperDemoUsed is list && data.paperDemoUsed.size() <= 10 && data.paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'tst_paper_1', 'tst_paper_2']))) &&
-             (!('freeMockUsedSubjects' in data) || (data.freeMockUsedSubjects is list && data.freeMockUsedSubjects.size() <= 6 && data.freeMockUsedSubjects.hasOnly(['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi']))) &&
+             (!('freeMockUsedSubjects' in data) || (data.freeMockUsedSubjects is list && data.freeMockUsedSubjects.size() <= 10 && data.freeMockUsedSubjects.hasOnly(['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'tst_paper_1', 'tst_paper_2']))) &&
              (!('paymentRequestIds' in data) || (data.paymentRequestIds is list && data.paymentRequestIds.size() <= 25)) &&
              (!('activeDeviceId' in data) || (data.activeDeviceId is string && data.activeDeviceId.size() <= 128)) &&
              (!('activeDeviceName' in data) || (data.activeDeviceName is string && data.activeDeviceName.size() <= 120)) &&
@@ -208,7 +213,7 @@ service cloud.firestore {
              data.usedByMobile is string && data.usedByMobile.size() <= 15 &&
              data.usedByName is string && data.usedByName.size() <= 60 &&
              data.source in ['book', 'upi_payment'] &&
-             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_tst_9', 'paper_all']) &&
+             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_tst_9', 'paper_all']) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -240,7 +245,7 @@ service cloud.firestore {
              data.status in ['pending', 'approved', 'rejected'] &&
              data.assignedCode is string && data.assignedCode.size() <= 32 &&
              data.adminNote is string && data.adminNote.size() <= 200 &&
-             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'all']) &&
+             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_tst_9', 'paper_all']) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -255,7 +260,7 @@ service cloud.firestore {
                'score', 'totalQuestions', 'percentage', 'timeTakenSeconds', 'createdAt'
              ]) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi'] &&
+             data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'tst_paper_1', 'tst_paper_2'] &&
              data.subjectTitle is string && data.subjectTitle.size() >= 1 && data.subjectTitle.size() <= 50 &&
              data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 100 &&
              data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
@@ -691,8 +696,8 @@ service cloud.firestore {
                              (
                                'freeMockUsedSubjects' in incoming() &&
                                incoming().freeMockUsedSubjects is list &&
-                               incoming().freeMockUsedSubjects.size() <= 6 &&
-                               incoming().freeMockUsedSubjects.hasOnly(['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi']) &&
+                               incoming().freeMockUsedSubjects.size() <= 10 &&
+                               incoming().freeMockUsedSubjects.hasOnly(['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'tst_paper_1', 'tst_paper_2']) &&
                                (!('freeMockUsedSubjects' in existing()) || incoming().freeMockUsedSubjects.hasAll(existing().freeMockUsedSubjects)) &&
                                incoming().diff(existing()).affectedKeys().hasOnly(['freeMockUsedSubjects', 'updatedAt'])
                              ) ||

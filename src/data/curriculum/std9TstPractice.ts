@@ -479,7 +479,7 @@ export async function loadTstPracticeSubject(id: TstPracticeSubjectId): Promise<
         subtitle: spec.subtitle,
         questions,
         questionTypeLabel: 'MCQ',
-        isFreeUnlocked: true,
+        isFreeUnlocked: false,
         folderGroupId: spec.folderGroupId,
         folderGroupTitle: spec.folderGroupTitle,
         folderGroupSubtitle: spec.folderGroupSubtitle,

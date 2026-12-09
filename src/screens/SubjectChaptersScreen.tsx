@@ -18,6 +18,7 @@ import { useTranslation } from '../i18n/translations';
 import {
   PRICE_ALL_SUBJECTS,
   PRICE_SINGLE_SUBJECT,
+  PRICE_TST_QUIZ_BUNDLE,
   isTstPracticeSubjectId,
   type PaymentRequest,
   type QuizChapter,
@@ -140,7 +141,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
       ? 'max-w-[1480px] px-3 sm:px-6'
       : 'max-w-[720px] px-3 sm:px-4';
   const isTstPractice = isTstPracticeSubjectId(subject.id);
-  const isMockUnlocked = isTstPractice || hasQuizAccess || !hasUsedFreeMock;
+  const isMockUnlocked = hasQuizAccess || !hasUsedFreeMock;
   const isGujarati = subject.id === 'gujarati';
   const isHindi = subject.id === 'hindi';
   const isEnglish = subject.id === 'english';
@@ -188,18 +189,23 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
             : 'space-y-3.5'
         }`}
       >
-        {/* In-Subject Unlock Banner (Only when locked in Std 10) */}
-        {!isTstPractice && !hasQuizAccess && (
+        {/* In-Subject Unlock Banner (When locked in Std 10 or Std 9 TST) */}
+        {!hasQuizAccess && (
           <div className={useSplitLayout ? 'lg:col-span-4 lg:sticky lg:top-20' : ''}>
             <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/35 p-4 text-[#92400E] dark:text-[#FDE68A] space-y-2.5">
               <p className="text-xs sm:text-sm font-extrabold">
-                {lang === 'en'
-                  ? `Unlock ${subject.title} (₹${PRICE_SINGLE_SUBJECT}) or All Subjects (₹${PRICE_ALL_SUBJECTS})`
-                  : `${subject.title} અનલૉક કરો • ₹${PRICE_SINGLE_SUBJECT} અથવા બધા વિષયો ₹${PRICE_ALL_SUBJECTS}`}
+                {isTstPractice
+                  ? lang === 'en'
+                    ? `Unlock TST Paper 1 & 2 Practice • ₹${PRICE_TST_QUIZ_BUNDLE}`
+                    : `TST પેપર 1 અને 2 બંને અનલૉક કરો • ₹${PRICE_TST_QUIZ_BUNDLE}`
+                  : lang === 'en'
+                    ? `Unlock ${subject.title} (₹${PRICE_SINGLE_SUBJECT}) or All Subjects (₹${PRICE_ALL_SUBJECTS})`
+                    : `${subject.title} અનલૉક કરો • ₹${PRICE_SINGLE_SUBJECT} અથવા બધા વિષયો ₹${PRICE_ALL_SUBJECTS}`}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
+                  data-testid="subject_unlock_pay_btn"
                   onClick={() => setModalMode('pay')}
                   className="min-h-[42px] px-3.5 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
@@ -208,6 +214,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                 </button>
                 <button
                   type="button"
+                  data-testid="subject_unlock_code_btn"
                   onClick={() => setModalMode('code')}
                   className="min-h-[42px] px-3.5 rounded-xl bg-white/85 dark:bg-black/30 hover:bg-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
@@ -221,7 +228,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
 
         {/* Chapters / Sub-Folders Responsive Grid */}
         <div
-          className={`${useSplitLayout && !isTstPractice && !hasQuizAccess ? 'lg:col-span-8' : useSplitLayout ? 'lg:col-span-12' : ''} ${
+          className={`${useSplitLayout && !hasQuizAccess ? 'lg:col-span-8' : useSplitLayout ? 'lg:col-span-12' : ''} ${
             gridColumns >= 2
               ? 'grid grid-cols-2 2xl:grid-cols-3 gap-3 sm:gap-3.5'
               : 'space-y-3'
@@ -284,17 +291,23 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                               : 'પ્રશ્ન 1 થી 24'}
                     </span>
                   </span>
-                  {!isTstPractice && (
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                        hasQuizAccess || !hasUsedFreeMock
-                          ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
-                          : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#451A03] dark:text-[#FDE68A]'
-                      }`}
-                    >
-                      {hasQuizAccess ? 'અનલિમિટેડ' : !hasUsedFreeMock ? '1 ફ્રી' : 'લૉક'}
-                    </span>
-                  )}
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                      hasQuizAccess || !hasUsedFreeMock
+                        ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
+                        : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#451A03] dark:text-[#FDE68A]'
+                    }`}
+                  >
+                    {hasQuizAccess
+                      ? 'અનલિમિટેડ'
+                      : !hasUsedFreeMock
+                        ? isTstPractice
+                          ? '1 ફ્રી ડેમો'
+                          : '1 ફ્રી'
+                        : isTstPractice
+                          ? `લૉક • ₹${PRICE_TST_QUIZ_BUNDLE}`
+                          : 'લૉક'}
+                  </span>
                 </div>
               </div>
 
@@ -342,6 +355,12 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                       </p>
                     </div>
 
+                    {!hasQuizAccess && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold shrink-0">
+                        <Lock className="h-3 w-3" />
+                        <span>લૉક</span>
+                      </span>
+                    )}
                     <ChevronRight className="h-5 w-5 shrink-0 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </button>
@@ -429,7 +448,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                     <span className="rounded-md bg-[#EFF4FA] dark:bg-[#0F172A] text-[#475569] dark:text-[#94A3B8] px-2 py-0.5 text-[11px] font-semibold tabular-nums">
                       {chapter.questions.length} પ્રશ્નો
                     </span>
-                    {!isTstPractice && !hasQuizAccess && (
+                    {!hasQuizAccess && (
                       <span
                         className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
                           chapter.isFreeUnlocked
@@ -454,21 +473,19 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
         </div>
       </main>
 
-      {!isTstPractice && (
-        <SubjectPaymentModal
-          isOpen={modalMode !== null && !hasQuizAccess}
-          defaultSubjectId={!isTstPracticeSubjectId(subject.id) ? subject.id : 'all'}
-          initialMode={modalMode ?? 'pay'}
-          studentName={studentName}
-          studentMobile={studentMobile}
-          myPayments={myPayments}
-          isBusy={isBusy}
-          onClose={() => setModalMode(null)}
-          onSubmitPayment={onSubmitPayment}
-          onRedeemCode={onRedeemCode}
-          onNotify={onNotify}
-        />
-      )}
+      <SubjectPaymentModal
+        isOpen={modalMode !== null && !hasQuizAccess}
+        defaultSubjectId={isTstPractice ? 'tst_quiz' : (subject.id as Exclude<typeof subject.id, 'tst_paper_1' | 'tst_paper_2'>)}
+        initialMode={modalMode ?? 'pay'}
+        studentName={studentName}
+        studentMobile={studentMobile}
+        myPayments={myPayments}
+        isBusy={isBusy}
+        onClose={() => setModalMode(null)}
+        onSubmitPayment={onSubmitPayment}
+        onRedeemCode={onRedeemCode}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

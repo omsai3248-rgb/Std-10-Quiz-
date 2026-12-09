@@ -29,9 +29,11 @@ import {
 import {
   PRICE_ALL_SUBJECTS,
   PRICE_SINGLE_SUBJECT,
+  PRICE_TST_QUIZ_BUNDLE,
   displayPaymentTransactionRef,
   getFixedPlanPrice,
   getSubjectDisplayName,
+  isTstQuizScope,
   resolvePaymentSubjectId,
   type PaymentRequest,
   type SubjectId,
@@ -52,7 +54,7 @@ import { generateQrMatrix, renderQrToPngDataUrl } from '../utils/qrGenerator';
 
 interface SubjectPaymentModalProps {
   isOpen: boolean;
-  defaultSubjectId: SubjectId | 'all';
+  defaultSubjectId: SubjectId | 'all' | 'tst_quiz' | 'tst_paper_1' | 'tst_paper_2';
   initialMode?: 'pay' | 'code';
   initialCode?: string;
   studentName: string;
@@ -95,8 +97,11 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
   const { lang, t } = useTranslation();
   const { useSplitLayout, isTvOrSmartBoard } = useAdaptiveDisplay();
 
+  const isTstBundleMode = isTstQuizScope(defaultSubjectId);
+  const normalizedDefaultPlan = isTstBundleMode ? 'tst_quiz' : defaultSubjectId;
+
   const [activeTab, setActiveTab] = useState<'pay' | 'code'>(initialMode);
-  const [selectedPlanSubject, setSelectedPlanSubject] = useState<string>(defaultSubjectId);
+  const [selectedPlanSubject, setSelectedPlanSubject] = useState<string>(normalizedDefaultPlan);
   const [mobileInput, setMobileInput] = useState<string>(studentMobile);
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
@@ -115,11 +120,11 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setActiveTab(initialMode);
-    setSelectedPlanSubject(defaultSubjectId);
+    setSelectedPlanSubject(normalizedDefaultPlan);
     setCodeInput(initialCode);
     setMobileInput(studentMobile);
     setLocalError(null);
-  }, [isOpen, initialMode, defaultSubjectId, initialCode, studentMobile]);
+  }, [isOpen, initialMode, normalizedDefaultPlan, initialCode, studentMobile]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -136,7 +141,12 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
   );
 
   const singleSubjectOptionId: SubjectId =
-    defaultSubjectId === 'all' ? 'maths' : defaultSubjectId;
+    defaultSubjectId === 'all' ||
+    defaultSubjectId === 'tst_quiz' ||
+    defaultSubjectId === 'tst_paper_1' ||
+    defaultSubjectId === 'tst_paper_2'
+      ? 'maths'
+      : defaultSubjectId;
 
   const fixedAmount = getFixedPlanPrice(selectedPlanSubject);
 
@@ -307,7 +317,11 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
         code: cleaned,
         name: studentName || 'Student',
         mobile: effectiveMobile,
-        expectedSubjectId: defaultSubjectId === 'all' ? undefined : defaultSubjectId,
+        expectedSubjectId: isTstBundleMode
+          ? 'tst_quiz'
+          : defaultSubjectId === 'all'
+            ? undefined
+            : defaultSubjectId,
       });
       if (res) {
         setCodeInput('');
@@ -330,7 +344,11 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
         code: req.assignedCode,
         name: studentName || 'Student',
         mobile: mob,
-        expectedSubjectId: defaultSubjectId === 'all' ? undefined : defaultSubjectId,
+        expectedSubjectId: isTstBundleMode
+          ? 'tst_quiz'
+          : defaultSubjectId === 'all'
+            ? undefined
+            : defaultSubjectId,
       });
       if (res) onClose();
     } catch (err) {
@@ -360,9 +378,13 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
             </button>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-extrabold leading-snug break-words">
-                {defaultSubjectId === 'all'
-                  ? t.unlockAllBannerTitle
-                  : `${getSubjectDisplayName(defaultSubjectId, lang)} • ${lang === 'en' ? 'Unlock Quiz' : 'ક્વિઝ અનલૉક કરો'}`}
+                {isTstBundleMode
+                  ? lang === 'en'
+                    ? 'Std 9 TST Practice (Paper 1 & 2) • Unlock'
+                    : 'ધો.9 TST પ્રેક્ટિસ (પેપર 1 & 2) • અનલૉક કરો'
+                  : defaultSubjectId === 'all'
+                    ? t.unlockAllBannerTitle
+                    : `${getSubjectDisplayName(defaultSubjectId, lang)} • ${lang === 'en' ? 'Unlock Quiz' : 'ક્વિઝ અનલૉક કરો'}`}
               </h3>
               <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
                 {studentName}
@@ -437,57 +459,80 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {defaultSubjectId !== 'all' && (
+              {isTstBundleMode ? (
+                <div className="rounded-xl p-3.5 border-2 bg-[#CCFBF1]/70 dark:bg-[#134E4A]/70 border-[#0F766E] text-[#115E59] dark:text-[#CCFBF1] flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-extrabold">
+                      {lang === 'en'
+                        ? 'TST Paper 1 & TST Paper 2 (Both Unlocked)'
+                        : 'TST પેપર 1 અને TST પેપર 2 (બંને અનલૉક)'}
+                    </p>
+                    <p className="text-[11px] font-semibold opacity-85 mt-0.5 leading-snug">
+                      {lang === 'en'
+                        ? 'Full chapter practice & unlimited 100 MCQ mock tests for both TST papers'
+                        : 'બંને પેપરના બધા પ્રકરણ પ્રેક્ટિસ અને અનલિમિટેડ 100 MCQ મોક ટેસ્ટ'}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xl font-extrabold tabular-nums">
+                      ₹{PRICE_TST_QUIZ_BUNDLE}
+                    </p>
+                    <span className="text-[10px] font-bold uppercase opacity-75">Fix</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {defaultSubjectId !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPlanSubject(singleSubjectOptionId)}
+                      className={`rounded-xl p-3.5 border-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                        selectedPlanSubject === singleSubjectOptionId
+                          ? 'bg-[#DBEAFE]/70 dark:bg-[#1E3A5F] border-[#1E3A8A] text-[#1E3A8A] dark:text-white'
+                          : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold">
+                          {getSubjectDisplayName(singleSubjectOptionId, lang)}
+                        </p>
+                        <p className="text-[11px] font-semibold opacity-80 mt-0.5">
+                          {t.unlockSingleSubjectLabel}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xl font-extrabold tabular-nums">
+                          ₹{PRICE_SINGLE_SUBJECT}
+                        </p>
+                        <span className="text-[10px] font-bold uppercase opacity-75">Fix</span>
+                      </div>
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => setSelectedPlanSubject(singleSubjectOptionId)}
+                    onClick={() => setSelectedPlanSubject('all')}
                     className={`rounded-xl p-3.5 border-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                      selectedPlanSubject === singleSubjectOptionId
-                        ? 'bg-[#DBEAFE]/70 dark:bg-[#1E3A5F] border-[#1E3A8A] text-[#1E3A8A] dark:text-white'
+                      defaultSubjectId === 'all' ? 'sm:col-span-2' : ''
+                    } ${
+                      selectedPlanSubject === 'all'
+                        ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#D97706] text-[#92400E] dark:text-[#FDE68A]'
                         : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-extrabold">
-                        {getSubjectDisplayName(singleSubjectOptionId, lang)}
-                      </p>
-                      <p className="text-[11px] font-semibold opacity-80 mt-0.5">
-                        {t.unlockSingleSubjectLabel}
+                      <p className="text-xs font-extrabold">{getSubjectDisplayName('all', lang)}</p>
+                      <p className="text-[11px] font-semibold opacity-80 mt-0.5 leading-snug">
+                        {t.unlockAllSubjectsLabel}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xl font-extrabold tabular-nums">
-                        ₹{PRICE_SINGLE_SUBJECT}
-                      </p>
+                      <p className="text-xl font-extrabold tabular-nums">₹{PRICE_ALL_SUBJECTS}</p>
                       <span className="text-[10px] font-bold uppercase opacity-75">Fix</span>
                     </div>
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedPlanSubject('all')}
-                  className={`rounded-xl p-3.5 border-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                    defaultSubjectId === 'all' ? 'sm:col-span-2' : ''
-                  } ${
-                    selectedPlanSubject === 'all'
-                      ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#D97706] text-[#92400E] dark:text-[#FDE68A]'
-                      : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold">{getSubjectDisplayName('all', lang)}</p>
-                    <p className="text-[11px] font-semibold opacity-80 mt-0.5 leading-snug">
-                      {t.unlockAllSubjectsLabel}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-xl font-extrabold tabular-nums">₹{PRICE_ALL_SUBJECTS}</p>
-                    <span className="text-[10px] font-bold uppercase opacity-75">Fix</span>
-                  </div>
-                </button>
-              </div>
+                </div>
+              )}
             </section>
 
             {/* Single Clean UPI Payment Card (QR + Copy UPI + Intent Fallback) */}

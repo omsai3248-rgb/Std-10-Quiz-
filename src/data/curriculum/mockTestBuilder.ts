@@ -179,7 +179,7 @@ export function buildBoardExamMockTestChapter(
       subtitle: `${subject.title} • SEB બ્લુપ્રિન્ટ મુજબ 100 નવા રેન્ડમ MCQ`,
       questions: mockQuestions,
       questionTypeLabel: `મોક ટેસ્ટ (${mockQuestions.length} MCQ)`,
-      isFreeUnlocked: true,
+      isFreeUnlocked: false,
       isMockTest: true,
     };
   }

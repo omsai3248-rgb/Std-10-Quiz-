@@ -1554,7 +1554,11 @@ class NativeFirebaseBridge(
         val obj = runCatching { JSONObject(payloadJson) }.getOrNull()
         val studentId = obj?.optString("studentId", "").orEmpty().trim()
         val subjectId = obj?.optString("subjectId", "").orEmpty().trim()
-        if (studentId.isBlank() || subjectId !in listOf("maths", "science", "social_science", "english", "gujarati", "hindi")) {
+        val validMockSubjects = listOf(
+            "maths", "science", "social_science", "english", "gujarati", "hindi",
+            "tst_paper_1", "tst_paper_2"
+        )
+        if (studentId.isBlank() || subjectId !in validMockSubjects) {
             resolveCallSuccess(callId, "false")
             return
         }
@@ -1832,6 +1836,7 @@ class NativeFirebaseBridge(
                     )
                     val codeSub = when {
                         rawSub in validPaperScopes -> rawSub
+                        rawSub in listOf("tst_quiz", "tst_paper_1", "tst_paper_2") -> "tst_quiz"
                         rawSub in listOf("maths", "science", "social_science", "english", "gujarati", "hindi", "all") -> rawSub
                         upperCode.startsWith("PMT") -> "paper_maths"
                         upperCode.startsWith("PSC") -> "paper_science"
@@ -1840,6 +1845,7 @@ class NativeFirebaseBridge(
                         upperCode.startsWith("PEN") -> "paper_english"
                         upperCode.startsWith("TST") -> "paper_tst_9"
                         upperCode.startsWith("PAL") -> "paper_all"
+                        upperCode.startsWith("TQZ") -> "tst_quiz"
                         upperCode.startsWith("MAT") || upperCode.startsWith("MTH") -> "maths"
                         upperCode.startsWith("SCI") -> "science"
                         upperCode.startsWith("SOC") || upperCode.startsWith("SS-") -> "social_science"
@@ -1847,6 +1853,7 @@ class NativeFirebaseBridge(
                         upperCode.startsWith("GUJ") -> "gujarati"
                         upperCode.startsWith("HIN") -> "hindi"
                         upperCode.startsWith("ALL") -> "all"
+                        batchName.contains("tst") && (batchName.contains("quiz") || batchName.contains("practice") || batchName.contains("પ્રેક્ટિસ") || batchName.contains("ક્વિઝ")) -> "tst_quiz"
                         batchName.contains("tst") -> "paper_tst_9"
                         batchName.contains("maths") -> "maths"
                         batchName.contains("english") || batchName.contains("અંગ્રેજી") -> "english"
@@ -1858,6 +1865,7 @@ class NativeFirebaseBridge(
                     }
 
                     val codeIsPaper = codeSub in validPaperScopes
+                    val codeIsTstQuiz = codeSub == "tst_quiz"
                     val expectedClean = expectedSubjectId.trim().lowercase()
                     if (expectedClean.isNotBlank()) {
                         when {
@@ -1869,8 +1877,13 @@ class NativeFirebaseBridge(
                                     throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
                                 }
                             }
+                            expectedClean in listOf("tst_quiz", "tst_paper_1", "tst_paper_2") -> {
+                                if (!codeIsTstQuiz) {
+                                    throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
+                                }
+                            }
                             expectedClean != "all" -> {
-                                if (codeIsPaper || (codeSub != "all" && codeSub != expectedClean)) {
+                                if (codeIsPaper || codeIsTstQuiz || (codeSub != "all" && codeSub != expectedClean)) {
                                     throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
                                 }
                             }
@@ -1948,7 +1961,7 @@ class NativeFirebaseBridge(
                                 mapOf(
                                     "hasQuizAccess" to hasFull,
                                     "redeemedCode" to cleanCode,
-                                    "unlockedSubjects" to unlockedSet.toList().take(10),
+                                    "unlockedSubjects" to unlockedSet.toList().take(12),
                                     "updatedAt" to FieldValue.serverTimestamp(),
                                 )
                             )
@@ -2026,7 +2039,7 @@ class NativeFirebaseBridge(
                             val hasFull = unlockedSet.contains("all") ||
                                 listOf("maths", "science", "social_science", "english", "gujarati", "hindi").all { unlockedSet.contains(it) }
                             val nextArr = JSONArray().apply {
-                                unlockedSet.take(10).forEach { put(it) }
+                                unlockedSet.take(12).forEach { put(it) }
                             }
                             existingBackup.put("hasQuizAccess", hasFull)
                             existingBackup.put("redeemedCode", cleanCode)
@@ -2912,6 +2925,7 @@ class NativeFirebaseBridge(
             val codeList = codes.toList()
             val defaultBulkAmount = when {
                 subjectId == "paper_all" -> 125
+                subjectId == "tst_quiz" -> 25
                 subjectId.startsWith("paper_") -> 25
                 else -> 0
             }
@@ -2975,13 +2989,14 @@ class NativeFirebaseBridge(
                 val rawName = obj.optString("userName", "").trim().take(60)
                 val rawSub = obj.optString("subjectId", "all").trim().lowercase()
                 val validScopes = listOf(
-                    "maths", "science", "social_science", "english", "gujarati", "hindi", "all",
+                    "maths", "science", "social_science", "english", "gujarati", "hindi", "tst_quiz", "all",
                     "paper_maths", "paper_science", "paper_social_science",
                     "paper_gujarati", "paper_english", "paper_tst_9", "paper_all"
                 )
                 val subjectId = if (rawSub in validScopes) rawSub else "all"
                 val amountRupees = when {
                     subjectId == "paper_all" -> 125
+                    subjectId == "tst_quiz" -> 25
                     subjectId.startsWith("paper_") -> 25
                     subjectId == "all" -> 49
                     else -> 24
@@ -2994,6 +3009,7 @@ class NativeFirebaseBridge(
                     "paper_english" -> "ધો.10 English પેપર"
                     "paper_tst_9" -> "ધો.9 TST પેપર (1 અને 2)"
                     "paper_all" -> "બધા પેપર (ધો.10 + TST)"
+                    "tst_quiz" -> "ધો.9 TST પ્રેક્ટિસ (1 & 2)"
                     "maths" -> "ગણિત (Maths)"
                     "science" -> "વિજ્ઞાન (Science)"
                     "social_science" -> "સામાજિક વિજ્ઞાન (SS)"
@@ -3481,7 +3497,7 @@ class NativeFirebaseBridge(
                     ref.update(
                         mapOf(
                             "hasQuizAccess" to true,
-                            "unlockedSubjects" to listOf("all", "maths", "science", "social_science", "english", "gujarati", "hindi"),
+                            "unlockedSubjects" to listOf("all", "maths", "science", "social_science", "english", "gujarati", "hindi", "tst_quiz"),
                             "redeemedCode" to existingCode.ifBlank { "ADMIN-GRANTED" },
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
@@ -3733,17 +3749,20 @@ class NativeFirebaseBridge(
                 val snap = ref.get().awaitResult()
                 val allSubs = listOf("maths", "science", "social_science", "english", "gujarati", "hindi")
                 val currentSet = linkedSetOf<String>()
+                (snap.get("unlockedSubjects") as? List<*>)?.forEach { item ->
+                    val s = item?.toString().orEmpty()
+                    if (s.isNotBlank() && s != "all") currentSet.add(s)
+                }
                 if (snap.getBoolean("hasQuizAccess") == true) {
                     currentSet.addAll(allSubs)
-                } else {
-                    (snap.get("unlockedSubjects") as? List<*>)?.forEach { item ->
-                        val s = item?.toString().orEmpty()
-                        if (s.isNotBlank() && s != "all") currentSet.add(s)
-                    }
                 }
                 if (grantAccess) currentSet.add(subjectId) else currentSet.remove(subjectId)
                 val hasFullAccess = allSubs.all { currentSet.contains(it) }
-                val nextSubjects = if (hasFullAccess) listOf("all") + allSubs else currentSet.toList()
+                val nextSubjects = if (hasFullAccess) {
+                    (listOf("all") + allSubs + currentSet.toList()).distinct().take(12)
+                } else {
+                    currentSet.toList().take(12)
+                }
                 val existingCode = snap.getString("redeemedCode").orEmpty()
                 ref.update(
                     mapOf(
@@ -5018,6 +5037,7 @@ class NativeFirebaseBridge(
             "paper_english" -> "PEN"
             "paper_tst_9" -> "TST"
             "paper_all" -> "PAL"
+            "tst_quiz", "tst_paper_1", "tst_paper_2" -> "TQZ"
             "maths" -> "MAT"
             "science" -> "SCI"
             "social_science" -> "SOC"

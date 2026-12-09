@@ -153,7 +153,7 @@ interface AdminPanelScreenProps {
   onOpenPaperGenerator?: () => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
-    subjectId: SubjectId,
+    subjectId: SubjectId | 'tst_quiz',
     grantAccess: boolean
   ) => void;
   onPublishAppUpdate: (

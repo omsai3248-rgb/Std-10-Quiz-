@@ -69,6 +69,7 @@ import {
 
 const SUBJECT_LIST = [
   'all',
+  'tst_quiz',
   'maths',
   'science',
   'social_science',
@@ -2134,7 +2135,7 @@ export const AdminStudentsTab: React.FC<{
   ) => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
-    subjectId: SubjectId,
+    subjectId: SubjectId | 'tst_quiz',
     grantAccess: boolean
   ) => void;
   onDeleteStudent: (student: StudentProfile) => void;
@@ -2231,11 +2232,15 @@ export const AdminStudentsTab: React.FC<{
         >
           {filteredStudents.map((st) => {
             const unlockedSet = new Set<string>(
-              st.hasQuizAccess
-                ? ALL_SUBJECT_IDS
-                : (st.unlockedSubjects ?? []).filter((s) => s !== 'all')
+              (st.unlockedSubjects ?? []).filter((s) => s !== 'all')
             );
-            const hasFull = st.hasQuizAccess || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
+            if (st.hasQuizAccess) {
+              ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
+            }
+            const hasFullStd10 = st.hasQuizAccess || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
+            const hasTstQuiz = unlockedSet.has('tst_quiz');
+            const hasFull = hasFullStd10 && hasTstQuiz;
+            const std10UnlockedCount = ALL_SUBJECT_IDS.filter((s) => unlockedSet.has(s)).length;
             const hasAllPapers = studentHasAllPapersUnlocked(st);
             const unlockedPaperCount = ALL_PAPER_UNLOCK_KEYS.filter((k) =>
               studentHasPaperAccess(st, k)
@@ -2272,7 +2277,7 @@ export const AdminStudentsTab: React.FC<{
                       className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
                         hasFull
                           ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
-                          : unlockedSet.size > 0
+                          : std10UnlockedCount > 0 || hasTstQuiz
                             ? 'bg-[#DBEAFE] text-[#1E3A8A] dark:bg-[#1E3A5F] dark:text-[#DBEAFE]'
                             : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                       }`}
@@ -2280,8 +2285,8 @@ export const AdminStudentsTab: React.FC<{
                       {lang === 'en' ? 'Quiz: ' : 'ક્વિઝ: '}
                       {hasFull
                         ? t.unlockedBadge
-                        : unlockedSet.size > 0
-                          ? `${unlockedSet.size}/${ALL_SUBJECT_IDS.length}`
+                        : std10UnlockedCount > 0 || hasTstQuiz
+                          ? `${std10UnlockedCount}/${ALL_SUBJECT_IDS.length}${hasTstQuiz ? ' + TST' : ''}`
                           : t.lockedBadge}
                     </span>
                     <span
@@ -2373,6 +2378,20 @@ export const AdminStudentsTab: React.FC<{
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      data-testid={`toggle_quiz_tst_${st.id || st.userId}`}
+                      onClick={() => onUpdateStudentSubjectAccess(st, 'tst_quiz', !hasTstQuiz)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
+                        hasTstQuiz
+                          ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                          : 'bg-white dark:bg-[#1E293B] border-[#99F6E4] dark:border-[#115E59] text-[#0F766E] dark:text-[#5EEAD4]'
+                      }`}
+                    >
+                      {hasTstQuiz ? '✓ ' : ''}
+                      {getSubjectDisplayName('tst_quiz', lang)} • ₹25
+                    </button>
                   </div>
                 </div>
 

@@ -1037,8 +1037,9 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                   <div className={`${useSplitQuizCockpit ? 'col-span-6' : ''} space-y-3`}>
                     {chapter.isMockTest && !hasFolderAccess && (
                       <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/40 p-3.5 text-xs sm:text-sm font-bold text-[#92400E] dark:text-[#FDE68A] text-center">
-                        તમારો ૧ ફ્રી બોર્ડ પરીક્ષા મોક ટેસ્ટ પૂર્ણ થઈ ગયો છે. અનલિમિટેડ મોક ટેસ્ટ આપવા માટે{' '}
-                        {subject.title} ફોલ્ડર અનલૉક કરો.
+                        {subject.id === 'tst_paper_1' || subject.id === 'tst_paper_2'
+                          ? 'તમારો ૧ ફ્રી ડેમો પૂર્ણ થઈ ગયો છે. TST પેપર 1 અને 2 બંને અનલૉક કરવા ₹25 પેમેન્ટ કરો અથવા કોડ નાખો.'
+                          : `તમારો ૧ ફ્રી બોર્ડ પરીક્ષા મોક ટેસ્ટ પૂર્ણ થઈ ગયો છે. અનલિમિટેડ મોક ટેસ્ટ આપવા માટે ${subject.title} ફોલ્ડર અનલૉક કરો.`}
                       </div>
                     )}
 

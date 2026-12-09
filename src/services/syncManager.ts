@@ -521,7 +521,7 @@ export function mergeStudentProfilesConflictSafe(
   ).slice(0, 25);
   const mergedFreeMocks = Array.from(
     new Set([...(remote.freeMockUsedSubjects ?? []), ...(local.freeMockUsedSubjects ?? [])])
-  ).slice(0, 6);
+  ).slice(0, 10);
   const mergedPaperDemos = Array.from(
     new Set([...(remote.paperDemoUsed ?? []), ...(local.paperDemoUsed ?? [])])
   ).slice(0, 10);
@@ -535,7 +535,7 @@ export function mergeStudentProfilesConflictSafe(
     ...remote,
     hasQuizAccess: hasFull,
     paperGeneratorAccess: Boolean(remote.paperGeneratorAccess),
-    unlockedSubjects: Array.from(unlocked).slice(0, 10),
+    unlockedSubjects: Array.from(unlocked).slice(0, 12),
     ...(mergedUnlockedPapers !== undefined ? { unlockedPaperSubjects: mergedUnlockedPapers } : {}),
     paperDemoUsed: mergedPaperDemos,
     freeMockUsedSubjects: mergedFreeMocks,

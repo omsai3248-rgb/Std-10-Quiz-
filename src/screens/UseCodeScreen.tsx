@@ -35,6 +35,7 @@ import {
   ALL_SUBJECT_IDS,
   PRICE_ALL_SUBJECTS,
   PRICE_SINGLE_SUBJECT,
+  PRICE_TST_QUIZ_BUNDLE,
   displayPaymentTransactionRef,
   getSubjectDisplayName,
   resolvePaymentSubjectId,
@@ -97,6 +98,7 @@ interface UseCodeScreenProps {
   isAdmin?: boolean;
   syncStatus?: SyncStatusSnapshot;
   unlockedSubjects: string[];
+  freeMockUsedSubjects?: string[];
   myPayments: PaymentRequest[];
   recentAttempts: QuizAttempt[];
   prefilledCode?: string;
@@ -134,8 +136,10 @@ interface UseCodeScreenProps {
 export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   studentName,
   studentMobile,
+  isAdmin = false,
   syncStatus,
   unlockedSubjects,
+  freeMockUsedSubjects = [],
   myPayments,
   recentAttempts,
   prefilledCode = '',
@@ -177,15 +181,26 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
     isOpen: boolean;
     mode: 'pay' | 'code';
     code: string;
+    subjectId: SubjectId | 'all' | 'tst_quiz';
   }>({
     isOpen: false,
     mode: 'pay',
     code: prefilledCode,
+    subjectId: 'all',
   });
 
   const hasSubjectAccess = (subjectId: SubjectId): boolean => {
-    return unlockedSubjects.includes('all') || unlockedSubjects.includes(subjectId);
+    return isAdmin || unlockedSubjects.includes('all') || unlockedSubjects.includes(subjectId);
   };
+
+  const hasTstPracticeAccess =
+    isAdmin ||
+    unlockedSubjects.includes('tst_quiz') ||
+    (unlockedSubjects.includes('tst_paper_1') && unlockedSubjects.includes('tst_paper_2'));
+  const hasTst1Access = hasTstPracticeAccess || unlockedSubjects.includes('tst_paper_1');
+  const hasTst2Access = hasTstPracticeAccess || unlockedSubjects.includes('tst_paper_2');
+  const tst1DemoUsed = !hasTst1Access && freeMockUsedSubjects.includes('tst_paper_1');
+  const tst2DemoUsed = !hasTst2Access && freeMockUsedSubjects.includes('tst_paper_2');
 
   const allUnlocked = ALL_SUBJECT_IDS.every((id) => hasSubjectAccess(id));
   const anyUnlocked = ALL_SUBJECT_IDS.some((id) => hasSubjectAccess(id));
@@ -378,20 +393,74 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
             {/* ==================== INNER FOLDER VIEW: ધોરણ 9 ==================== */}
             {currentFolder === 'std9' && (
               <div className="space-y-4" data-testid="home_folder_std9_content">
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    data-testid="home_std9_back_btn"
-                    onClick={() => selectFolder('root')}
-                    className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
-                    aria-label="પાછા જાઓ"
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      data-testid="home_std9_back_btn"
+                      onClick={() => selectFolder('root')}
+                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
+                      aria-label="પાછા જાઓ"
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </button>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
+                      ધોરણ 9
+                    </h2>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold ${
+                      hasTstPracticeAccess
+                        ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
+                        : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#451A03] dark:text-[#FDE68A]'
+                    }`}
                   >
-                    <ArrowLeft className="h-5 w-5" />
-                  </button>
-                  <h2 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                    ધોરણ 9
-                  </h2>
+                    {hasTstPracticeAccess ? t.unlockedBadge : `₹${PRICE_TST_QUIZ_BUNDLE}`}
+                  </span>
                 </div>
+
+                {/* Compact ₹25 TST Practice Unlock Strip (Only when locked) */}
+                {!hasTstPracticeAccess && (
+                  <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03]/75 border border-[#F59E0B]/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-[#92400E] dark:text-[#FDE68A]">
+                    <span className="text-xs sm:text-sm font-extrabold">
+                      TST પેપર 1 અને 2 અનલૉક • ₹{PRICE_TST_QUIZ_BUNDLE}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="std9_tst_unlock_pay_btn"
+                        onClick={() =>
+                          setUnlockModalState({
+                            isOpen: true,
+                            mode: 'pay',
+                            code: prefilledCode,
+                            subjectId: 'tst_quiz',
+                          })
+                        }
+                        className="min-h-[38px] px-3 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <IndianRupee className="h-3.5 w-3.5" />
+                        <span>{t.payTabLabel}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="std9_tst_unlock_code_btn"
+                        onClick={() =>
+                          setUnlockModalState({
+                            isOpen: true,
+                            mode: 'code',
+                            code: prefilledCode,
+                            subjectId: 'tst_quiz',
+                          })
+                        }
+                        className="min-h-[38px] px-3 rounded-xl bg-white/90 dark:bg-black/30 hover:bg-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>{t.codeTabLabel}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Clean, Sleek Inner Folders for Std 9 (TST Paper 1 Practice, TST Paper 2 Practice, TST Paper Generate) */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
@@ -400,9 +469,19 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                     type="button"
                     data-testid="std9_practice_tst_paper_1"
                     onClick={() => onOpenSubject('tst_paper_1')}
-                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-teal-400 dark:hover:border-teal-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(15,118,110,0.28)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
+                    className="group relative rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-teal-400 dark:hover:border-teal-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(15,118,110,0.28)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
                   >
-                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                    <div className="absolute top-3 right-3">
+                      {hasTst1Access ? (
+                        <CheckCircle2 className="h-4.5 w-4.5 text-[#047857] dark:text-[#34D399]" />
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold tabular-nums">
+                          <Lock className="h-2.5 w-2.5" />
+                          <span>₹{PRICE_TST_QUIZ_BUNDLE}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200 pt-1">
                       <ProFolderGraphic
                         size="md"
                         tabColor="#115E59"
@@ -415,8 +494,16 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                       <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
                         TST PAPER 1
                       </h3>
-                      <span className="inline-block rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 px-2.5 py-0.5 text-[10px] font-extrabold">
-                        પ્રેક્ટિસ
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          hasTst1Access
+                            ? 'bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300'
+                            : tst1DemoUsed
+                              ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200'
+                              : 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                      >
+                        {hasTst1Access ? 'પ્રેક્ટિસ' : tst1DemoUsed ? 'લૉક' : '1 ફ્રી ડેમો'}
                       </span>
                     </div>
                   </button>
@@ -426,9 +513,19 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                     type="button"
                     data-testid="std9_practice_tst_paper_2"
                     onClick={() => onOpenSubject('tst_paper_2')}
-                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(29,78,216,0.28)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
+                    className="group relative rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_12px_26px_-10px_rgba(29,78,216,0.28)] active:scale-[0.98] transition-all duration-200 px-3.5 py-5 flex flex-col items-center justify-center gap-3 cursor-pointer"
                   >
-                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                    <div className="absolute top-3 right-3">
+                      {hasTst2Access ? (
+                        <CheckCircle2 className="h-4.5 w-4.5 text-[#047857] dark:text-[#34D399]" />
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold tabular-nums">
+                          <Lock className="h-2.5 w-2.5" />
+                          <span>₹{PRICE_TST_QUIZ_BUNDLE}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200 pt-1">
                       <ProFolderGraphic
                         size="md"
                         tabColor="#1E3A8A"
@@ -441,8 +538,16 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                       <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
                         TST PAPER 2
                       </h3>
-                      <span className="inline-block rounded-full bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 px-2.5 py-0.5 text-[10px] font-extrabold">
-                        પ્રેક્ટિસ
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          hasTst2Access
+                            ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300'
+                            : tst2DemoUsed
+                              ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200'
+                              : 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                      >
+                        {hasTst2Access ? 'પ્રેક્ટિસ' : tst2DemoUsed ? 'લૉક' : '1 ફ્રી ડેમો'}
                       </span>
                     </div>
                   </button>
@@ -523,7 +628,12 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          setUnlockModalState({ isOpen: true, mode: 'pay', code: prefilledCode })
+                          setUnlockModalState({
+                            isOpen: true,
+                            mode: 'pay',
+                            code: prefilledCode,
+                            subjectId: 'all',
+                          })
                         }
                         className="min-h-[38px] px-3 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                       >
@@ -533,7 +643,12 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          setUnlockModalState({ isOpen: true, mode: 'code', code: prefilledCode })
+                          setUnlockModalState({
+                            isOpen: true,
+                            mode: 'code',
+                            code: prefilledCode,
+                            subjectId: 'all',
+                          })
                         }
                         className="min-h-[38px] px-3 rounded-xl bg-white/90 dark:bg-black/30 hover:bg-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                       >
@@ -603,7 +718,12 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      setUnlockModalState({ isOpen: true, mode: 'pay', code: prefilledCode })
+                      setUnlockModalState({
+                        isOpen: true,
+                        mode: 'pay',
+                        code: prefilledCode,
+                        subjectId: 'all',
+                      })
                     }
                     className="min-h-[44px] flex-1 px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
@@ -614,7 +734,12 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      setUnlockModalState({ isOpen: true, mode: 'code', code: prefilledCode })
+                      setUnlockModalState({
+                        isOpen: true,
+                        mode: 'code',
+                        code: prefilledCode,
+                        subjectId: 'all',
+                      })
                     }
                     className="min-h-[44px] px-4 rounded-xl bg-white/90 dark:bg-black/30 hover:bg-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
@@ -720,13 +845,21 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() =>
+                                onClick={() => {
+                                  const reqScope = resolvePaymentSubjectId(req);
+                                  const modalSubjectId: SubjectId | 'tst_quiz' | 'all' =
+                                    reqScope === 'tst_quiz'
+                                      ? 'tst_quiz'
+                                      : ALL_SUBJECT_IDS.includes(reqScope as SubjectId)
+                                        ? (reqScope as SubjectId)
+                                        : 'all';
                                   setUnlockModalState({
                                     isOpen: true,
                                     mode: 'code',
                                     code: req.assignedCode,
-                                  })
-                                }
+                                    subjectId: modalSubjectId,
+                                  });
+                                }}
                                 className="h-9 px-3 rounded-lg bg-[#047857] text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <KeyRound className="h-3.5 w-3.5" />
@@ -789,7 +922,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
 
             <SubjectPaymentModal
               isOpen={unlockModalState.isOpen}
-              defaultSubjectId="all"
+              defaultSubjectId={unlockModalState.subjectId}
               initialMode={unlockModalState.mode}
               initialCode={unlockModalState.code}
               studentName={studentName}
