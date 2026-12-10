@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Check, CheckCircle2, GripHorizontal, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import type { QuizQuestion } from '../types/models';
 
 const BLANK_TOKEN_REGEX = /(\{\{\d+\}\})/g;
@@ -31,6 +31,7 @@ interface TapToFillParagraphCardProps {
   question: QuizQuestion;
   selections: Array<string | null>;
   activeBlankIndex: number;
+  hoveredDropBlankIndex?: number | null;
   isSubmitted: boolean;
   isLargeScreen?: boolean;
   questionFontPx?: number;
@@ -42,6 +43,7 @@ export const TapToFillParagraphCard: React.FC<TapToFillParagraphCardProps> = ({
   question,
   selections,
   activeBlankIndex,
+  hoveredDropBlankIndex = null,
   isSubmitted,
   isLargeScreen = false,
   questionFontPx,
@@ -80,7 +82,7 @@ export const TapToFillParagraphCard: React.FC<TapToFillParagraphCardProps> = ({
         </div>
       )}
 
-      {/* Interactive Paragraph with Inline Tap-to-Fill Blanks */}
+      {/* Interactive Paragraph with Inline Tap-to-Fill & Drop Blanks */}
       <div
         data-testid="tap_fill_paragraph"
         style={
@@ -102,6 +104,7 @@ export const TapToFillParagraphCard: React.FC<TapToFillParagraphCardProps> = ({
           const chosen = selections[blankIdx] ?? null;
           const expected = blanks[blankIdx]?.correctAnswer ?? '';
           const isActive = !isSubmitted && activeBlankIndex === blankIdx;
+          const isDropTarget = !isSubmitted && hoveredDropBlankIndex === blankIdx;
 
           if (isSubmitted) {
             const correct = isBlankAnswerCorrect(chosen, expected);
@@ -137,16 +140,19 @@ export const TapToFillParagraphCard: React.FC<TapToFillParagraphCardProps> = ({
             <button
               key={`b_${blankIdx}`}
               type="button"
+              data-tap-blank-idx={blankIdx}
               data-testid={`tap_blank_slot_${blankIdx}`}
               onClick={() => onSelectBlankSlot(blankIdx)}
               className={`inline-flex items-center gap-1.5 mx-1 px-2.5 py-0.5 min-h-[36px] rounded-lg align-baseline transition-all cursor-pointer font-bold text-[0.95em] ${
-                chosen
-                  ? isActive
-                    ? 'bg-[#0F766E] text-white ring-2 ring-[#14B8A6] ring-offset-2 dark:ring-offset-[#1E293B]'
-                    : 'bg-[#1E3A8A] dark:bg-[#2563EB] text-white hover:opacity-90'
-                  : isActive
-                    ? 'bg-[#CCFBF1] dark:bg-[#134E4A] border-2 border-[#0F766E] dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#99F6E4] shadow-xs'
-                    : 'bg-[#F1F5F9] dark:bg-[#0F172A] border-2 border-dashed border-[#94A3B8] dark:border-[#475569] text-[#475569] dark:text-[#94A3B8] hover:border-[#0F766E]'
+                isDropTarget
+                  ? 'bg-[#CCFBF1] dark:bg-[#134E4A] border-2 border-[#0F766E] text-[#0F766E] dark:text-[#99F6E4] scale-105 ring-2 ring-[#14B8A6]/50 shadow-md'
+                  : chosen
+                    ? isActive
+                      ? 'bg-[#0F766E] text-white ring-2 ring-[#14B8A6] ring-offset-2 dark:ring-offset-[#1E293B]'
+                      : 'bg-[#1E3A8A] dark:bg-[#2563EB] text-white hover:opacity-90'
+                    : isActive
+                      ? 'bg-[#CCFBF1] dark:bg-[#134E4A] border-2 border-[#0F766E] dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#99F6E4] shadow-xs'
+                      : 'bg-[#F1F5F9] dark:bg-[#0F172A] border-2 border-dashed border-[#94A3B8] dark:border-[#475569] text-[#475569] dark:text-[#94A3B8] hover:border-[#0F766E]'
               }`}
               title={
                 chosen && question.questionMode === 'tap_fill_bank'
@@ -156,9 +162,9 @@ export const TapToFillParagraphCard: React.FC<TapToFillParagraphCardProps> = ({
             >
               <span
                 className={`inline-flex items-center justify-center h-5 min-w-[20px] px-1 rounded text-[11px] font-extrabold tabular-nums ${
-                  chosen
+                  chosen && !isDropTarget
                     ? 'bg-white/25 text-white'
-                    : isActive
+                    : isActive || isDropTarget
                       ? 'bg-[#0F766E] text-white'
                       : 'bg-[#CBD5E1]/70 dark:bg-[#334155] text-[#334155] dark:text-[#CBD5E1]'
                 }`}
@@ -184,8 +190,9 @@ interface TapToFillControlsPanelProps {
   optionMinHeightPx?: number;
   cardPaddingPx?: number;
   onSelectBlankSlot: (blankIdx: number) => void;
-  onPickWordFromBank: (word: string) => void;
+  onPickWordFromBank: (word: string, targetBlankIdx?: number) => void;
   onPickPerBlankOption: (blankIdx: number, option: string) => void;
+  onHoverDropBlankChange?: (blankIdx: number | null) => void;
   onResetBlanks: () => void;
   onSubmitBlanks: () => void;
 }
@@ -202,9 +209,20 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
   onSelectBlankSlot,
   onPickWordFromBank,
   onPickPerBlankOption,
+  onHoverDropBlankChange,
   onResetBlanks,
   onSubmitBlanks,
 }) => {
+  const [dragWord, setDragWord] = useState<{
+    word: string;
+    x: number;
+    y: number;
+    startX: number;
+    startY: number;
+    isDragging: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
   const blanks = question.blanks ?? [];
   const totalBlanks = blanks.length;
   const filledCount = selections.filter((v) => v !== null && v.trim().length > 0).length;
@@ -262,10 +280,22 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
     : currentBlankSpec?.options ?? [];
   const hasLongOption = activeOptions.some((w) => w.trim().length > 16);
 
+  const findBlankAtPoint = (x: number, y: number): number | null => {
+    const els = document.querySelectorAll<HTMLElement>('[data-tap-blank-idx]');
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (x >= r.left - 18 && x <= r.right + 18 && y >= r.top - 16 && y <= r.bottom + 16) {
+        const idx = Number(el.getAttribute('data-tap-blank-idx'));
+        if (Number.isInteger(idx)) return idx;
+      }
+    }
+    return null;
+  };
+
   return (
     <div
       style={cardPaddingPx ? { padding: `${cardPaddingPx}px` } : undefined}
-      className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-3.5 sm:p-4 space-y-3 shadow-xs min-w-0"
+      className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-3.5 sm:p-4 space-y-3 shadow-xs min-w-0 select-none"
     >
       {/* Blank Selector Stepper Pills */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -312,12 +342,12 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
         <Sparkles className="h-4 w-4 shrink-0" />
         <span className="quiz-readable-text">
           {isWordBankMode
-            ? `ખાલી જગ્યા ${activeBlankIndex + 1} ભરવા નીચેના 3 શબ્દોમાંથી ક્લિક કરો:`
-            : `ખાલી જગ્યા ${activeBlankIndex + 1} માટે કૌંસના 3 વિકલ્પમાંથી પસંદ કરો:`}
+            ? `ખાલી જગ્યા ${activeBlankIndex + 1} માટે શબ્દ ટૅપ કરો અથવા ખેંચીને (Drag) મૂકો:`
+            : `ખાલી જગ્યા ${activeBlankIndex + 1} માટે 3 શબ્દોમાંથી ટૅપ કરો અથવા ખેંચીને મૂકો:`}
         </span>
       </div>
 
-      {/* Exactly 3 Tap-to-Fill Buttons (auto-wraps to 1-col if phrases are long so text never clips) */}
+      {/* Exactly 3 Tap/Drag Word Chips (NO A/B/C) */}
       <div className={`grid gap-2.5 ${hasLongOption ? 'grid-cols-1' : 'grid-cols-1 min-[360px]:grid-cols-3'}`}>
         {activeOptions.map((word, optIdx) => {
           const placedBlankIndex = isWordBankMode
@@ -332,7 +362,59 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
               key={`${word}_${optIdx}`}
               type="button"
               data-testid={`tap_fill_option_${optIdx}`}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setDragWord({
+                  word,
+                  x: e.clientX,
+                  y: e.clientY,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  isDragging: false,
+                });
+              }}
+              onPointerMove={(e) => {
+                if (!dragWord) return;
+                const moved =
+                  dragWord.isDragging ||
+                  Math.hypot(e.clientX - dragWord.startX, e.clientY - dragWord.startY) > 10;
+                if (!moved) return;
+                const hoveredIdx = findBlankAtPoint(e.clientX, e.clientY);
+                onHoverDropBlankChange?.(hoveredIdx);
+                setDragWord((prev) =>
+                  prev ? { ...prev, x: e.clientX, y: e.clientY, isDragging: true } : null
+                );
+              }}
+              onPointerUp={(e) => {
+                if (!dragWord) return;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+                const wasDragging = dragWord.isDragging;
+                const draggedText = dragWord.word;
+                onHoverDropBlankChange?.(null);
+                setDragWord(null);
+                if (wasDragging) {
+                  suppressClickRef.current = true;
+                  const targetBlank = findBlankAtPoint(e.clientX, e.clientY);
+                  if (targetBlank !== null) {
+                    if (isWordBankMode) {
+                      onPickWordFromBank(draggedText, targetBlank);
+                    } else if (targetBlank === activeBlankIndex) {
+                      onPickPerBlankOption(activeBlankIndex, draggedText);
+                    }
+                  }
+                  window.setTimeout(() => {
+                    suppressClickRef.current = false;
+                  }, 60);
+                }
+              }}
+              onPointerCancel={() => {
+                onHoverDropBlankChange?.(null);
+                setDragWord(null);
+              }}
               onClick={() => {
+                if (suppressClickRef.current) return;
                 if (isWordBankMode) {
                   onPickWordFromBank(word);
                 } else {
@@ -340,10 +422,11 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
                 }
               }}
               style={{
+                touchAction: 'none',
                 minHeight: `${optionMinHeightPx ?? (isTvOrSmartBoard ? 58 : 50)}px`,
                 fontSize: optionFontPx ? `${optionFontPx}px` : undefined,
               }}
-              className={`px-3.5 py-2.5 rounded-xl border-2 text-sm sm:text-base font-bold flex items-center justify-center gap-2 text-center transition-all cursor-pointer quiz-readable-text ${
+              className={`px-3.5 py-2.5 rounded-xl border-2 text-sm sm:text-base font-bold flex items-center justify-center gap-2 text-center transition-all cursor-grab active:cursor-grabbing quiz-readable-text ${
                 isUsed
                   ? isWordBankMode
                     ? 'bg-[#EFF6FF] dark:bg-[#1E3A5F]/50 border-[#93C5FD] dark:border-[#3B82F6]/50 text-[#1E40AF] dark:text-[#93C5FD]'
@@ -351,6 +434,7 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
                   : 'bg-[#F8FAFC] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#475569] hover:border-[#0F766E] hover:bg-[#F0FDFA] dark:hover:bg-[#134E4A]/40 text-[#0F172A] dark:text-[#F8FAFC]'
               }`}
             >
+              <GripHorizontal className="h-4 w-4 opacity-45 shrink-0" />
               <span className="quiz-readable-text">{word}</span>
               {isUsed && isWordBankMode && (
                 <span className="rounded-md bg-[#1E3A8A] text-white text-[10px] font-extrabold px-1.5 py-0.5 tabular-nums shrink-0">
@@ -378,10 +462,27 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
         <CheckCircle2 className="h-5 w-5 shrink-0" />
         <span className="quiz-readable-text">
           {allFilled
-            ? 'જવાબ ચકાસો (Check Answer)'
+            ? 'જવાબ ચકાસો (Done)'
             : `બધી ${totalBlanks} ખાલી જગ્યા ભરો (${filledCount}/${totalBlanks})`}
         </span>
       </button>
+
+      {/* Floating Drag Ghost */}
+      {dragWord?.isDragging && (
+        <div
+          style={{
+            position: 'fixed',
+            left: `${dragWord.x}px`,
+            top: `${dragWord.y}px`,
+            transform: 'translate(-50%, -125%)',
+            zIndex: 9999,
+            pointerEvents: 'none',
+          }}
+          className="rounded-xl bg-[#0F766E] text-white px-4 py-2 shadow-2xl border-2 border-white/80 text-sm sm:text-base font-extrabold"
+        >
+          {dragWord.word}
+        </div>
+      )}
     </div>
   );
 };

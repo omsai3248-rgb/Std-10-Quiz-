@@ -1,3 +1,9 @@
+import {
+  buildGroupedJodkuQuestion,
+  buildInteractiveChapterQuestions,
+  buildInteractiveMatchingSpec,
+  normalizeQuestionForInteractivePlay,
+} from '../../utils/interactiveQuestionParser';
 import type { QuizChapter, QuizQuestion, QuizSubject } from '../../types/models';
 
 export const BOARD_MOCK_QUESTION_COUNT = 24;
@@ -193,14 +199,24 @@ export function buildBoardExamMockTestChapter(
         Math.floor(rng() * chapter.questions.length)
       );
       const picked = chapter.questions[pickedIdx];
-      return {
-        ...picked,
-        id: `mock_gujarati_ch_${idx + 1}_${picked.id}`,
-        options: [...picked.options],
-        questionText: normalizeMockQuestionText(picked.questionText, idx + 1),
-        sourceLabel: `${chapter.chapterNumber} (${idx + 1}/${totalCount}) • ${chapter.title}`,
-      };
+      const normalized = normalizeQuestionForInteractivePlay(
+        {
+          ...picked,
+          id: `mock_gujarati_ch_${idx + 1}_${picked.id}`,
+          options: [...picked.options],
+          questionText:
+            chapter.questionTypeLabel.includes('જોડકા')
+              ? picked.questionText
+              : normalizeMockQuestionText(picked.questionText, idx + 1),
+          sourceLabel: `${chapter.chapterNumber} • ${chapter.title}`,
+        },
+        chapter,
+        rng
+      );
+      return normalized;
     });
+
+    const totalMarks = mockQuestions.reduce((acc, q) => acc + (q.marksWeight ?? 1), 0);
 
     return {
       id: `mock_test_${subject.id}`,
@@ -209,7 +225,7 @@ export function buildBoardExamMockTestChapter(
       title: 'બોર્ડ પરીક્ષા મોક ટેસ્ટ',
       subtitle: `${subject.title} • દરેક વખતે વિભાગ A, B અને વ્યાકરણના ${totalCount} પ્રશ્ન વિભાગમાંથી નવા રેન્ડમ પ્રશ્નો`,
       questions: mockQuestions,
-      questionTypeLabel: `બોર્ડ મોક ટેસ્ટ (${totalCount} પ્રશ્નો)`,
+      questionTypeLabel: `બોર્ડ મોક ટેસ્ટ (${totalMarks} ગુણ)`,
       isFreeUnlocked: false,
       isMockTest: true,
     };
@@ -233,13 +249,19 @@ export function buildBoardExamMockTestChapter(
         const picked = pool[pickedIdx];
         usedLocal.add(picked.id);
 
-        mockQuestions.push({
-          ...picked,
-          id: `mock_hindi_q${slotNum}_${picked.id}`,
-          options: [...picked.options],
-          questionText: normalizeMockQuestionText(picked.questionText, slotNum),
-          sourceLabel: `प्रश्न क्र. ${slotNum} • ${chapter.title}`,
-        });
+        mockQuestions.push(
+          normalizeQuestionForInteractivePlay(
+            {
+              ...picked,
+              id: `mock_hindi_q${slotNum}_${picked.id}`,
+              options: [...picked.options],
+              questionText: normalizeMockQuestionText(picked.questionText, slotNum),
+              sourceLabel: `प्रश्न क्र. ${slotNum} • ${chapter.title}`,
+            },
+            chapter,
+            rng
+          )
+        );
       }
     }
 
@@ -285,15 +307,25 @@ export function buildBoardExamMockTestChapter(
         usedLocal.add(picked.id);
 
         const label = slot.slotLabels[i] ?? ch.chapterNumber;
-        mockQuestions.push({
-          ...picked,
-          id: `mock_english_${slot.chapterId}_${i}_${picked.id}`,
-          options: [...picked.options],
-          wordBank: picked.wordBank ? [...picked.wordBank] : undefined,
-          blanks: picked.blanks ? picked.blanks.map((b) => ({ ...b, options: [...b.options] })) : undefined,
-          dialogueLines: picked.dialogueLines ? picked.dialogueLines.map((d) => ({ ...d })) : undefined,
-          sourceLabel: `${label} • ${ch.title}`,
-        });
+        mockQuestions.push(
+          normalizeQuestionForInteractivePlay(
+            {
+              ...picked,
+              id: `mock_english_${slot.chapterId}_${i}_${picked.id}`,
+              options: [...picked.options],
+              wordBank: picked.wordBank ? [...picked.wordBank] : undefined,
+              blanks: picked.blanks
+                ? picked.blanks.map((b) => ({ ...b, options: [...b.options] }))
+                : undefined,
+              dialogueLines: picked.dialogueLines
+                ? picked.dialogueLines.map((d) => ({ ...d }))
+                : undefined,
+              sourceLabel: `${label} • ${ch.title}`,
+            },
+            ch,
+            rng
+          )
+        );
       }
     }
 
@@ -302,7 +334,7 @@ export function buildBoardExamMockTestChapter(
       subjectId: subject.id,
       chapterNumber: 'Section A, C & D • Q.12 to Q.55',
       title: 'બોર્ડ પરીક્ષા મોક ટેસ્ટ (English SL)',
-      subtitle: `${subject.title} • દરેક વખતે Q.12 થી Q.55 ક્રમમાં નવા રેન્ડમ પ્રશ્નો (True/False, Table, MCQ & Tap-to-Fill)`,
+      subtitle: `${subject.title} • દરેક વખતે Q.12 થી Q.55 ક્રમમાં નવા રેન્ડમ પ્રશ્નો (True/False, Match, MCQ & Tap/Drag)`,
       questions: mockQuestions,
       questionTypeLabel: `બોર્ડ મોક ટેસ્ટ (${mockQuestions.length} પ્રશ્નો)`,
       isFreeUnlocked: false,
@@ -310,6 +342,7 @@ export function buildBoardExamMockTestChapter(
     };
   }
 
+  // Standard 24-Mark Board Blueprint for Maths, Science, and Social Science
   const slotMap = new Map<number, Array<{ chapter: QuizChapter; question: QuizQuestion }>>();
   for (let slot = 1; slot <= BOARD_MOCK_QUESTION_COUNT; slot++) {
     slotMap.set(slot, []);
@@ -330,9 +363,9 @@ export function buildBoardExamMockTestChapter(
   const usedQuestionIds = new Set<string>();
   const mockQuestions: QuizQuestion[] = [];
 
-  for (let slot = 1; slot <= BOARD_MOCK_QUESTION_COUNT; slot++) {
+  const pickSingleSlot = (slot: number) => {
     const allCandidates = slotMap.get(slot) ?? [];
-    if (allCandidates.length === 0) continue;
+    if (allCandidates.length === 0) return;
 
     const unusedCandidates = allCandidates.filter((item) => !usedQuestionIds.has(item.question.id));
     const pool = unusedCandidates.length > 0 ? unusedCandidates : allCandidates;
@@ -340,13 +373,155 @@ export function buildBoardExamMockTestChapter(
     const picked = pool[pickedIdx];
     usedQuestionIds.add(picked.question.id);
 
-    mockQuestions.push({
-      ...picked.question,
-      id: `mock_${subject.id}_slot_${slot}_${picked.question.id}`,
-      options: [...picked.question.options],
-      questionText: normalizeMockQuestionText(picked.question.questionText, slot),
-      sourceLabel: `બોર્ડ ક્રમ ${slot}/${BOARD_MOCK_QUESTION_COUNT} • ${picked.chapter.title}`,
-    });
+    mockQuestions.push(
+      normalizeQuestionForInteractivePlay(
+        {
+          ...picked.question,
+          id: `mock_${subject.id}_slot_${slot}_${picked.question.id}`,
+          options: [...picked.question.options],
+          questionText: normalizeMockQuestionText(picked.question.questionText, slot),
+          sourceLabel: `પ્રશ્ન ${slot}/${BOARD_MOCK_QUESTION_COUNT} • ${picked.chapter.title}`,
+        },
+        picked.chapter,
+        rng
+      )
+    );
+  };
+
+  if (subject.id === 'social_science') {
+    // Social Science Q.1–5: ONE 5-pair Board Jodku (5 marks)
+    const jodkaChapters = subject.chapters.filter((c) => /^social_q0[1-5]$/.test(c.id));
+    const allGroupedJodka = jodkaChapters.flatMap((ch) =>
+      buildInteractiveChapterQuestions(ch, rng)
+    );
+    const fivePairJodka = allGroupedJodka.filter(
+      (q) => q.matchingSpec && q.matchingSpec.colA.length === 5
+    );
+    const jodkaPool = fivePairJodka.length > 0 ? fivePairJodka : allGroupedJodka;
+
+    if (jodkaPool.length > 0) {
+      const pickedJodku = jodkaPool[Math.min(jodkaPool.length - 1, Math.floor(rng() * jodkaPool.length))];
+      const pairCount = pickedJodku.matchingSpec?.colA.length ?? 5;
+      const spec = buildInteractiveMatchingSpec(
+        pickedJodku,
+        rng,
+        Array.from({ length: pairCount }, (_, idx) => `${idx + 1}.`)
+      );
+      if (spec) {
+        mockQuestions.push({
+          ...pickedJodku,
+          id: `mock_ss_jodku_1_5_${pickedJodku.id}`,
+          questionMode: 'matching',
+          matchingSpec: {
+            ...spec,
+            header: `પ્રશ્ન 1 થી ${pairCount}) નીચેના વિભાગ A ને વિભાગ B સાથે યોગ્ય રીતે જોડો:`,
+          },
+          marksWeight: pairCount,
+          sourceLabel: `પ્રશ્ન 1 થી ${pairCount} • જોડકા (${pairCount} ગુણ)`,
+        });
+      }
+      // If picked jodku had < 5 pairs, top up remaining slots to hit 24 marks
+      for (let extraSlot = pairCount + 1; extraSlot <= 5; extraSlot++) {
+        pickSingleSlot(extraSlot);
+      }
+    } else {
+      for (let s = 1; s <= 5; s++) pickSingleSlot(s);
+    }
+
+    // Q.6–24 in order (True/False, Fill-Blanks, MCQs, One-Sentence)
+    for (let slot = 6; slot <= BOARD_MOCK_QUESTION_COUNT; slot++) {
+      pickSingleSlot(slot);
+    }
+  } else {
+    // Maths & Science: Q.1–20 individual slots + TWO 2-pair Interactive Jodka (Q.21-22 & Q.23-24)
+    for (let slot = 1; slot <= 20; slot++) {
+      pickSingleSlot(slot);
+    }
+
+    const addTwoPairJodkuSlot = (
+      slotRange: [number, number],
+      preferredChapterPredicate: (c: QuizChapter) => boolean,
+      colBTitle: string
+    ) => {
+      const [s1, s2] = slotRange;
+      const jodkuChapter = subject.chapters.find(preferredChapterPredicate);
+      if (!jodkuChapter || jodkuChapter.questions.length === 0) {
+        pickSingleSlot(s1);
+        pickSingleSlot(s2);
+        return;
+      }
+
+      if (subject.id === 'science') {
+        // Science Q.21/22 & Q.23/24 already contain ready-made 2-pair Jodka
+        const pool = jodkuChapter.questions;
+        const picked = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+        const spec = buildInteractiveMatchingSpec(picked, rng, [`${s1}.`, `${s2}.`]);
+        if (spec) {
+          mockQuestions.push({
+            ...picked,
+            id: `mock_science_q${s1}_${s2}_${picked.id}`,
+            questionMode: 'matching',
+            matchingSpec: {
+              ...spec,
+              header: `પ્રશ્ન ${s1} અને ${s2}) નીચેના વિભાગ A ને વિભાગ B સાથે યોગ્ય રીતે જોડો:`,
+            },
+            marksWeight: 2,
+            sourceLabel: `પ્રશ્ન ${s1}–${s2} • ${jodkuChapter.title} (2 ગુણ)`,
+          });
+          return;
+        }
+      }
+
+      if (subject.id === 'maths') {
+        // Maths Q.21/22 & Q.23/24: dynamically pair 2 distinct formulas + 1 distractor = 1 Board Jodku!
+        const pool = [...jodkuChapter.questions];
+        const firstIdx = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+        const first = pool[firstIdx];
+        const firstAns = (first.options[first.correctIndex] ?? '').trim().toLowerCase();
+        const secondCandidates = pool.filter(
+          (q) =>
+            q.id !== first.id &&
+            (q.options[q.correctIndex] ?? '').trim().toLowerCase() !== firstAns
+        );
+        const second =
+          secondCandidates.length > 0
+            ? secondCandidates[Math.floor(rng() * secondCandidates.length)]
+            : pool[(firstIdx + 1) % pool.length];
+
+        if (first && second && first.id !== second.id) {
+          const allCorrect = pool.map((q) => (q.options[q.correctIndex] ?? '').trim()).filter(Boolean);
+          mockQuestions.push(
+            buildGroupedJodkuQuestion({
+              id: `mock_maths_q${s1}_${s2}_${first.id}_${second.id}`,
+              header: `પ્રશ્ન ${s1} અને ${s2}) નીચેના વિભાગ A ને વિભાગ B સાથે યોગ્ય રીતે જોડો:`,
+              colATitle: 'વિભાગ A',
+              colBTitle,
+              items: [first, second],
+              distractorPool: allCorrect,
+              leftLabels: [`${s1}.`, `${s2}.`],
+              sourceLabel: `પ્રશ્ન ${s1}–${s2} • ${jodkuChapter.title} (2 ગુણ)`,
+              marksWeight: 2,
+              rng,
+            })
+          );
+          return;
+        }
+      }
+
+      pickSingleSlot(s1);
+      pickSingleSlot(s2);
+    };
+
+    addTwoPairJodkuSlot(
+      [21, 22],
+      (c) => parseChapterSlotNumbers(c.chapterNumber).includes(21) && parseChapterSlotNumbers(c.chapterNumber).includes(22),
+      'વિભાગ B (સૂત્ર)'
+    );
+    addTwoPairJodkuSlot(
+      [23, 24],
+      (c) => parseChapterSlotNumbers(c.chapterNumber).includes(23) && parseChapterSlotNumbers(c.chapterNumber).includes(24),
+      'વિભાગ B (સૂત્ર)'
+    );
   }
 
   return {
@@ -354,7 +529,7 @@ export function buildBoardExamMockTestChapter(
     subjectId: subject.id,
     chapterNumber: 'પ્રશ્ન 1 થી 24',
     title: 'બોર્ડ પરીક્ષા મોક ટેસ્ટ',
-    subtitle: `${subject.title} • દર વખતે પ્રશ્ન 1 થી 24 ક્રમમાં નવા રેન્ડમ પ્રશ્નો`,
+    subtitle: `${subject.title} • દર વખતે બોર્ડ પેપર મુજબ પ્રશ્ન 1 થી 24 (MCQ, ખાલી જગ્યા, ખરા-ખોટા, જોડકા)`,
     questions: mockQuestions,
     questionTypeLabel: 'બોર્ડ મોક ટેસ્ટ (24 ગુણ)',
     isFreeUnlocked: false,

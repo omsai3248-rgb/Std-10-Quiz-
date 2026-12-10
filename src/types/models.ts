@@ -173,6 +173,33 @@ export interface TapFillBlankSpec {
   correctAnswer: string;
 }
 
+export interface MatchingColumnEntry {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export interface InteractiveMatchingSpec {
+  header: string;
+  colATitle: string;
+  colBTitle: string;
+  colA: MatchingColumnEntry[];
+  colB: MatchingColumnEntry[];
+  /** Maps each colA index (0..colA.length-1) to its correct colB index */
+  correctMapping: number[];
+}
+
+export interface DualChoicePart {
+  promptWord: string;
+  options: string[];
+  correctIndex: number;
+}
+
+export interface DualChoiceSpec {
+  header: string;
+  parts: DualChoicePart[];
+}
+
 export interface QuizQuestion {
   id: string;
   questionText: string;
@@ -182,7 +209,18 @@ export interface QuizQuestion {
   graphPattern?: PolynomialGraphPattern;
   sourceLabel?: string;
   groupId?: string;
-  questionMode?: 'mcq' | 'true_false' | 'tap_fill_bank' | 'tap_fill_per_blank';
+  questionMode?:
+    | 'mcq'
+    | 'true_false'
+    | 'fill_blank'
+    | 'matching'
+    | 'dual_choice'
+    | 'short_answer'
+    | 'tap_fill_bank'
+    | 'tap_fill_per_blank';
+  marksWeight?: number;
+  matchingSpec?: InteractiveMatchingSpec;
+  dualChoiceSpec?: DualChoiceSpec;
   dialogueLines?: Array<{ speaker: string; text: string }>;
   blanks?: TapFillBlankSpec[];
   wordBank?: string[];

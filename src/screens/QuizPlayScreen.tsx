@@ -2,16 +2,25 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   LayoutGrid,
   Lightbulb,
+  Sparkles,
   Timer,
   Trophy,
   Volume2,
   VolumeX,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
+import { InteractiveDualChoiceCard } from '../components/InteractiveDualChoiceCard';
+import {
+  FillBlankSentenceCard,
+  FillBlankWordChipsPanel,
+} from '../components/InteractiveFillBlankCard';
+import { InteractiveMatchingCard } from '../components/InteractiveMatchingCard';
 import { MathRichText } from '../components/MathRichText';
 import { MatchingTableCard, parseMatchingPairQuestion } from '../components/MatchingTableCard';
 import { PolynomialGraphCard } from '../components/PolynomialGraphCard';
@@ -23,6 +32,7 @@ import {
   isTapFillQuestion,
 } from '../components/TapToFillQuizCard';
 import { quizAudioPlayer } from '../services/audioPlayer';
+import { buildInteractiveChapterQuestions } from '../utils/interactiveQuestionParser';
 import { computeQuizResponsiveMetrics } from '../utils/quizResponsive';
 import type { QuizChapter, QuizQuestion, QuizSubject } from '../types/models';
 
@@ -31,14 +41,21 @@ const POSITIONAL_TAIL_OPTION_REGEX =
   /(આપેલ\s*(તમામ|બંને|બધા|પૈકી\s*કોઈ\s*નહીં)|ઉપરના\s*(તમામ|બધા|બંને)|(?:^|\s)(?:A|a|B|b)\s*(?:અને|,)\s*(?:B|b|C|c)|માત્ર\s*(?:A|B|C)|એક\s*પણ\s*નહીં|એકપણ\s*નહીં|ત્રણેયમાંથી\s*એક\s*પણ\s*નહીં|Both\s*\(?[A-D]\)?|All\s+of\s+the\s+above|None\s+of\s+the\s+above|Neither\s+True\s+nor\s+False)/i;
 
 function shuffleQuestionOptions(question: QuizQuestion): QuizQuestion {
-  if (isTapFillQuestion(question)) return question;
+  if (
+    isTapFillQuestion(question) ||
+    question.questionMode === 'matching' ||
+    question.questionMode === 'dual_choice' ||
+    question.questionMode === 'fill_blank' ||
+    question.questionMode === 'true_false'
+  ) {
+    return question;
+  }
   const rawOptions = question.options;
   if (rawOptions.length <= 1) return question;
   if (
-    question.questionMode === 'true_false' ||
-    (rawOptions.length === 2 &&
-      rawOptions[0].toLowerCase() === 'true' &&
-      rawOptions[1].toLowerCase() === 'false')
+    rawOptions.length === 2 &&
+    rawOptions[0].toLowerCase() === 'true' &&
+    rawOptions[1].toLowerCase() === 'false'
   ) {
     return question;
   }
@@ -127,10 +144,17 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
+  const [earnedMarksByQuestion, setEarnedMarksByQuestion] = useState<Record<number, number>>({});
   const [tapFillSelections, setTapFillSelections] = useState<Record<number, Array<string | null>>>(
     {}
   );
+  const [matchingSelections, setMatchingSelections] = useState<
+    Record<number, Array<number | null>>
+  >({});
+  const [dualSelections, setDualSelections] = useState<Record<number, Array<number | null>>>({});
   const [activeBlankByQuestion, setActiveBlankByQuestion] = useState<Record<number, number>>({});
+  const [isFillBlankDropHovered, setIsFillBlankDropHovered] = useState(false);
+  const [hoveredTapBlankIndex, setHoveredTapBlankIndex] = useState<number | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -154,17 +178,27 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     setShuffleSeed((prev) => prev + 1);
     setCurrentIndex(0);
     setSelectedAnswers({});
+    setEarnedMarksByQuestion({});
     setTapFillSelections({});
+    setMatchingSelections({});
+    setDualSelections({});
     setActiveBlankByQuestion({});
+    setIsFillBlankDropHovered(false);
+    setHoveredTapBlankIndex(null);
     setElapsedSeconds(0);
     setIsFinished(false);
     setShowNavigatorDialog(false);
   }, [chapter.id, chapter.questions]);
 
   const questions = useMemo(
-    () => chapter.questions.map((q) => shuffleQuestionOptions(q)),
+    () => buildInteractiveChapterQuestions(chapter).map((q) => shuffleQuestionOptions(q)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chapter.id, chapter.questions, shuffleSeed]
+  );
+
+  const totalPossibleMarks = useMemo(
+    () => questions.reduce((sum, q) => sum + (q.marksWeight ?? 1), 0),
+    [questions]
   );
 
   useEffect(() => {
@@ -182,6 +216,8 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   }, [isFinished, chapter.id, chapter.questions]);
 
   useEffect(() => {
+    setIsFillBlankDropHovered(false);
+    setHoveredTapBlankIndex(null);
     portraitScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     splitLeftScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     splitRightScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
@@ -189,16 +225,27 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
 
   const { liveCorrectCount, liveWrongCount } = useMemo(() => {
     const entries = Object.entries(selectedAnswers);
-    let correct = 0;
+    let earnedTotal = 0;
+    let wrongTotal = 0;
     for (const [qIdxStr, ansIdx] of entries) {
-      const q = questions[Number(qIdxStr)];
-      if (q && q.correctIndex === ansIdx) correct++;
+      const idx = Number(qIdxStr);
+      const q = questions[idx];
+      if (!q) continue;
+      const weight = q.marksWeight ?? 1;
+      const earned =
+        earnedMarksByQuestion[idx] !== undefined
+          ? earnedMarksByQuestion[idx]
+          : q.correctIndex === ansIdx
+            ? weight
+            : 0;
+      earnedTotal += earned;
+      wrongTotal += Math.max(0, weight - earned);
     }
     return {
-      liveCorrectCount: correct,
-      liveWrongCount: entries.length - correct,
+      liveCorrectCount: earnedTotal,
+      liveWrongCount: wrongTotal,
     };
-  }, [selectedAnswers, questions]);
+  }, [selectedAnswers, earnedMarksByQuestion, questions]);
 
   const formattedTime = useMemo(() => {
     const mins = Math.floor(elapsedSeconds / 60);
@@ -206,20 +253,107 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }, [elapsedSeconds]);
 
-  const handleSelectOption = (idx: number) => {
-    const question = questions[currentIndex];
-    if (!question || selectedAnswers[currentIndex] !== undefined) return;
+  const consumeFreeMockOnce = () => {
     if (chapter.isMockTest && !hasFolderAccess && !hasConsumedFreeMockRef.current) {
       hasConsumedFreeMockRef.current = true;
       onConsumeFreeMockTest?.();
     }
+  };
+
+  const handleSelectOption = (idx: number) => {
+    const question = questions[currentIndex];
+    if (!question || selectedAnswers[currentIndex] !== undefined) return;
+    consumeFreeMockOnce();
     const isCorrect = idx === question.correctIndex;
+    const weight = question.marksWeight ?? 1;
     setSelectedAnswers((prev) => ({ ...prev, [currentIndex]: idx }));
+    setEarnedMarksByQuestion((prev) => ({
+      ...prev,
+      [currentIndex]: isCorrect ? weight : 0,
+    }));
     if (!isMuted) {
       if (isCorrect) {
         quizAudioPlayer.playCorrectChime();
       } else {
         quizAudioPlayer.playWrongSiren();
+      }
+    }
+  };
+
+  const getMatchingRow = (qIdx: number, pairCount: number): Array<number | null> => {
+    const existing = matchingSelections[qIdx];
+    if (existing && existing.length === pairCount) return existing;
+    return Array.from({ length: pairCount }, () => null);
+  };
+
+  const handleChangeMatching = (nextMapping: Array<number | null>) => {
+    if (selectedAnswers[currentIndex] !== undefined) return;
+    setMatchingSelections((prev) => ({ ...prev, [currentIndex]: nextMapping }));
+  };
+
+  const handleSubmitMatching = () => {
+    const q = questions[currentIndex];
+    const spec = q?.matchingSpec;
+    if (!q || !spec || selectedAnswers[currentIndex] !== undefined) return;
+    const row = getMatchingRow(currentIndex, spec.colA.length);
+    if (row.some((v) => v === null)) return;
+
+    consumeFreeMockOnce();
+    const correctPairs = spec.correctMapping.reduce(
+      (acc, expectedB, aIdx) => (row[aIdx] === expectedB ? acc + 1 : acc),
+      0
+    );
+    const allRight = correctPairs === spec.colA.length;
+    setSelectedAnswers((prev) => ({
+      ...prev,
+      [currentIndex]: allRight ? q.correctIndex : -1,
+    }));
+    setEarnedMarksByQuestion((prev) => ({
+      ...prev,
+      [currentIndex]: correctPairs,
+    }));
+    if (!isMuted) {
+      if (allRight) {
+        quizAudioPlayer.playCorrectChime();
+      } else {
+        quizAudioPlayer.playWrongSiren();
+      }
+    }
+  };
+
+  const getDualRow = (qIdx: number, partCount: number): Array<number | null> => {
+    const existing = dualSelections[qIdx];
+    if (existing && existing.length === partCount) return existing;
+    return Array.from({ length: partCount }, () => null);
+  };
+
+  const handleSelectDualPart = (partIdx: number, optionIdx: number) => {
+    const q = questions[currentIndex];
+    const spec = q?.dualChoiceSpec;
+    if (!q || !spec || selectedAnswers[currentIndex] !== undefined) return;
+    const row = [...getDualRow(currentIndex, spec.parts.length)];
+    row[partIdx] = optionIdx;
+    setDualSelections((prev) => ({ ...prev, [currentIndex]: row }));
+
+    // Once BOTH words are selected, check automatically so student can move forward cleanly
+    if (row.every((v) => v !== null)) {
+      consumeFreeMockOnce();
+      const allRight = spec.parts.every((part, idx) => row[idx] === part.correctIndex);
+      const weight = q.marksWeight ?? 1;
+      setSelectedAnswers((prev) => ({
+        ...prev,
+        [currentIndex]: allRight ? q.correctIndex : -1,
+      }));
+      setEarnedMarksByQuestion((prev) => ({
+        ...prev,
+        [currentIndex]: allRight ? weight : 0,
+      }));
+      if (!isMuted) {
+        if (allRight) {
+          quizAudioPlayer.playCorrectChime();
+        } else {
+          quizAudioPlayer.playWrongSiren();
+        }
       }
     }
   };
@@ -253,7 +387,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     setActiveBlankByQuestion((prev) => ({ ...prev, [currentIndex]: blankIdx }));
   };
 
-  const handlePickWordFromBank = (word: string) => {
+  const handlePickWordFromBank = (word: string, explicitTargetIdx?: number) => {
     const q = questions[currentIndex];
     if (!q || q.questionMode !== 'tap_fill_bank' || selectedAnswers[currentIndex] !== undefined) {
       return;
@@ -261,13 +395,16 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     const total = q.blanks?.length ?? 0;
     const row = [...getTapFillRow(currentIndex, total)];
     const existingIdx = row.findIndex((item) => item === word);
-    if (existingIdx !== -1) {
+    if (existingIdx !== -1 && explicitTargetIdx === undefined) {
       row[existingIdx] = null;
       setTapFillSelections((prev) => ({ ...prev, [currentIndex]: row }));
       setActiveBlankByQuestion((prev) => ({ ...prev, [currentIndex]: existingIdx }));
       return;
     }
-    const targetIdx = activeBlankByQuestion[currentIndex] ?? 0;
+    if (existingIdx !== -1) {
+      row[existingIdx] = null;
+    }
+    const targetIdx = explicitTargetIdx ?? activeBlankByQuestion[currentIndex] ?? 0;
     row[targetIdx] = word;
     setTapFillSelections((prev) => ({ ...prev, [currentIndex]: row }));
     setActiveBlankByQuestion((prev) => ({
@@ -313,15 +450,17 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     const row = getTapFillRow(currentIndex, expected.length);
     if (row.some((v) => !v)) return;
 
-    if (chapter.isMockTest && !hasFolderAccess && !hasConsumedFreeMockRef.current) {
-      hasConsumedFreeMockRef.current = true;
-      onConsumeFreeMockTest?.();
-    }
+    consumeFreeMockOnce();
 
     const isAllCorrect = expected.every((exp, idx) => isBlankAnswerCorrect(row[idx], exp));
+    const weight = q.marksWeight ?? 1;
     setSelectedAnswers((prev) => ({
       ...prev,
       [currentIndex]: isAllCorrect ? q.correctIndex : -1,
+    }));
+    setEarnedMarksByQuestion((prev) => ({
+      ...prev,
+      [currentIndex]: isAllCorrect ? weight : 0,
     }));
     if (!isMuted) {
       if (isAllCorrect) {
@@ -332,16 +471,23 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     }
   };
 
+  const computeTotalEarnedMarks = () => {
+    return questions.reduce((sum, q, i) => {
+      if (earnedMarksByQuestion[i] !== undefined) {
+        return sum + earnedMarksByQuestion[i];
+      }
+      return selectedAnswers[i] === q.correctIndex ? sum + (q.marksWeight ?? 1) : sum;
+    }, 0);
+  };
+
   const handleNextOrFinish = () => {
     quizAudioPlayer.stopCurrent();
     if (currentIndex < questions.length - 1) {
       setCurrentIndex((prev) => prev + 1);
     } else {
-      const correctCount = questions.reduce((count, q, i) => {
-        return selectedAnswers[i] === q.correctIndex ? count + 1 : count;
-      }, 0);
+      const earned = computeTotalEarnedMarks();
       setIsFinished(true);
-      onQuizCompleted(correctCount, questions.length, elapsedSeconds);
+      onQuizCompleted(earned, totalPossibleMarks, elapsedSeconds);
     }
   };
 
@@ -352,8 +498,13 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     }
     setShuffleSeed((prev) => prev + 1);
     setSelectedAnswers({});
+    setEarnedMarksByQuestion({});
     setTapFillSelections({});
+    setMatchingSelections({});
+    setDualSelections({});
     setActiveBlankByQuestion({});
+    setIsFillBlankDropHovered(false);
+    setHoveredTapBlankIndex(null);
     setCurrentIndex(0);
     setElapsedSeconds(0);
     setIsFinished(false);
@@ -363,6 +514,15 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     if (isFinished || showNavigatorDialog || questions.length === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const q = questions[currentIndex];
+      if (
+        !q ||
+        q.questionMode === 'matching' ||
+        q.questionMode === 'dual_choice' ||
+        isTapFillQuestion(q)
+      ) {
+        return;
+      }
       const lower = e.key.toLowerCase();
       const idxMap: Record<string, number> = {
         '1': 0,
@@ -376,8 +536,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
       };
       const optIdx = idxMap[lower];
       if (optIdx !== undefined) {
-        const q = questions[currentIndex];
-        if (q && selectedAnswers[currentIndex] === undefined && optIdx < q.options.length) {
+        if (selectedAnswers[currentIndex] === undefined && optIdx < q.options.length) {
           e.preventDefault();
           handleSelectOption(optIdx);
         }
@@ -440,13 +599,41 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   }
 
   const question = activeQuestion;
+  const isInteractiveMatching =
+    question.questionMode === 'matching' && Boolean(question.matchingSpec);
+  const isDualChoice =
+    question.questionMode === 'dual_choice' && Boolean(question.dualChoiceSpec);
+  const isInteractiveFillBlank = question.questionMode === 'fill_blank';
+  const isTrueFalse = question.questionMode === 'true_false';
+  const isShortAnswer = question.questionMode === 'short_answer';
+  // A/B/C/D circular badges ONLY for genuine 4-option MCQs!
+  const showMcqLetterBadges =
+    !isTapFill &&
+    !isInteractiveMatching &&
+    !isDualChoice &&
+    !isInteractiveFillBlank &&
+    !isTrueFalse &&
+    !isShortAnswer &&
+    question.options.length === 4;
+
   const currentTapSelections = isTapFill
     ? getTapFillRow(currentIndex, question.blanks?.length ?? 0)
     : [];
+  const currentMatchingSelections =
+    isInteractiveMatching && question.matchingSpec
+      ? getMatchingRow(currentIndex, question.matchingSpec.colA.length)
+      : [];
+  const currentDualSelections =
+    isDualChoice && question.dualChoiceSpec
+      ? getDualRow(currentIndex, question.dualChoiceSpec.parts.length)
+      : [];
   const currentActiveBlank = activeBlankByQuestion[currentIndex] ?? 0;
   const chosenOption = selectedAnswers[currentIndex];
   const isAnswered = chosenOption !== undefined;
   const isUserCorrect = chosenOption === question.correctIndex;
+  const questionWeight = question.marksWeight ?? 1;
+  const earnedMarks =
+    earnedMarksByQuestion[currentIndex] ?? (isUserCorrect ? questionWeight : 0);
   const progressPercent = Math.round(((currentIndex + 1) * 100) / questions.length);
 
   const actionButtonsBar = (inSplitPane: boolean) => (
@@ -521,17 +708,61 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
         </div>
       )}
 
-      {isTapFill ? (
+      {isInteractiveMatching && question.matchingSpec ? (
+        <InteractiveMatchingCard
+          spec={question.matchingSpec}
+          userMapping={currentMatchingSelections}
+          isSubmitted={isAnswered}
+          plainText={isEnglishPlain}
+          headerFontPx={metrics.questionFontPx}
+          cellFontPx={metrics.subTextFontPx}
+          onChangeMapping={handleChangeMatching}
+          onSubmitMatch={handleSubmitMatching}
+        />
+      ) : isTapFill ? (
         <TapToFillParagraphCard
           question={question}
           selections={currentTapSelections}
           activeBlankIndex={currentActiveBlank}
+          hoveredDropBlankIndex={hoveredTapBlankIndex}
           isSubmitted={isAnswered}
           isLargeScreen={isLargeScreen}
           questionFontPx={metrics.questionFontPx}
           dialogueFontPx={metrics.subTextFontPx}
           onSelectBlankSlot={handleSelectBlankSlot}
         />
+      ) : isInteractiveFillBlank ? (
+        <FillBlankSentenceCard
+          question={question}
+          chosenIndex={chosenOption}
+          isHoveredDrop={isFillBlankDropHovered}
+          plainText={isEnglishPlain}
+          questionFontPx={metrics.questionFontPx}
+          questionLineHeight={metrics.questionLineHeight}
+        />
+      ) : isDualChoice && question.dualChoiceSpec ? (
+        <div className="space-y-2">
+          <div
+            style={{
+              fontSize: `${metrics.questionFontPx}px`,
+              lineHeight: metrics.questionLineHeight,
+            }}
+            className="font-bold text-[#0F172A] dark:text-[#F8FAFC] quiz-readable-text"
+          >
+            {question.dualChoiceSpec.header}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            {question.dualChoiceSpec.parts.map((part, pIdx) => (
+              <span
+                key={`${part.promptWord}_${pIdx}`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1E3A5F]/75 border border-[#BFDBFE] dark:border-[#3B82F6]/40 px-3 py-1 text-sm sm:text-base font-extrabold text-[#1E3A8A] dark:text-[#DBEAFE]"
+              >
+                <span className="text-xs opacity-75">({pIdx + 1})</span>
+                <span>{part.promptWord}</span>
+              </span>
+            ))}
+          </div>
+        </div>
       ) : parsedMatching ? (
         <MatchingTableCard
           parsed={parsedMatching}
@@ -564,8 +795,8 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
 
   const optionsAndExplanationNode = (
     <div style={{ gap: `${metrics.sectionGapPx}px` }} className="flex flex-col min-w-0">
-      {/* Options or Tap-to-Fill Interactive Panel */}
-      {isTapFill ? (
+      {/* Mode 1: Interactive Matching already renders inside questionCardNode */}
+      {isInteractiveMatching ? null : isTapFill ? (
         <TapToFillControlsPanel
           question={question}
           selections={currentTapSelections}
@@ -578,37 +809,55 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
           onSelectBlankSlot={handleSelectBlankSlot}
           onPickWordFromBank={handlePickWordFromBank}
           onPickPerBlankOption={handlePickPerBlankOption}
+          onHoverDropBlankChange={setHoveredTapBlankIndex}
           onResetBlanks={handleResetBlanks}
           onSubmitBlanks={handleSubmitBlanks}
         />
-      ) : (
+      ) : isInteractiveFillBlank ? (
+        <FillBlankWordChipsPanel
+          question={question}
+          chosenIndex={chosenOption}
+          plainText={isEnglishPlain}
+          optionFontPx={metrics.optionFontPx}
+          optionMinHeightPx={metrics.optionMinHeightPx}
+          onSelectWord={handleSelectOption}
+          onHoverDropZoneChange={setIsFillBlankDropHovered}
+        />
+      ) : isDualChoice && question.dualChoiceSpec ? (
+        <InteractiveDualChoiceCard
+          spec={question.dualChoiceSpec}
+          selections={currentDualSelections}
+          isSubmitted={isAnswered}
+          optionFontPx={metrics.optionFontPx}
+          optionMinHeightPx={metrics.optionMinHeightPx}
+          onSelectPartOption={handleSelectDualPart}
+        />
+      ) : isTrueFalse ? (
         <div
-          data-testid="quiz_options_container"
-          style={{ gap: `${metrics.optionGapPx}px` }}
-          className={metrics.useTwoColOptions ? 'grid grid-cols-2' : 'flex flex-col'}
+          data-testid="quiz_true_false_container"
+          className="grid grid-cols-2 gap-3"
         >
           {question.options.map((optionText, idx) => {
             const isSelected = chosenOption === idx;
             const isCorrect = idx === question.correctIndex;
+            const lower = optionText.trim().toLowerCase();
+            const isTrueOption =
+              lower === 'true' || lower.includes('ખર') || lower.includes('સત્ય') || lower.includes('सही');
 
-            let borderCls = 'border-[#CBD5E1] dark:border-[#334155]';
-            let bgCls = 'bg-white dark:bg-[#1E293B] hover:border-[#1E3A8A]/60';
-            let textCls = 'text-[#0F172A] dark:text-[#F8FAFC]';
-            let badgeCls = 'bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE]';
+            let cardCls = isTrueOption
+              ? 'bg-white dark:bg-[#1E293B] border-2 border-[#CBD5E1] dark:border-[#334155] hover:border-[#16A34A] hover:bg-[#F0FDF4] dark:hover:bg-[#14532D]/35 text-[#0F172A] dark:text-[#F8FAFC]'
+              : 'bg-white dark:bg-[#1E293B] border-2 border-[#CBD5E1] dark:border-[#334155] hover:border-[#DC2626] hover:bg-[#FEF2F2] dark:hover:bg-[#7F1D1D]/35 text-[#0F172A] dark:text-[#F8FAFC]';
 
             if (isAnswered) {
               if (isCorrect) {
-                borderCls = 'border-2 border-[#16A34A]';
-                bgCls = 'bg-[#DCFCE7] dark:bg-[#14532D]';
-                textCls = 'text-[#14532D] dark:text-[#DCFCE7] font-bold';
-                badgeCls = 'bg-[#16A34A] text-white';
+                cardCls =
+                  'bg-[#DCFCE7] dark:bg-[#14532D] border-2 border-[#16A34A] text-[#14532D] dark:text-[#DCFCE7] shadow-sm';
               } else if (isSelected) {
-                borderCls = 'border-2 border-[#DC2626]';
-                bgCls = 'bg-[#FEE2E2] dark:bg-[#7F1D1D]';
-                textCls = 'text-[#7F1D1D] dark:text-[#FEE2E2] font-bold';
-                badgeCls = 'bg-[#DC2626] text-white';
+                cardCls =
+                  'bg-[#FEE2E2] dark:bg-[#7F1D1D] border-2 border-[#DC2626] text-[#7F1D1D] dark:text-[#FEE2E2] shadow-sm';
               } else {
-                borderCls = 'border-[#E2E8F0] dark:border-[#334155] opacity-75';
+                cardCls =
+                  'bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] opacity-55';
               }
             }
 
@@ -620,44 +869,140 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                 disabled={isAnswered}
                 onClick={() => handleSelectOption(idx)}
                 style={{
-                  minHeight: `${metrics.optionMinHeightPx}px`,
-                  paddingLeft: `${metrics.optionPadXPx}px`,
-                  paddingRight: `${metrics.optionPadXPx}px`,
-                  paddingTop: `${metrics.optionPadYPx}px`,
-                  paddingBottom: `${metrics.optionPadYPx}px`,
+                  minHeight: `${Math.max(64, metrics.optionMinHeightPx)}px`,
+                  fontSize: `${Math.max(16, metrics.optionFontPx)}px`,
                 }}
-                className={`w-full min-w-0 text-left rounded-xl border ${borderCls} ${bgCls} flex items-center gap-2.5 sm:gap-3 transition-all active:scale-[0.99] shadow-2xs ${
+                className={`rounded-2xl px-4 py-3 font-extrabold flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] shadow-2xs ${cardCls} ${
                   !isAnswered ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >
                 <span
-                  style={{
-                    width: `${metrics.optionBadgeSizePx}px`,
-                    height: `${metrics.optionBadgeSizePx}px`,
-                    fontSize: `${metrics.optionBadgeFontPx}px`,
-                  }}
-                  className={`rounded-full flex items-center justify-center font-extrabold shrink-0 ${badgeCls}`}
+                  className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
+                    isAnswered && isCorrect
+                      ? 'bg-[#16A34A] text-white'
+                      : isAnswered && isSelected
+                        ? 'bg-[#DC2626] text-white'
+                        : isTrueOption
+                          ? 'bg-[#DCFCE7] dark:bg-[#14532D] text-[#15803D] dark:text-[#86EFAC]'
+                          : 'bg-[#FEE2E2] dark:bg-[#7F1D1D] text-[#DC2626] dark:text-[#FCA5A5]'
+                  }`}
                 >
-                  {OPTION_LABELS[idx] ?? idx + 1}
+                  {isTrueOption ? <Check className="h-5 w-5" /> : <X className="h-5 w-5" />}
                 </span>
-                <div
-                  style={{
-                    fontSize: `${metrics.optionFontPx}px`,
-                    lineHeight: metrics.optionLineHeight,
-                  }}
-                  className={`flex-1 min-w-0 font-semibold quiz-readable-text ${textCls}`}
-                >
-                  <MathRichText text={optionText} plainText={isEnglishPlain} />
-                </div>
-                {isAnswered && isCorrect && (
-                  <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0" />
-                )}
-                {isAnswered && isSelected && !isCorrect && (
-                  <XCircle className="h-5 w-5 text-[#DC2626] shrink-0" />
-                )}
+                <span>{optionText}</span>
               </button>
             );
           })}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {!showMcqLetterBadges && !isAnswered && (
+            <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-[#0F766E] dark:text-[#5EEAD4] px-0.5">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {isShortAnswer
+                  ? 'સાચો જવાબ પસંદ કરો:'
+                  : 'નીચેના વિકલ્પોમાંથી સાચો જવાબ ટૅપ કરો:'}
+              </span>
+            </div>
+          )}
+
+          <div
+            data-testid="quiz_options_container"
+            style={{ gap: `${metrics.optionGapPx}px` }}
+            className={
+              !showMcqLetterBadges &&
+              question.options.length === 3 &&
+              question.options.every((o) => o.trim().length <= 16)
+                ? 'grid grid-cols-1 min-[340px]:grid-cols-3'
+                : metrics.useTwoColOptions
+                  ? 'grid grid-cols-2'
+                  : 'flex flex-col'
+            }
+          >
+            {question.options.map((optionText, idx) => {
+              const isSelected = chosenOption === idx;
+              const isCorrect = idx === question.correctIndex;
+
+              let borderCls = 'border-[#CBD5E1] dark:border-[#334155]';
+              let bgCls = 'bg-white dark:bg-[#1E293B] hover:border-[#1E3A8A]/60';
+              let textCls = 'text-[#0F172A] dark:text-[#F8FAFC]';
+              let badgeCls = 'bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE]';
+
+              if (isAnswered) {
+                if (isCorrect) {
+                  borderCls = 'border-2 border-[#16A34A]';
+                  bgCls = 'bg-[#DCFCE7] dark:bg-[#14532D]';
+                  textCls = 'text-[#14532D] dark:text-[#DCFCE7] font-bold';
+                  badgeCls = 'bg-[#16A34A] text-white';
+                } else if (isSelected) {
+                  borderCls = 'border-2 border-[#DC2626]';
+                  bgCls = 'bg-[#FEE2E2] dark:bg-[#7F1D1D]';
+                  textCls = 'text-[#7F1D1D] dark:text-[#FEE2E2] font-bold';
+                  badgeCls = 'bg-[#DC2626] text-white';
+                } else {
+                  borderCls = 'border-[#E2E8F0] dark:border-[#334155] opacity-75';
+                }
+              }
+
+              const isCompactThreePill =
+                !showMcqLetterBadges &&
+                question.options.length === 3 &&
+                question.options.every((o) => o.trim().length <= 16);
+
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  data-testid={`quiz_option_${idx}`}
+                  disabled={isAnswered}
+                  onClick={() => handleSelectOption(idx)}
+                  style={{
+                    minHeight: `${metrics.optionMinHeightPx}px`,
+                    paddingLeft: `${metrics.optionPadXPx}px`,
+                    paddingRight: `${metrics.optionPadXPx}px`,
+                    paddingTop: `${metrics.optionPadYPx}px`,
+                    paddingBottom: `${metrics.optionPadYPx}px`,
+                  }}
+                  className={`w-full min-w-0 ${
+                    isCompactThreePill ? 'text-center justify-center' : 'text-left'
+                  } rounded-xl border ${borderCls} ${bgCls} flex items-center gap-2.5 sm:gap-3 transition-all active:scale-[0.99] shadow-2xs ${
+                    !isAnswered ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                >
+                  {showMcqLetterBadges && (
+                    <span
+                      style={{
+                        width: `${metrics.optionBadgeSizePx}px`,
+                        height: `${metrics.optionBadgeSizePx}px`,
+                        fontSize: `${metrics.optionBadgeFontPx}px`,
+                      }}
+                      className={`rounded-full flex items-center justify-center font-extrabold shrink-0 ${badgeCls}`}
+                    >
+                      {OPTION_LABELS[idx] ?? idx + 1}
+                    </span>
+                  )}
+                  <div
+                    style={{
+                      fontSize: `${metrics.optionFontPx}px`,
+                      lineHeight: metrics.optionLineHeight,
+                    }}
+                    className={`${
+                      isCompactThreePill ? '' : 'flex-1'
+                    } min-w-0 font-semibold quiz-readable-text ${textCls}`}
+                  >
+                    <MathRichText text={optionText} plainText={isEnglishPlain} />
+                  </div>
+                  {isAnswered && isCorrect && (
+                    <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0" />
+                  )}
+                  {isAnswered && isSelected && !isCorrect && (
+                    <XCircle className="h-5 w-5 text-[#DC2626] shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -687,36 +1032,53 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
               }`}
             >
               {isUserCorrect
-                ? 'સાચો જવાબ! (+1)'
-                : isTapFill
-                  ? 'કેટલીક ખાલી જગ્યા ખોટી છે! ઉપર સાચા જવાબ લીલા રંગમાં દર્શાવેલ છે.'
-                  : `ખોટો જવાબ! સાચો વિકલ્પ ${OPTION_LABELS[question.correctIndex] ?? ''} છે`}
+                ? `સાચો જવાબ! (+${earnedMarks})`
+                : isInteractiveMatching
+                  ? `તમારા ${earnedMarks} / ${questionWeight} જોડકાં સાચા છે! ઉપર દરેક જોડનો સાચો જવાબ લીલા રંગમાં છે.`
+                  : isDualChoice
+                    ? 'બંને શબ્દોના સાચા જવાબ ઉપર લીલા રંગમાં દર્શાવેલ છે.'
+                    : isTapFill
+                      ? 'કેટલીક ખાલી જગ્યા ખોટી છે! ઉપર સાચા જવાબ લીલા રંગમાં દર્શાવેલ છે.'
+                      : showMcqLetterBadges
+                        ? `ખોટો જવાબ! સાચો વિકલ્પ ${OPTION_LABELS[question.correctIndex] ?? ''} છે`
+                        : 'ખોટો જવાબ! સાચો જવાબ નીચે મુજબ છે:'}
             </h4>
           </div>
 
-          {!isUserCorrect && !isTapFill && chosenOption !== undefined && chosenOption !== null && (
-            <div
-              style={{
-                fontSize: `${Math.max(12.5, metrics.explanationFontPx - 0.5)}px`,
-                lineHeight: 1.6,
-              }}
-              className="rounded-lg bg-white/75 dark:bg-[#0F172A]/55 border border-[#DC2626]/25 px-2.5 py-2 space-y-1 text-[#0F172A] dark:text-[#F1F5F9]"
-            >
-              <div className="text-[#991B1B] dark:text-[#FCA5A5] font-semibold">
-                <span className="font-extrabold">
-                  ✕ તમારો વિકલ્પ ({OPTION_LABELS[chosenOption] ?? ''}) ખોટો કેમ?{' '}
-                </span>
-                ‘<MathRichText text={question.options[chosenOption] ?? ''} plainText={isEnglishPlain} />’ આ પ્રશ્નની શરત/નિયમ મુજબ બંધબેસતો નથી.
+          {!isUserCorrect &&
+            !isTapFill &&
+            !isInteractiveMatching &&
+            !isDualChoice &&
+            chosenOption !== undefined &&
+            chosenOption !== null && (
+              <div
+                style={{
+                  fontSize: `${Math.max(12.5, metrics.explanationFontPx - 0.5)}px`,
+                  lineHeight: 1.6,
+                }}
+                className="rounded-lg bg-white/75 dark:bg-[#0F172A]/55 border border-[#DC2626]/25 px-2.5 py-2 space-y-1 text-[#0F172A] dark:text-[#F1F5F9]"
+              >
+                <div className="text-[#991B1B] dark:text-[#FCA5A5] font-semibold">
+                  <span className="font-extrabold">
+                    {showMcqLetterBadges
+                      ? `✕ તમારો વિકલ્પ (${OPTION_LABELS[chosenOption] ?? ''}) ખોટો કેમ? `
+                      : '✕ તમારો પસંદ કરેલ જવાબ: '}
+                  </span>
+                  ‘<MathRichText text={question.options[chosenOption] ?? ''} plainText={isEnglishPlain} />’ આ પ્રશ્નની શરત/નિયમ મુજબ બંધબેસતો નથી.
+                </div>
+                <div className="text-[#166534] dark:text-[#86EFAC] font-bold">
+                  <span>
+                    {showMcqLetterBadges
+                      ? `✓ સાચો જવાબ (${OPTION_LABELS[question.correctIndex] ?? ''}): `
+                      : '✓ સાચો જવાબ: '}
+                  </span>
+                  <MathRichText
+                    text={question.options[question.correctIndex] ?? ''}
+                    plainText={isEnglishPlain}
+                  />
+                </div>
               </div>
-              <div className="text-[#166534] dark:text-[#86EFAC] font-bold">
-                <span>✓ સાચો જવાબ ({OPTION_LABELS[question.correctIndex] ?? ''}): </span>
-                <MathRichText
-                  text={question.options[question.correctIndex] ?? ''}
-                  plainText={isEnglishPlain}
-                />
-              </div>
-            </div>
-          )}
+            )}
 
           <p className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
             {isUserCorrect ? 'આ જવાબ કેમ સાચો છે? (સમજૂતી):' : 'સાચા જવાબની સમજૂતી:'}
@@ -903,7 +1265,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                 {actionButtonsBar(false)}
               </div>
             </div>
-          ) : useSplitQuizCockpit ? (
+          ) : useSplitQuizCockpit && !isInteractiveMatching ? (
             /* Layout Mode 2: Full-Screen Landscape / Tablet / Smart Board Side-by-Side Split Cockpit */
             <main
               style={{
@@ -945,7 +1307,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
               </div>
             </main>
           ) : (
-            /* Layout Mode 3: Full-Screen Mobile Portrait Stage + Pinned Bottom Action Bar */
+            /* Layout Mode 3: Full-Screen Mobile Portrait Stage (or Full-Width Matching Board) + Pinned Bottom Action Bar */
             <>
               <div
                 ref={portraitScrollRef}
@@ -959,7 +1321,9 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                     paddingBottom: `${metrics.containerPadYPx + 4}px`,
                     gap: `${metrics.sectionGapPx}px`,
                   }}
-                  className="min-h-full w-full max-w-[780px] mx-auto flex flex-col justify-between"
+                  className={`min-h-full w-full ${
+                    isInteractiveMatching ? 'max-w-[960px]' : 'max-w-[780px]'
+                  } mx-auto flex flex-col justify-between`}
                 >
                   <div
                     className={
@@ -992,12 +1356,9 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
             } mx-auto flex flex-col justify-center`}
           >
             {(() => {
-              const correctCount = questions.reduce(
-                (cnt, q, i) => (selectedAnswers[i] === q.correctIndex ? cnt + 1 : cnt),
-                0
-              );
+              const earnedScore = computeTotalEarnedMarks();
               const percent =
-                questions.length > 0 ? Math.floor((correctCount * 100) / questions.length) : 0;
+                totalPossibleMarks > 0 ? Math.floor((earnedScore * 100) / totalPossibleMarks) : 0;
               const headline =
                 percent >= 80
                   ? 'શાનદાર પ્રદર્શન!'
@@ -1027,7 +1388,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                       {headline}
                     </h2>
                     <p className="text-lg sm:text-xl font-extrabold text-[#1E3A8A] dark:text-white tabular-nums">
-                      {correctCount} / {questions.length} સાચા જવાબ ({percent}%)
+                      {earnedScore} / {totalPossibleMarks} {totalPossibleMarks !== questions.length ? 'ગુણ' : 'સાચા જવાબ'} ({percent}%)
                     </p>
                     <p className="text-xs sm:text-sm font-semibold text-[#1E3A8A]/80 dark:text-[#DBEAFE]/80 tabular-nums">
                       લાગેલો સમય: {elapsedSeconds} સેકન્ડ
