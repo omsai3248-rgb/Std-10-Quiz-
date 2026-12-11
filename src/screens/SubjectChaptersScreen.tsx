@@ -141,7 +141,8 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
       ? 'max-w-[1480px] px-3 sm:px-6'
       : 'max-w-[720px] px-3 sm:px-4';
   const isTstPractice = isTstPracticeSubjectId(subject.id);
-  const isMockUnlocked = hasQuizAccess || !hasUsedFreeMock;
+  const isSanskrit = subject.id === 'sanskrit';
+  const isMockUnlocked = isSanskrit ? hasQuizAccess : hasQuizAccess || !hasUsedFreeMock;
   const isGujarati = subject.id === 'gujarati';
   const isHindi = subject.id === 'hindi';
   const isEnglish = subject.id === 'english';
@@ -288,25 +289,29 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                             ? 'વિભાગ C (29–45)'
                             : isEnglish
                               ? 'Section A, C & D'
-                              : 'પ્રશ્ન 1 થી 24'}
+                              : isSanskrit
+                                ? 'વિભાગ A થી E'
+                                : 'પ્રશ્ન 1 થી 24'}
                     </span>
                   </span>
                   <span
                     className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                      hasQuizAccess || !hasUsedFreeMock
+                      isMockUnlocked
                         ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
                         : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#451A03] dark:text-[#FDE68A]'
                     }`}
                   >
                     {hasQuizAccess
                       ? 'અનલિમિટેડ'
-                      : !hasUsedFreeMock
-                        ? isTstPractice
-                          ? '1 ફ્રી ડેમો'
-                          : '1 ફ્રી'
-                        : isTstPractice
-                          ? `લૉક • ₹${PRICE_TST_QUIZ_BUNDLE}`
-                          : 'લૉક'}
+                      : isSanskrit
+                        ? `લૉક • ₹${PRICE_SINGLE_SUBJECT}`
+                        : !hasUsedFreeMock
+                          ? isTstPractice
+                            ? '1 ફ્રી ડેમો'
+                            : '1 ફ્રી'
+                          : isTstPractice
+                            ? `લૉક • ₹${PRICE_TST_QUIZ_BUNDLE}`
+                            : 'લૉક'}
                   </span>
                 </div>
               </div>

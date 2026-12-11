@@ -862,7 +862,8 @@ const AppContent: React.FC = () => {
       r === 'subject_social_science' ||
       r === 'subject_english' ||
       r === 'subject_gujarati' ||
-      r === 'subject_hindi';
+      r === 'subject_hindi' ||
+      r === 'subject_sanskrit';
 
     const routeIncomingDeepLink = (payload: AdminDeepLinkPayload) => {
       if (isPublicPushRoute(payload.targetRoute)) {
@@ -1207,15 +1208,17 @@ const AppContent: React.FC = () => {
   }, [activeMockChapter?.subjectId, loadedSubjects, route]);
 
   const effectiveUnlockedSubjects = useMemo(() => {
-    if (student) {
-      const set = new Set<string>(student.unlockedSubjects ?? []);
-      if (student.hasQuizAccess) {
-        set.add('all');
-        ALL_SUBJECT_IDS.forEach((s) => set.add(s));
-      }
-      return Array.from(set);
+    const base = student ? (student.unlockedSubjects ?? []) : localUnlockedSubjects;
+    const set = new Set<string>(base);
+    if (
+      Boolean(student?.hasQuizAccess) ||
+      set.has('all') ||
+      CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => set.has(s))
+    ) {
+      set.add('all');
+      ALL_SUBJECT_IDS.forEach((s) => set.add(s));
     }
-    return localUnlockedSubjects;
+    return Array.from(set);
   }, [localUnlockedSubjects, student]);
 
   const effectiveFreeMockUsedSubjects = useMemo(
@@ -2149,7 +2152,8 @@ const AppContent: React.FC = () => {
         target === 'subject_social_science' ||
         target === 'subject_english' ||
         target === 'subject_gujarati' ||
-        target === 'subject_hindi'
+        target === 'subject_hindi' ||
+        target === 'subject_sanskrit'
       ) {
         const subjectId: SubjectId =
           target === 'subject_maths'
@@ -2162,7 +2166,9 @@ const AppContent: React.FC = () => {
                   ? 'gujarati'
                   : target === 'subject_hindi'
                     ? 'hindi'
-                    : 'social_science';
+                    : target === 'subject_sanskrit'
+                      ? 'sanskrit'
+                      : 'social_science';
         if (isStudentLoggedIn) {
           setRoute({ name: 'subject', subjectId });
         } else {

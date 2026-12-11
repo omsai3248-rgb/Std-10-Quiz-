@@ -85,6 +85,12 @@ const SUBJECT_FOLDER_STYLE: Record<
     end: '#C2410C',
     icon: <ScrollText className="h-4.5 w-4.5" />,
   },
+  sanskrit: {
+    tab: '#7C2D12',
+    start: '#EA580C',
+    end: '#9A3412',
+    icon: <BookOpen className="h-4.5 w-4.5" />,
+  },
 };
 
 interface UseCodeScreenProps {

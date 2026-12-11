@@ -76,6 +76,7 @@ const SUBJECT_LIST = [
   'english',
   'gujarati',
   'hindi',
+  'sanskrit',
 ] as const;
 
 const DirectMobileCodeCard: React.FC<{

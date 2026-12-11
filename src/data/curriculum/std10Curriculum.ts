@@ -79,6 +79,16 @@ export const std10SubjectMetas: SubjectMeta[] = [
     chapterCount: 11,
     questionCount: 158,
   },
+  {
+    id: 'sanskrit',
+    title: 'સંસ્કૃત',
+    englishSubtitle: 'Sanskrit (17 • દ્વિતીય ભાષા) • ધોરણ ૧૦',
+    description: 'વિભાગ A થી E : ગદ્ય-પદ્ય MCQ, નાટ્ય-સાહિત્ય જોડકાં, સંપૂર્ણ વ્યાકરણ, કથાનકક્રમ અને ગદ્યશુદ્ધિ',
+    imageUrl: '/images/img_subject_sanskrit.jpg',
+    accentHex: '#7C2D12',
+    chapterCount: 20,
+    questionCount: 335,
+  },
 ];
 
 const subjectCache = new Map<QuizSubjectId, QuizSubject>();
@@ -109,6 +119,10 @@ async function loadChaptersForSubject(subjectId: SubjectId): Promise<QuizChapter
     case 'hindi': {
       const mod = await import('./hindiChapters');
       return mod.hindiChapters;
+    }
+    case 'sanskrit': {
+      const mod = await import('./sanskritChapters');
+      return mod.sanskritChapters;
     }
   }
 }

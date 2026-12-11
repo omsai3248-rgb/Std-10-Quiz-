@@ -141,6 +141,20 @@ function getCustomSectionInstruction(
         return `લેખન વિભાગ : નીચે આપેલા લેખન વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
     }
   }
+  if (subjectId === 'sanskrit') {
+    switch (sectionId) {
+      case 'A':
+        return `વિભાગ – A (गद्यविभागः) : નીચે આપેલા ગદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'B':
+        return `વિભાગ – B (पद्यविभागः) : નીચે આપેલા પદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'C':
+        return `વિભાગ – C (नाट्यविभागः) : નીચે આપેલા નાટ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+      case 'D':
+        return `વિભાગ – D (व्याकरणविभागः) : નીચે આપેલા વ્યાકરણના પ્રશ્નોના માગ્યા મુજબ ઉત્તર લખો. (દરેકનો 1 ગુણ • કુલ ${sectionMarks} ગુણ)`;
+      case 'E':
+        return `વિભાગ – E (संयुक्तविभागः) : કથાનકક્રમ, અપઠિત ગદ્ય, કર્તા-કૃતિ, ગદ્યશુદ્ધિ અને અર્થવિસ્તાર. (કુલ ${sectionMarks} ગુણ)`;
+    }
+  }
   if (subjectId === 'tst_paper_1') {
     switch (sectionId) {
       case 'A':
@@ -288,6 +302,7 @@ export function resolvePaperLayout(
       const subGroupHeading =
         blueprint.subjectId === 'gujarati' ||
         blueprint.subjectId === 'english' ||
+        blueprint.subjectId === 'sanskrit' ||
         blueprint.subjectId === 'tst_paper_1' ||
         blueprint.subjectId === 'tst_paper_2'
           ? item.subGroupHeading ??
@@ -2052,11 +2067,13 @@ export async function generatePaperPdfDocument(
           ? 'Std10_Gujarati_001'
           : blueprint.subjectId === 'english'
             ? 'Std10_English_SL_16'
-            : blueprint.subjectId === 'tst_paper_1'
-              ? 'Std9_TST_Paper1'
-              : blueprint.subjectId === 'tst_paper_2'
-                ? 'Std9_TST_Paper2'
-                : 'Std10_SocialScience_10';
+            : blueprint.subjectId === 'sanskrit'
+              ? 'Std10_Sanskrit_17'
+              : blueprint.subjectId === 'tst_paper_1'
+                ? 'Std9_TST_Paper1'
+                : blueprint.subjectId === 'tst_paper_2'
+                  ? 'Std9_TST_Paper2'
+                  : 'Std10_SocialScience_10';
   const marksSlug = `${plan.totalMarks}M`;
   const ansSlug = includeAnswers ? '_WithAnswers' : '';
   const examSlug = sanitizeFileName(metadata.examName || 'Paper');

@@ -1480,12 +1480,384 @@ export const TST_PAPER_2_BLUEPRINT: PaperBlueprint = {
   ],
 };
 
+// ============================================================================
+// 6. સંસ્કૃત (17) — સત્તાવાર GSEB બ્લુપ્રિન્ટ (પ્રશ્ન 1 થી 61 • 80 ગુણ)
+// ============================================================================
+const SANSKRIT_GRAMMAR_SLOTS: Array<{
+  num: number;
+  poolId: string;
+  format: PaperSlotSpec['format'];
+  heading: string;
+  topicHint: string;
+}> = [
+  {
+    num: 38,
+    poolId: 'skt_38',
+    format: 'fill_blank',
+    heading: 'અધોદત્તસ્ય શબ્દસ્ય સમાનાર્થકં શબ્દં વિકલ્પેભ્યઃ ચિત્વા લિખત। (પ્રશ્ન 38) [1 ગુણ]',
+    topicHint: 'સમાનાર્થી શબ્દ',
+  },
+  {
+    num: 39,
+    poolId: 'skt_39',
+    format: 'fill_blank',
+    heading: 'અધોદત્તસ્ય શબ્દસ્ય વિરુદ્ધાર્થકં શબ્દં વિકલ્પેભ્યઃ ચિત્વા લિખત। (પ્રશ્ન 39) [1 ગુણ]',
+    topicHint: 'વિરુદ્ધાર્થી શબ્દ',
+  },
+  {
+    num: 40,
+    poolId: 'skt_40',
+    format: 'fill_blank',
+    heading: 'અધોદત્તેભ્યઃ ક્રિયાપદેભ્યઃ વર્તમાનકાલસ્ય રૂપં ચિત્વા લિખત। (પ્રશ્ન 40) [1 ગુણ]',
+    topicHint: 'વર્તમાનકાળ ક્રિયાપદ',
+  },
+  {
+    num: 41,
+    poolId: 'skt_41',
+    format: 'fill_blank',
+    heading: 'અધોદત્તેભ્યઃ ક્રિયાપદેભ્યઃ સામાન્ય ભવિષ્યકાલસ્ય રૂપં ચિત્વા લિખત। (પ્રશ્ન 41) [1 ગુણ]',
+    topicHint: 'સામાન્ય ભવિષ્યકાળ',
+  },
+  {
+    num: 42,
+    poolId: 'skt_42',
+    format: 'fill_blank',
+    heading: 'અધોદત્તેભ્યઃ ક્રિયાપદેભ્યઃ આજ્ઞાર્થ-અન્યપુરુષસ્ય રૂપં ચિત્વા લિખત। (પ્રશ્ન 42) [1 ગુણ]',
+    topicHint: 'આજ્ઞાર્થ અન્યપુરુષ',
+  },
+  {
+    num: 43,
+    poolId: 'skt_43',
+    format: 'fill_blank',
+    heading: 'અધોદત્તેભ્યઃ ક્રિયાપદેભ્યઃ વિધ્યર્થ-અન્યપુરુષસ્ય રૂપં ચિત્વા લિખત। (પ્રશ્ન 43) [1 ગુણ]',
+    topicHint: 'વિધ્યર્થ અન્યપુરુષ',
+  },
+  {
+    num: 44,
+    poolId: 'skt_44',
+    format: 'mcq',
+    heading: "અધોદત્તેભ્યઃ વાક્યેભ્યઃ 'સ્મ' પ્રયોગયુક્તં શુદ્ધં વાક્યં ચિત્વા લિખત। (પ્રશ્ન 44) [1 ગુણ]",
+    topicHint: "'સ્મ' પ્રયોગ",
+  },
+  {
+    num: 45,
+    poolId: 'skt_45',
+    format: 'fill_blank',
+    heading: 'નામરૂપ પરિચયઃ — વિભક્તિ-વચનાનુસારં રૂપં ચિત્વા લિખત (પુંલ્લિંગ / નપુંસકલિંગ)। (પ્રશ્ન 45) [1 ગુણ]',
+    topicHint: 'નામરૂપ (પું./નપું.)',
+  },
+  {
+    num: 46,
+    poolId: 'skt_46',
+    format: 'fill_blank',
+    heading: 'નામરૂપ પરિચયઃ — વિભક્તિ-વચનાનુસારં રૂપં ચિત્વા લિખત (સ્ત્રીલિંગ)। (પ્રશ્ન 46) [1 ગુણ]',
+    topicHint: 'નામરૂપ (સ્ત્રીલિંગ)',
+  },
+  {
+    num: 47,
+    poolId: 'skt_47',
+    format: 'fill_blank',
+    heading: 'ઉપપદવિભક્તેઃ પ્રયોગં કૃત્વા રિક્તસ્થાનં પૂરયત। (પ્રશ્ન 47) [1 ગુણ]',
+    topicHint: 'ઉપપદવિભક્તિ',
+  },
+  {
+    num: 48,
+    poolId: 'skt_48',
+    format: 'fill_blank',
+    heading: 'પ્રકોષ્ઠાત્ યુક્તં સંખ્યાપદં ચિત્વા રિક્તસ્થાનં પૂરયત। (પ્રશ્ન 48) [1 ગુણ]',
+    topicHint: 'સંખ્યાપદ',
+  },
+  {
+    num: 49,
+    poolId: 'skt_49',
+    format: 'fill_blank',
+    heading: 'રેખાંકિતપદસ્ય કૃદન્તપ્રકારં વિકલ્પેભ્યઃ ચિત્વા લિખત। (પ્રશ્ન 49) [1 ગુણ]',
+    topicHint: 'કૃદંત પ્રકાર',
+  },
+  {
+    num: 50,
+    poolId: 'skt_50',
+    format: 'fill_blank',
+    heading: 'અધોદત્તસ્ય સન્ધિવિચ્છેદં દત્તેભ્યઃ વિકલ્પેભ્યઃ ચિત્વા લિખત। (પ્રશ્ન 50) [1 ગુણ]',
+    topicHint: 'સંધિવિચ્છેદ',
+  },
+  {
+    num: 51,
+    poolId: 'skt_51',
+    format: 'fill_blank',
+    heading: 'અધોદત્તસ્ય સન્ધિયુક્તં પદં દત્તેભ્યઃ વિકલ્પેભ્યઃ ચિત્વા લિખત। (પ્રશ્ન 51) [1 ગુણ]',
+    topicHint: 'સંધિયુક્ત પદ',
+  },
+  {
+    num: 52,
+    poolId: 'skt_52_53',
+    format: 'fill_blank',
+    heading: 'અધોદત્તયોઃ સામાસિકપદયોઃ સમાસપ્રકારૌ દત્તેભ્યઃ વિકલ્પેભ્યઃ ચિત્વા લિખત। (પ્રશ્ન 52 થી 53) [2 ગુણ]',
+    topicHint: 'સમાસ પ્રકાર 1',
+  },
+  {
+    num: 53,
+    poolId: 'skt_52_53',
+    format: 'fill_blank',
+    heading: '',
+    topicHint: 'સમાસ પ્રકાર 2',
+  },
+];
+
+export const SANSKRIT_BLUEPRINT: PaperBlueprint = {
+  subjectId: 'sanskrit',
+  subjectCode: '17',
+  subjectNameGu: 'સંસ્કૃત',
+  subjectShortGu: 'સંસ્કૃત',
+  standardLabel: 'ધોરણ - 10',
+  totalMarks: 80,
+  defaultTime: '3 કલાક',
+  generalInstructions: [
+    '1. આ પ્રશ્નપત્રમાં કુલ પાંચ વિભાગો (A, B, C, D અને E) અને 61 પ્રશ્નો છે. દરેક વિભાગના 16 ગુણ છે.',
+    '2. જમણી બાજુ દર્શાવેલા અંક વિભાગ તથા પ્રશ્નના કુલ ગુણ દર્શાવે છે.',
+    '3. નવો વિભાગ નવા પાનાથી લખવો અને પ્રશ્નોના ઉત્તર ક્રમશઃ લખવા.',
+    '4. સંસ્કૃત શબ્દો તથા વિસર્ગ-હલન્તનું શુદ્ધ અને સ્પષ્ટ લેખન કરવું.',
+  ],
+  sections: [
+    {
+      id: 'A',
+      title: 'વિભાગ – A : गद्य विभागः',
+      marksBadge: '[16]',
+      instruction: 'ગદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (પ્રશ્ન 1 થી 11)',
+      marksPerQuestion: 2,
+      customTabSubtitle: 'ગદ્ય (1–4 ગુણ)',
+      slots: [
+        ...makeSequentialSlots(
+          [1, 2],
+          'A',
+          'descriptive',
+          4,
+          () => 'skt_1_2',
+          'નીચે આપેલા ગદ્યખંડનો ગુજરાતી ભાષામાં અનુવાદ કરો. (2 માંથી કોઈપણ 1) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [3, 4, 5],
+          'A',
+          'mcq',
+          1,
+          () => 'skt_3_5',
+          'अधोदत्तानां संस्कृत-प्रश्नानाम् उत्तराणि विकल्पेभ्यः चित्वा संस्कृते लिखत। (3 માંથી કોઈપણ 2) [2 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [6, 7, 8],
+          'A',
+          'descriptive',
+          2,
+          () => 'skt_6_8',
+          'નીચે આપેલા પ્રશ્નોના ઉત્તર ગુજરાતી ભાષામાં લખો. (3 માંથી કોઈપણ 2) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [9, 10],
+          'A',
+          'descriptive',
+          2,
+          () => 'skt_9_10',
+          'નીચે આપેલા વિષય ઉપર ટૂંકનોંધ લખો. (2 માંથી કોઈપણ 1) [2 ગુણ]'
+        ),
+        {
+          slotKey: 'q11',
+          questionNumbers: [11],
+          label: 'પ્રશ્ન 11 (ગદ્યખંડ પ્રશ્નો)',
+          section: 'A',
+          subGroupHeading: 'નીચે આપેલો ગદ્યખંડ વાંચીને પ્રશ્નોના ઉત્તર સંસ્કૃત ભાષામાં લખો. [4 ગુણ]',
+          poolId: 'skt_11',
+          format: 'descriptive',
+          marks: 4,
+          topicHint: 'પાઠ્યપુસ્તક ગદ્યખંડ આધારિત 4 સંસ્કૃત પ્રશ્નો',
+        },
+      ],
+    },
+    {
+      id: 'B',
+      title: 'વિભાગ – B : पद्य विभागः',
+      marksBadge: '[16]',
+      instruction: 'પદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (પ્રશ્ન 12 થી 23)',
+      marksPerQuestion: 2,
+      customTabSubtitle: 'પદ્ય (1–4 ગુણ)',
+      slots: [
+        ...makeSequentialSlots(
+          [12, 13],
+          'B',
+          'descriptive',
+          4,
+          () => 'skt_12_13',
+          'નીચે આપેલા પદ્યખંડનો ગુજરાતી ભાષામાં અનુવાદ કરો. (2 માંથી કોઈપણ 1) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [14, 15, 16],
+          'B',
+          'mcq',
+          1,
+          () => 'skt_14_16',
+          'अधोदत्तानां संस्कृत-प्रश्नानाम् उत्तराणि विकल्पेभ्यः चित्वा संस्कृते लिखत। (3 માંથી કોઈપણ 2) [2 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [17, 18, 19, 20],
+          'B',
+          'descriptive',
+          2,
+          () => 'skt_17_20',
+          'નીચે આપેલા પ્રશ્નોના ઉત્તર ગુજરાતી ભાષામાં લખો. (4 માંથી કોઈપણ 3) [6 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [21, 22, 23],
+          'B',
+          'descriptive',
+          2,
+          () => 'skt_21_23',
+          'શ્લોકપૂર્તિ કરો. (3 માંથી કોઈપણ 2) [4 ગુણ]'
+        ),
+      ],
+    },
+    {
+      id: 'C',
+      title: 'વિભાગ – C : नाट्य विभागः',
+      marksBadge: '[16]',
+      instruction: 'નાટ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (પ્રશ્ન 24 થી 37)',
+      marksPerQuestion: 2,
+      customTabSubtitle: 'નાટ્ય (1–4 ગુણ)',
+      slots: [
+        ...makeSequentialSlots(
+          [24, 25],
+          'C',
+          'descriptive',
+          4,
+          () => 'skt_24_25',
+          'નીચે આપેલા નાટ્યખંડનો ગુજરાતી ભાષામાં અનુવાદ કરો. (2 માંથી કોઈપણ 1) [4 ગુણ]'
+        ),
+        {
+          slotKey: 'q26_28',
+          questionNumbers: [26, 27, 28],
+          label: 'પ્રશ્ન 26 થી 28 (વાક્ય-વક્તા જોડકાં)',
+          section: 'C',
+          subGroupHeading: 'अधोदत्तं वाक्यं कः वदति इति लिखत। (3 માંથી કોઈપણ 2) [2 ગુણ]',
+          poolId: 'skt_26_28',
+          format: 'matching_table',
+          marks: 2,
+          topicHint: 'નાટ્ય વિભાગ : વાક્ય – વક્તા જોડકાં',
+        },
+        ...makeSequentialSlots(
+          [29, 30, 31],
+          'C',
+          'descriptive',
+          2,
+          () => 'skt_29_31',
+          'નીચે આપેલા પ્રશ્નોના ઉત્તર ગુજરાતી ભાષામાં લખો. (3 માંથી કોઈપણ 2) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [32, 33, 34],
+          'C',
+          'descriptive',
+          2,
+          () => 'skt_32_34',
+          'નીચે આપેલા વિષય ઉપર ટૂંકનોંધ લખો. (3 માંથી કોઈપણ 2) [4 ગુણ]'
+        ),
+        ...makeSequentialSlots(
+          [35, 36, 37],
+          'C',
+          'one_word',
+          1,
+          () => 'skt_35_37',
+          'કૌંસમાં આપેલાં પદોનો ઉપયોગ કરીને સંસ્કૃતમાં વાક્યો બનાવો. (3 માંથી કોઈપણ 2) [2 ગુણ]'
+        ),
+      ],
+    },
+    {
+      id: 'D',
+      title: 'વિભાગ – D : व्याकरण विभागः',
+      marksBadge: '[16]',
+      instruction: 'વ્યાકરણ વિભાગના તમામ 16 પ્રશ્નોના કૌંસમાંથી સાચો વિકલ્પ પસંદ કરી ઉત્તર લખો. (પ્રશ્ન 38 થી 53 • દરેકનો 1 ગુણ)',
+      marksPerQuestion: 1,
+      customTabSubtitle: 'વ્યાકરણ (1 ગુણ)',
+      slots: SANSKRIT_GRAMMAR_SLOTS.map((item) => ({
+        slotKey: `q${item.num}`,
+        questionNumbers: [item.num],
+        label: `પ્રશ્ન ${item.num}`,
+        section: 'D' as const,
+        subGroupHeading: item.heading || undefined,
+        poolId: item.poolId,
+        format: item.format,
+        marks: 1,
+        topicHint: item.topicHint,
+      })),
+    },
+    {
+      id: 'E',
+      title: 'વિભાગ – E : संयुक्त विभागः',
+      marksBadge: '[16]',
+      instruction: 'સંયુક્ત વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (પ્રશ્ન 54 થી 61)',
+      marksPerQuestion: 3,
+      customTabSubtitle: 'સંયુક્ત (2–4 ગુણ)',
+      slots: [
+        {
+          slotKey: 'q54',
+          questionNumbers: [54],
+          label: 'પ્રશ્ન 54 (કથાનકક્રમ)',
+          section: 'E',
+          subGroupHeading: 'નીચે આપેલાં વાક્યો કથાનકક્રમાનુસાર ગોઠવો. [4 ગુણ]',
+          poolId: 'skt_54',
+          format: 'descriptive',
+          marks: 4,
+          topicHint: 'વાક્યો યોગ્ય ક્રમમાં ગોઠવો',
+        },
+        {
+          slotKey: 'q55',
+          questionNumbers: [55],
+          label: 'પ્રશ્ન 55 (અપઠિત ગદ્યખંડ)',
+          section: 'E',
+          subGroupHeading: 'નીચે આપેલો અપઠિત ગદ્યખંડ વાંચીને પ્રશ્નોના ઉત્તર સંસ્કૃતમાં લખો. [4 ગુણ]',
+          poolId: 'skt_55',
+          format: 'descriptive',
+          marks: 4,
+          topicHint: 'અપઠિત સંસ્કૃત ગદ્યખંડ + 4 પ્રશ્નો',
+        },
+        {
+          slotKey: 'q56_58',
+          questionNumbers: [56, 57, 58],
+          label: 'પ્રશ્ન 56 થી 58 (કર્તા-કૃતિ જોડકાં)',
+          section: 'E',
+          subGroupHeading: 'कर्ता-कृतीनां योग्यं मेलनं कुरुत। (3 માંથી કોઈપણ 2) [2 ગુણ]',
+          poolId: 'skt_56_58',
+          format: 'matching_table',
+          marks: 2,
+          topicHint: 'કર્તા – કૃતિ જોડકાં',
+        },
+        {
+          slotKey: 'q59',
+          questionNumbers: [59],
+          label: 'પ્રશ્ન 59 (ગદ્યશુદ્ધિ)',
+          section: 'E',
+          subGroupHeading: 'રેખાંકિત પદોને શુદ્ધ કરીને ગદ્યખંડ ફરીથી લખો. (4 માંથી કોઈપણ 3) [3 ગુણ]',
+          poolId: 'skt_59',
+          format: 'descriptive',
+          marks: 3,
+          topicHint: 'અનુસ્વાર અને અનુનાસિક શુદ્ધિ',
+        },
+        ...makeSequentialSlots(
+          [60, 61],
+          'E',
+          'descriptive',
+          3,
+          () => 'skt_60_61',
+          'નીચે આપેલા શ્લોકનો અનુવાદ કરીને અર્થવિસ્તાર કરો. (2 માંથી કોઈપણ 1) [3 ગુણ]'
+        ),
+      ],
+    },
+  ],
+};
+
 export const PAPER_BLUEPRINTS: Record<PaperSubjectId, PaperBlueprint> = {
   maths: MATHS_BLUEPRINT,
   science: SCIENCE_BLUEPRINT,
   social_science: SOCIAL_BLUEPRINT,
   gujarati: GUJARATI_BLUEPRINT,
   english: ENGLISH_BLUEPRINT,
+  sanskrit: SANSKRIT_BLUEPRINT,
   tst_paper_1: TST_PAPER_1_BLUEPRINT,
   tst_paper_2: TST_PAPER_2_BLUEPRINT,
 };
@@ -1496,6 +1868,7 @@ export const STD10_PAPER_SUBJECTS: PaperBlueprint[] = [
   SOCIAL_BLUEPRINT,
   GUJARATI_BLUEPRINT,
   ENGLISH_BLUEPRINT,
+  SANSKRIT_BLUEPRINT,
 ];
 
 export const STD9_TST_PAPER_SUBJECTS: PaperBlueprint[] = [

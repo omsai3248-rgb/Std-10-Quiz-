@@ -374,6 +374,43 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
         addFrom(eB, remaining);
         addFrom(eE, remaining);
       }
+    } else if (blueprint.subjectId === 'sanskrit') {
+      // Sanskrit (17) blueprint: A (ગદ્ય 16M), B (પદ્ય 16M), C (નાટ્ય 16M), D (વ્યાકરણ 16M), E (સંયુક્ત 16M)
+      const kA1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks === 1)
+      );
+      const kA24 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks >= 2)
+      );
+      const kB1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.B).filter((e) => e.marks === 1)
+      );
+      const kB24 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.B).filter((e) => e.marks >= 2)
+      );
+      const kC = shuffleFreshFirst(filterByChapter(catalogBySection.C));
+      const kD1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.D).filter((e) => e.marks === 1)
+      );
+      const kE = shuffleFreshFirst(filterByChapter(catalogBySection.E));
+
+      if (target >= 30) addFrom(kE, Math.max(1, Math.floor((target * 0.2) / 3.5)));
+      addFrom(kA24, Math.max(1, Math.floor((target * 0.2) / 3)));
+      addFrom(kB24, Math.max(1, Math.floor((target * 0.18) / 3)));
+      addFrom(kC, Math.max(1, Math.floor((target * 0.18) / 3)));
+      addFrom(kD1, Math.max(2, Math.floor(target * 0.22)));
+      addFrom(kA1, Math.max(1, Math.floor(remaining / 2)));
+      addFrom(kB1, remaining);
+
+      if (remaining > 0) {
+        addFrom(kD1, remaining);
+        addFrom(kA1, remaining);
+        addFrom(kB1, remaining);
+        addFrom(kA24, remaining);
+        addFrom(kB24, remaining);
+        addFrom(kC, remaining);
+        addFrom(kE, remaining);
+      }
     } else if (
       blueprint.subjectId === 'tst_paper_1' ||
       blueprint.subjectId === 'tst_paper_2'

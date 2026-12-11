@@ -278,6 +278,75 @@ export function buildBoardExamMockTestChapter(
     };
   }
 
+  if (subject.id === 'sanskrit') {
+    const sanskritBlueprint: Array<{ chapterId: string; count: number; slotLabels: string[] }> = [
+      { chapterId: 'skt_ch_03_05', count: 3, slotLabels: ['પ્રશ્ન 3', 'પ્રશ્ન 4', 'પ્રશ્ન 5'] },
+      { chapterId: 'skt_ch_14_16', count: 3, slotLabels: ['પ્રશ્ન 14', 'પ્રશ્ન 15', 'પ્રશ્ન 16'] },
+      { chapterId: 'skt_ch_26_28', count: 1, slotLabels: ['પ્રશ્ન 26–28'] },
+      { chapterId: 'skt_ch_38', count: 1, slotLabels: ['પ્રશ્ન 38'] },
+      { chapterId: 'skt_ch_39', count: 1, slotLabels: ['પ્રશ્ન 39'] },
+      { chapterId: 'skt_ch_40', count: 1, slotLabels: ['પ્રશ્ન 40'] },
+      { chapterId: 'skt_ch_41', count: 1, slotLabels: ['પ્રશ્ન 41'] },
+      { chapterId: 'skt_ch_42', count: 1, slotLabels: ['પ્રશ્ન 42'] },
+      { chapterId: 'skt_ch_43', count: 1, slotLabels: ['પ્રશ્ન 43'] },
+      { chapterId: 'skt_ch_44', count: 1, slotLabels: ['પ્રશ્ન 44'] },
+      { chapterId: 'skt_ch_45_46', count: 2, slotLabels: ['પ્રશ્ન 45', 'પ્રશ્ન 46'] },
+      { chapterId: 'skt_ch_47', count: 1, slotLabels: ['પ્રશ્ન 47'] },
+      { chapterId: 'skt_ch_48', count: 1, slotLabels: ['પ્રશ્ન 48'] },
+      { chapterId: 'skt_ch_49', count: 1, slotLabels: ['પ્રશ્ન 49'] },
+      { chapterId: 'skt_ch_50', count: 1, slotLabels: ['પ્રશ્ન 50'] },
+      { chapterId: 'skt_ch_51', count: 1, slotLabels: ['પ્રશ્ન 51'] },
+      { chapterId: 'skt_ch_52_53', count: 2, slotLabels: ['પ્રશ્ન 52', 'પ્રશ્ન 53'] },
+      { chapterId: 'skt_ch_54', count: 1, slotLabels: ['પ્રશ્ન 54'] },
+      { chapterId: 'skt_ch_56_58', count: 1, slotLabels: ['પ્રશ્ન 56–58'] },
+      { chapterId: 'skt_ch_59', count: 2, slotLabels: ['પ્રશ્ન 59 (1)', 'પ્રશ્ન 59 (2)'] },
+    ];
+
+    const chapterById = new Map(subject.chapters.map((c) => [c.id, c]));
+    const mockQuestions: QuizQuestion[] = [];
+
+    for (const slot of sanskritBlueprint) {
+      const ch = chapterById.get(slot.chapterId);
+      if (!ch || ch.questions.length === 0) continue;
+      const usedLocal = new Set<string>();
+      for (let i = 0; i < slot.count; i++) {
+        const unused = ch.questions.filter((q) => !usedLocal.has(q.id));
+        const pool = unused.length > 0 ? unused : ch.questions;
+        const pickedIdx = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+        const picked = pool[pickedIdx];
+        usedLocal.add(picked.id);
+
+        const label = slot.slotLabels[i] ?? ch.chapterNumber;
+        mockQuestions.push(
+          normalizeQuestionForInteractivePlay(
+            {
+              ...picked,
+              id: `mock_sanskrit_${slot.chapterId}_${i}_${picked.id}`,
+              options: [...picked.options],
+              sourceLabel: `${label} • ${ch.title}`,
+            },
+            ch,
+            rng
+          )
+        );
+      }
+    }
+
+    const totalMarks = mockQuestions.reduce((acc, q) => acc + (q.marksWeight ?? 1), 0);
+
+    return {
+      id: `mock_test_${subject.id}`,
+      subjectId: subject.id,
+      chapterNumber: 'વિભાગ A થી E • બોર્ડ બ્લુપ્રિન્ટ',
+      title: 'બોર્ડ પરીક્ષા મોક ટેસ્ટ (સંસ્કૃત)',
+      subtitle: `${subject.title} • દર વખતે ગદ્ય-પદ્ય MCQ, જોડકાં, વ્યાકરણ, કથાનકક્રમ અને ગદ્યશુદ્ધિના નવા રેન્ડમ પ્રશ્નો`,
+      questions: mockQuestions,
+      questionTypeLabel: `બોર્ડ મોક ટેસ્ટ (${totalMarks} ગુણ)`,
+      isFreeUnlocked: false,
+      isMockTest: true,
+    };
+  }
+
   if (subject.id === 'english') {
     const englishBlueprint: Array<{ chapterId: string; count: number; slotLabels: string[] }> = [
       { chapterId: 'eng_q12_15', count: 4, slotLabels: ['Q.12', 'Q.13', 'Q.14', 'Q.15'] },

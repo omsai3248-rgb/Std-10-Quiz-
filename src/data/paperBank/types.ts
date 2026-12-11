@@ -4,6 +4,7 @@ export type PaperSubjectId =
   | 'social_science'
   | 'gujarati'
   | 'english'
+  | 'sanskrit'
   | 'tst_paper_1'
   | 'tst_paper_2';
 

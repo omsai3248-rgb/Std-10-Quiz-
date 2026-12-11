@@ -2570,6 +2570,7 @@ const VALID_PAPER_DEMO_IDS = new Set([
   'social_science',
   'gujarati',
   'english',
+  'sanskrit',
   'tst_paper_1',
   'tst_paper_2',
 ]);
@@ -4115,6 +4116,7 @@ export function observePushBroadcasts(
           'subject_english',
           'subject_gujarati',
           'subject_hindi',
+          'subject_sanskrit',
         ];
         const targetRoute: PushBroadcastTargetRoute = allowedRoutes.includes(
           rawRoute as PushBroadcastTargetRoute

@@ -503,18 +503,16 @@ export function mergeStudentProfilesConflictSafe(
 ): StudentProfile {
   if (!local) return remote;
   const unlocked = new Set<string>([...(remote.unlockedSubjects ?? []), ...(local.unlockedSubjects ?? [])]);
+  const std10Subjects = ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit'];
   const hasFull =
     remote.hasQuizAccess ||
     local.hasQuizAccess ||
     unlocked.has('all') ||
-    ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi'].every((s) =>
-      unlocked.has(s)
-    );
+    ['maths', 'science', 'social_science'].every((s) => unlocked.has(s)) ||
+    std10Subjects.every((s) => unlocked.has(s));
   if (hasFull) {
     unlocked.add('all');
-    ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi'].forEach((s) =>
-      unlocked.add(s)
-    );
+    std10Subjects.forEach((s) => unlocked.add(s));
   }
   const mergedPaymentIds = Array.from(
     new Set([...(remote.paymentRequestIds ?? []), ...(local.paymentRequestIds ?? [])])

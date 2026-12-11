@@ -147,6 +147,12 @@ const SUBJECT_ACCENT: Record<
     iconBg: 'bg-[#0E7490] text-white',
     desc: 'Most IMP Question Bank (SL - 16) • Sections A to E • Q. 1 to 58',
   },
+  sanskrit: {
+    badgeBg: 'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200',
+    border: 'border-orange-200 dark:border-orange-900/70',
+    iconBg: 'bg-[#7C2D12] text-white',
+    desc: 'Most IMP પ્રશ્નબેંક (17) • વિભાગ A થી E • પ્રશ્ન 1 થી 61 (ગદ્ય, પદ્ય, નાટ્ય, વ્યાકરણ, સંયુક્ત)',
+  },
   tst_paper_1: {
     badgeBg: 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200',
     border: 'border-violet-200 dark:border-violet-900/70',

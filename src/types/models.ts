@@ -1,6 +1,13 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type SubjectId = 'maths' | 'science' | 'social_science' | 'english' | 'gujarati' | 'hindi';
+export type SubjectId =
+  | 'maths'
+  | 'science'
+  | 'social_science'
+  | 'english'
+  | 'gujarati'
+  | 'hindi'
+  | 'sanskrit';
 
 export type TstPracticeSubjectId = 'tst_paper_1' | 'tst_paper_2';
 
@@ -16,6 +23,7 @@ export type PaperUnlockKey =
   | 'social_science'
   | 'gujarati'
   | 'english'
+  | 'sanskrit'
   | 'tst_9';
 
 export type PaperCodeScopeId =
@@ -24,6 +32,7 @@ export type PaperCodeScopeId =
   | 'paper_social_science'
   | 'paper_gujarati'
   | 'paper_english'
+  | 'paper_sanskrit'
   | 'paper_tst_9'
   | 'paper_all';
 
@@ -397,9 +406,10 @@ export const ALL_SUBJECT_IDS: SubjectId[] = [
   'english',
   'gujarati',
   'hindi',
+  'sanskrit',
 ];
 
-/** Core 3 Std 10 subjects: unlocking all 3 via code unlocks the remaining Std 10 subjects only (not TST). */
+/** Core 3 Std 10 subjects: unlocking all 3 unlocks the remaining Std 10 subjects only (not TST). */
 export const CORE_STD10_BUNDLE_SUBJECT_IDS: SubjectId[] = [
   'maths',
   'science',
@@ -418,6 +428,7 @@ export const ALL_PAPER_UNLOCK_KEYS: PaperUnlockKey[] = [
   'social_science',
   'gujarati',
   'english',
+  'sanskrit',
   'tst_9',
 ];
 
@@ -427,6 +438,7 @@ export const STD10_PAPER_UNLOCK_KEYS: PaperUnlockKey[] = [
   'social_science',
   'gujarati',
   'english',
+  'sanskrit',
 ];
 
 export const ALL_PAPER_CODE_SCOPES: PaperCodeScopeId[] = [
@@ -435,6 +447,7 @@ export const ALL_PAPER_CODE_SCOPES: PaperCodeScopeId[] = [
   'paper_social_science',
   'paper_gujarati',
   'paper_english',
+  'paper_sanskrit',
   'paper_tst_9',
   'paper_all',
 ];
@@ -477,6 +490,8 @@ export function paperCodeScopeToUnlockKey(scope: PaperCodeScopeId): PaperUnlockK
       return 'gujarati';
     case 'paper_english':
       return 'english';
+    case 'paper_sanskrit':
+      return 'sanskrit';
     case 'paper_tst_9':
       return 'tst_9';
     case 'paper_all':
@@ -494,7 +509,8 @@ export function getPaperUnlockKeyForSubject(paperSubjectId: string): PaperUnlock
     clean === 'science' ||
     clean === 'social_science' ||
     clean === 'gujarati' ||
-    clean === 'english'
+    clean === 'english' ||
+    clean === 'sanskrit'
   ) {
     return clean;
   }
@@ -528,6 +544,8 @@ export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu
         return 'Std 10 Gujarati Paper';
       case 'english':
         return 'Std 10 English Paper';
+      case 'sanskrit':
+        return 'Std 10 Sanskrit Paper';
       case 'tst_9':
         return 'Std 9 TST Papers (1 & 2)';
       case 'all':
@@ -545,6 +563,8 @@ export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu
       return 'ધો.10 ગુજરાતી પેપર';
     case 'english':
       return 'ધો.10 English પેપર';
+    case 'sanskrit':
+      return 'ધો.10 સંસ્કૃત પેપર';
     case 'tst_9':
       return 'ધો.9 TST પેપર (1 અને 2)';
     case 'all':
@@ -570,6 +590,7 @@ export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu
   if (clean === 'paper_social_science') return getPaperUnlockDisplayName('social_science', lang);
   if (clean === 'paper_gujarati') return getPaperUnlockDisplayName('gujarati', lang);
   if (clean === 'paper_english') return getPaperUnlockDisplayName('english', lang);
+  if (clean === 'paper_sanskrit') return getPaperUnlockDisplayName('sanskrit', lang);
   if (clean === 'paper_tst_9' || clean === 'tst_9') return getPaperUnlockDisplayName('tst_9', lang);
   if (clean === 'paper_all') return getPaperUnlockDisplayName('all', lang);
   if (clean === 'tst_quiz') {
@@ -592,6 +613,8 @@ export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu
         return 'Gujarati';
       case 'hindi':
         return 'Hindi';
+      case 'sanskrit':
+        return 'Sanskrit';
       default:
         return 'All Subjects';
     }
@@ -609,6 +632,8 @@ export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu
       return 'ગુજરાતી';
     case 'hindi':
       return 'હિન્દી';
+    case 'sanskrit':
+      return 'સંસ્કૃત';
     default:
       return 'બધા વિષયો';
   }
@@ -626,6 +651,8 @@ export function getDefaultPrefix(subjectId: string): string {
       return 'PGJ';
     case 'paper_english':
       return 'PEN';
+    case 'paper_sanskrit':
+      return 'PSK';
     case 'paper_tst_9':
       return 'TST';
     case 'paper_all':
@@ -646,6 +673,8 @@ export function getDefaultPrefix(subjectId: string): string {
       return 'GUJ';
     case 'hindi':
       return 'HIN';
+    case 'sanskrit':
+      return 'SKT';
     default:
       return 'ALL';
   }
@@ -676,7 +705,8 @@ export function resolveCodeSubjectId(
     normalizedExplicit === 'social_science' ||
     normalizedExplicit === 'english' ||
     normalizedExplicit === 'gujarati' ||
-    normalizedExplicit === 'hindi'
+    normalizedExplicit === 'hindi' ||
+    normalizedExplicit === 'sanskrit'
   ) {
     return normalizedExplicit;
   }
@@ -686,6 +716,7 @@ export function resolveCodeSubjectId(
   if (upperCode.startsWith('PSS')) return 'paper_social_science';
   if (upperCode.startsWith('PGJ')) return 'paper_gujarati';
   if (upperCode.startsWith('PEN')) return 'paper_english';
+  if (upperCode.startsWith('PSK')) return 'paper_sanskrit';
   if (upperCode.startsWith('TST')) return 'paper_tst_9';
   if (upperCode.startsWith('PAL')) return 'paper_all';
   if (upperCode.startsWith('TQZ')) return 'tst_quiz';
@@ -696,6 +727,7 @@ export function resolveCodeSubjectId(
   if (upperCode.startsWith('ENG')) return 'english';
   if (upperCode.startsWith('GUJ')) return 'gujarati';
   if (upperCode.startsWith('HIN')) return 'hindi';
+  if (upperCode.startsWith('SKT')) return 'sanskrit';
   if (upperCode.startsWith('ALL')) return 'all';
 
   const cleanBatch = batchName.trim().toLowerCase();
@@ -730,6 +762,13 @@ export function resolveCodeSubjectId(
   ) {
     return 'hindi';
   }
+  if (
+    cleanBatch.includes('સંસ્કૃત') ||
+    cleanBatch.includes('संस्कृत') ||
+    cleanBatch.includes('sanskrit')
+  ) {
+    return 'sanskrit';
+  }
   if (cleanBatch.includes('વિજ્ઞાન') || cleanBatch.includes('science')) {
     return 'science';
   }
@@ -737,7 +776,7 @@ export function resolveCodeSubjectId(
 }
 
 const PAYMENT_SUBJECT_TAG_REGEX =
-  /^\[SUB:(maths|science|social_science|english|gujarati|hindi|tst_quiz|all)\]\s*\|?\s*/i;
+  /^\[SUB:(maths|science|social_science|english|gujarati|hindi|sanskrit|tst_quiz|all)\]\s*\|?\s*/i;
 
 export function encodePaymentRefWithSubject(rawUpiRef: string, subjectId: string): string {
   const cleanInput = subjectId.trim().toLowerCase();
@@ -806,7 +845,8 @@ export function studentHasAccessToSubject(
   if (
     student.hasQuizAccess ||
     student.unlockedSubjects.includes('all') ||
-    student.unlockedSubjects.includes(subjectId)
+    student.unlockedSubjects.includes(subjectId) ||
+    CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => student.unlockedSubjects.includes(s))
   ) {
     return true;
   }
@@ -822,7 +862,11 @@ export function hasUnlockedQuizSubject(
   if (isTstPracticeSubjectId(subjectId)) {
     return unlockedSubjects.includes('tst_quiz') || unlockedSubjects.includes(subjectId);
   }
-  return unlockedSubjects.includes('all') || unlockedSubjects.includes(subjectId);
+  return (
+    unlockedSubjects.includes('all') ||
+    unlockedSubjects.includes(subjectId) ||
+    CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => unlockedSubjects.includes(s))
+  );
 }
 
 export function studentHasPaperAccess(
@@ -834,10 +878,19 @@ export function studentHasPaperAccess(
   if (!student) return false;
   const key = getPaperUnlockKeyForSubject(paperSubjectId);
   if (Array.isArray(student.unlockedPaperSubjects)) {
-    return (
+    if (
       student.unlockedPaperSubjects.includes('all') ||
       student.unlockedPaperSubjects.includes(key)
-    );
+    ) {
+      return true;
+    }
+    if (
+      key !== 'tst_9' &&
+      CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => student.unlockedPaperSubjects!.includes(k))
+    ) {
+      return true;
+    }
+    return false;
   }
   return Boolean(student.paperGeneratorAccess);
 }
@@ -903,7 +956,8 @@ export type PushBroadcastTargetRoute =
   | 'subject_social_science'
   | 'subject_english'
   | 'subject_gujarati'
-  | 'subject_hindi';
+  | 'subject_hindi'
+  | 'subject_sanskrit';
 
 export interface PushBroadcastRecord {
   id: string;
