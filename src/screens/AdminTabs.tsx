@@ -2180,6 +2180,7 @@ export const AdminStudentsTab: React.FC<{
           (st) =>
             st.fullName.toLowerCase().includes(q) ||
             st.mobileNumber.includes(q) ||
+            (st.email ?? '').toLowerCase().includes(q) ||
             st.redeemedCode.toLowerCase().includes(q)
         );
     if (!focusedTarget) return base;
@@ -2271,6 +2272,11 @@ export const AdminStudentsTab: React.FC<{
                     <p className="text-xs text-[#475569] dark:text-[#94A3B8] tabular-nums">
                       +91 {st.mobileNumber} • {formatTimestampLabel(st.updatedAt ?? st.createdAt, lang)}
                     </p>
+                    {st.email && (
+                      <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                        {st.email}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <span
@@ -2468,19 +2474,38 @@ export const AdminStudentsTab: React.FC<{
                         disabled={isBusy}
                         data-testid={`whatsapp_unlock_student_${st.mobileNumber.replace(/\D/g, '').slice(-10)}`}
                         onClick={() => {
-                          const unlockedScope = hasFull
-                            ? 'all'
-                            : unlockedSet.size > 0
-                              ? Array.from(unlockedSet)[0] || 'all'
-                              : hasAllPapers
-                                ? 'paper_all'
-                                : `paper_${ALL_PAPER_UNLOCK_KEYS.find((k) => studentHasPaperAccess(st, k)) || 'maths'}`;
+                          const unlockedLabels: string[] = [];
+                          if (hasFull) {
+                            unlockedLabels.push(
+                              lang === 'en'
+                                ? 'Std 10 All Quiz Subjects'
+                                : 'ધોરણ 10 બધા ક્વિઝ વિષયો'
+                            );
+                          } else if (unlockedSet.size > 0) {
+                            Array.from(unlockedSet).forEach((s) => {
+                              if (s && s !== 'all') {
+                                unlockedLabels.push(getSubjectDisplayName(s, lang));
+                              }
+                            });
+                          }
+                          if (hasAllPapers) {
+                            unlockedLabels.push(
+                              lang === 'en' ? 'All Papers (Generator)' : 'બધા પેપર (જનરેટ)'
+                            );
+                          } else {
+                            ALL_PAPER_UNLOCK_KEYS.forEach((k) => {
+                              if (studentHasPaperAccess(st, k)) {
+                                unlockedLabels.push(getPaperUnlockDisplayName(k, lang));
+                              }
+                            });
+                          }
                           launchExternalUrl(
                             buildQuizUnlockWhatsAppHref(
                               {
                                 studentName: st.fullName,
                                 mobileNumber: st.mobileNumber,
-                                unlockedScope,
+                                unlockedScope: hasFull ? 'all' : Array.from(unlockedSet)[0] || 'all',
+                                unlockedLabels,
                               },
                               lang
                             )
@@ -2502,13 +2527,15 @@ export const AdminStudentsTab: React.FC<{
                     )}
                   <button
                     type="button"
+                    data-testid={`delete_student_btn_${st.id || st.userId}`}
                     disabled={isBusy}
                     onClick={() => onDeleteStudent(st)}
-                    title={t.deleteBtn}
+                    title={lang === 'en' ? 'Delete ID permanently from database' : 'ID ડેટાબેઝમાંથી કાયમ ડિલીટ કરો'}
                     aria-label={`${t.deleteBtn} ${st.fullName}`}
-                    className="h-11 w-11 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 flex items-center justify-center hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-60 cursor-pointer shrink-0 ml-auto"
+                    className="h-11 px-3 rounded-xl border border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/30 text-red-600 dark:text-red-400 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-red-100 dark:hover:bg-red-950/60 disabled:opacity-60 cursor-pointer shrink-0 ml-auto"
                   >
                     <Trash2 className="h-4 w-4" />
+                    <span>{lang === 'en' ? 'Delete ID' : 'ID ડિલીટ'}</span>
                   </button>
                 </div>
               </div>

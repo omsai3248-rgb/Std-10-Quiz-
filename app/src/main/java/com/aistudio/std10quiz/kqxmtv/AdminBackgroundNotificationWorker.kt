@@ -101,6 +101,7 @@ class AdminBackgroundNotificationWorker(
                 if (isRead || currentUid in readBy) continue
 
                 val category = doc.getString("category").orEmpty().ifBlank { "data_update" }
+                if (category in setOf("login", "registration", "quiz_activity", "code_redeem")) continue
                 val title = doc.getString("title").orEmpty()
                 val body = doc.getString("body").orEmpty()
                 if (title.isBlank() && body.isBlank()) continue

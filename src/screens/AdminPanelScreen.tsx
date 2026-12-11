@@ -1190,7 +1190,11 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
                   {t.deleteConfirmTitle}
                 </h3>
                 <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-0.5">
-                  {t.deleteConfirmDesc}
+                  {pendingDelete.kind === 'student'
+                    ? lang === 'en'
+                      ? 'This will permanently delete this ID from the database (student profile, linked account, mobile lock, quiz attempts & payment history).'
+                      : 'આ ID ડેટાબેઝમાંથી સંપૂર્ણપણે કાયમ માટે નીકળી જશે (સ્ટુડન્ટ પ્રોફાઇલ, લિંક એકાઉન્ટ, મોબાઇલ લૉક, ક્વિઝ અને પેમેન્ટ રેકોર્ડ સહિત).'
+                    : t.deleteConfirmDesc}
                 </p>
               </div>
             </div>

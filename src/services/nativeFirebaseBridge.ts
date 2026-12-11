@@ -47,6 +47,8 @@ interface AndroidFirebaseBridgeApi {
   requestGoogleSignIn?: (callId: string) => void;
   requestUserGoogleSignIn?: (callId: string) => void;
   getUserProfile?: (callId: string) => void;
+  checkCurrentUserAdmin?: (callId: string) => void;
+  purgeAdminOnlyStudentRecords?: (callId: string, payloadJson: string) => void;
   linkUserMobileNumber?: (callId: string, payloadJson: string) => void;
   signOutGoogle?: (callId: string) => void;
   lookupStudentProfile?: (callId: string, mobileNumber: string) => void;

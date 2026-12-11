@@ -89,31 +89,15 @@ async function pruneFailedTokens(tokenDocs, responses) {
   }
 }
 
-// 1. Student registration notification
+// 1. Student registration notification (disabled to avoid unnecessary noise)
 exports.onStudentCreated = onDocumentCreated(
   {
     region: REGION,
     database: FIRESTORE_DATABASE_ID,
     document: "students/{userId}",
   },
-  async (event) => {
-    const data = event.data?.data();
-    if (!data) return;
-    const userId = event.params.userId;
-    const name = safeString(data.fullName, 60) || "Student";
-    const mobile = safeString(data.mobileNumber, 15);
-    await createDeterministicNotification(`reg_${userId}`, {
-      category: "registration",
-      title: `નવો વિદ્યાર્થી લૉગિન: ${name}`,
-      body: mobile
-        ? `${name} (+91 ${mobile}) એ નવું એકાઉન્ટ બનાવી લૉગિન કર્યું.`
-        : `${name} એ નવું એકાઉન્ટ બનાવી લૉગિન કર્યું.`,
-      actorName: name,
-      actorMobile: mobile,
-      actorId: userId,
-      targetRoute: "admin_students",
-      referenceId: userId,
-    });
+  async () => {
+    // Intentionally silent: only payment/screenshot requests notify Admin.
   }
 );
 
@@ -172,58 +156,27 @@ exports.onPaymentRequestUpdated = onDocumentUpdated(
   }
 );
 
-// 4. Access code redeemed
+// 4. Access code redeemed (disabled to avoid unnecessary noise)
 exports.onAccessCodeRedeemed = onDocumentUpdated(
   {
     region: REGION,
     database: FIRESTORE_DATABASE_ID,
     document: "access_codes/{codeId}",
   },
-  async (event) => {
-    const before = event.data?.before?.data();
-    const after = event.data?.after?.data();
-    if (!before || !after) return;
-    if (before.isUsed === true || after.isUsed !== true) return;
-    const codeId = event.params.codeId;
-    const name = safeString(after.usedByName || after.userName, 60) || "Student";
-    const mobile = safeString(after.usedByMobile || after.mobileNumber, 15);
-    await createDeterministicNotification(`redeem_${codeId}`, {
-      category: "code_redeem",
-      title: `કોડ રિડીમ થયો (${codeId})`,
-      body: `${name}${mobile ? ` (${mobile})` : ""} એ કોડ ${codeId} અનલૉક કર્યો.`,
-      actorName: name,
-      actorMobile: mobile,
-      actorId: safeString(after.usedByUserId, 128),
-      targetRoute: "admin_codes",
-      referenceId: codeId,
-    });
+  async () => {
+    // Intentionally silent: code redemptions do not send Admin notifications.
   }
 );
 
-// 5. Quiz attempt completed
+// 5. Quiz attempt completed (disabled to avoid unnecessary noise)
 exports.onQuizAttemptCreated = onDocumentCreated(
   {
     region: REGION,
     database: FIRESTORE_DATABASE_ID,
     document: "students/{userId}/quiz_attempts/{attemptId}",
   },
-  async (event) => {
-    const data = event.data?.data();
-    if (!data) return;
-    const userId = event.params.userId;
-    const attemptId = event.params.attemptId;
-    const subjectTitle = safeString(data.subjectTitle, 50) || "ક્વિઝ";
-    const percentage = Number(data.percentage || 0);
-    await createDeterministicNotification(`quiz_${attemptId}`, {
-      category: "quiz_activity",
-      title: `નવું ક્વિઝ પરિણામ (${percentage}%)`,
-      body: `${subjectTitle} — ${safeString(data.chapterTitle, 60)} (${data.score}/${data.totalQuestions})`,
-      actorName: userId,
-      actorMobile: "",
-      actorId: userId,
-      targetRoute: "admin_students",
-      referenceId: attemptId,
-    });
+  async () => {
+    // Intentionally silent: quiz plays do not send Admin notifications.
   }
 );
 
@@ -263,6 +216,17 @@ exports.onAdminNotificationCreated = onDocumentCreated(
     const snap = event.data;
     const data = snap?.data();
     if (!snap || !data || data.pushDispatched === true) return;
+
+    const rawCategory = safeString(data.category, 40);
+    if (
+      rawCategory === "login" ||
+      rawCategory === "registration" ||
+      rawCategory === "quiz_activity" ||
+      rawCategory === "code_redeem"
+    ) {
+      await snap.ref.update({ pushDispatched: true, updatedAt: FieldValue.serverTimestamp() });
+      return;
+    }
 
     const prefKey = CATEGORY_TO_PREF_KEY[data.category] || "dataUpdates";
     const [adminsSnap, tokensSnap] = await Promise.all([

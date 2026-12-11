@@ -18,6 +18,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type DocumentReference,
   type FieldValue,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -269,6 +270,13 @@ export async function verifyActiveSessionOnResume(
   return out;
 }
 
+export const ADMIN_ONLY_ACCOUNT_EMAILS = new Set<string>(['nrahir333@gmail.com']);
+
+export function isAdminOnlyAccountEmail(email = ''): boolean {
+  const clean = (email ?? '').trim().toLowerCase();
+  return Boolean(clean && ADMIN_ONLY_ACCOUNT_EMAILS.has(clean));
+}
+
 const verifiedMultiAdminEmails = new Set<string>([ADMIN_OWNER_EMAIL, ADMIN_AUTH_EMAIL]);
 
 export function registerVerifiedAdminEmail(email = ''): void {
@@ -312,6 +320,36 @@ async function verifyAuthorizedAdminWeb(uid: string, email: string, emailVerifie
     // Ignore permission error if uninvited
   }
   return false;
+}
+
+export async function checkCurrentUserIsAdmin(user?: AppAuthUser | null): Promise<boolean> {
+  const email = (user?.email ?? '').trim().toLowerCase();
+  const phone = (user?.phoneNumber ?? '').trim();
+  if (isAdminAccount(phone, email)) {
+    if (email) registerVerifiedAdminEmail(email);
+    return true;
+  }
+  if (hasNativeFirebaseBridge()) {
+    try {
+      const result = await invokeNativeBridgeCall<boolean>((callId) => {
+        window.AndroidFirebaseBridge?.checkCurrentUserAdmin?.(callId);
+      });
+      if (result) {
+        if (email) registerVerifiedAdminEmail(email);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+  const webUser = auth.currentUser;
+  if (!webUser) return false;
+  return verifyAuthorizedAdminWeb(
+    webUser.uid,
+    webUser.email ?? '',
+    Boolean(webUser.emailVerified)
+  );
 }
 
 export interface GoogleUserSignInResult {
@@ -416,7 +454,24 @@ export async function signInUserWithGoogle(): Promise<GoogleUserSignInResult> {
   }
   try {
     const cred = await signInWithPopup(auth, googleProvider);
-    const profile = await upsertWebUserProfileOnLogin(cred.user);
+    const isAdminUser = await verifyAuthorizedAdminWeb(
+      cred.user.uid,
+      cred.user.email ?? '',
+      Boolean(cred.user.emailVerified)
+    );
+    const profile: UserProfile =
+      isAdminOnlyAccountEmail(cred.user.email ?? '') && isAdminUser
+        ? {
+            uid: cred.user.uid,
+            name: cred.user.displayName?.trim() || (cred.user.email ?? '').split('@')[0] || 'Admin',
+            email: cred.user.email ?? '',
+            photoURL: cred.user.photoURL ?? '',
+            mobileNumber: '',
+            mobileVerified: false,
+            createdAt: null,
+            lastLoginAt: null,
+          }
+        : await upsertWebUserProfileOnLogin(cred.user);
     const appUser: AppAuthUser = {
       uid: cred.user.uid,
       email: cred.user.email ?? '',
@@ -449,6 +504,10 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
   if (hasNativeFirebaseBridge()) {
     const current = getNativeCurrentAuthUser();
     if (!current?.uid) return null;
+    if (isAdminOnlyAccountEmail(current.email)) {
+      const isAdmin = await checkCurrentUserIsAdmin(current);
+      if (isAdmin) return null;
+    }
     const profile = await invokeNativeBridgeCall<UserProfile | null>((callId) => {
       window.AndroidFirebaseBridge?.getUserProfile?.(callId);
     });
@@ -456,6 +515,14 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
   }
   const currentUser = auth.currentUser;
   if (!currentUser) return null;
+  if (isAdminOnlyAccountEmail(currentUser.email ?? '')) {
+    const isAdmin = await verifyAuthorizedAdminWeb(
+      currentUser.uid,
+      currentUser.email ?? '',
+      Boolean(currentUser.emailVerified)
+    );
+    if (isAdmin) return null;
+  }
   return upsertWebUserProfileOnLogin(currentUser);
 }
 
@@ -471,6 +538,9 @@ export async function linkMobileNumberToUserProfile(params: {
   const currentUser = hasNativeFirebaseBridge() ? getNativeCurrentAuthUser() : auth.currentUser;
   if (!currentUser?.uid) {
     throw new Error('AUTH_REQUIRED');
+  }
+  if (isAdminOnlyAccountEmail(currentUser.email ?? '')) {
+    throw new Error('ADMIN_ONLY_ACCOUNT');
   }
   const isCurrentAdmin = isAdminAccount(
     currentUser.phoneNumber ?? '',
@@ -928,32 +998,6 @@ export async function loginStudentByMobile(params: {
     });
     const stId = profile.id || getStudentDocId(cleanMobile);
     knownSyncedStudentIds.add(stId);
-    const stName = profile.fullName || cleanName || 'Student';
-    if (profile.isReturningUser) {
-      void logAdminActivityNotification({
-        notifId: `login_${stId}_${Math.floor(Date.now() / 60_000)}`,
-        category: 'login',
-        title: `વિદ્યાર્થી લૉગિન: ${stName}`,
-        body: `+91 ${cleanMobile} એપમાં લૉગિન થયા છે.`,
-        actorName: stName,
-        actorMobile: cleanMobile,
-        actorId: stId,
-        targetRoute: 'admin_students',
-        referenceId: stId,
-      });
-    } else {
-      void logAdminActivityNotification({
-        notifId: `reg_${stId}`,
-        category: 'registration',
-        title: `નવો વિદ્યાર્થી: ${stName}`,
-        body: `+91 ${cleanMobile} • નવું રજિસ્ટ્રેશન થયું છે.`,
-        actorName: stName,
-        actorMobile: cleanMobile,
-        actorId: stId,
-        targetRoute: 'admin_students',
-        referenceId: stId,
-      });
-    }
     return profile;
   }
 
@@ -1076,31 +1120,6 @@ export async function loginStudentByMobile(params: {
     knownSyncedStudentIds.add(studentId);
     saveWebStudentBackup(profile, false);
     markServerSyncSuccess();
-    if (profile.isReturningUser) {
-      void logAdminActivityNotification({
-        notifId: `login_${studentId}_${Math.floor(Date.now() / 60_000)}`,
-        category: 'login',
-        title: `વિદ્યાર્થી લૉગિન: ${profile.fullName}`,
-        body: `+91 ${cleanMobile} એપમાં લૉગિન થયા છે.`,
-        actorName: profile.fullName,
-        actorMobile: cleanMobile,
-        actorId: studentId,
-        targetRoute: 'admin_students',
-        referenceId: studentId,
-      });
-    } else {
-      void logAdminActivityNotification({
-        notifId: `reg_${studentId}`,
-        category: 'registration',
-        title: `નવો વિદ્યાર્થી: ${profile.fullName}`,
-        body: `+91 ${cleanMobile} • નવું રજિસ્ટ્રેશન થયું છે.`,
-        actorName: profile.fullName,
-        actorMobile: cleanMobile,
-        actorId: studentId,
-        targetRoute: 'admin_students',
-        referenceId: studentId,
-      });
-    }
     return profile;
   } catch (error) {
     if (error instanceof Error && error.message === 'NAME_REQUIRED_FOR_NEW_USER') {
@@ -1700,17 +1719,6 @@ export async function redeemAccessCodePublic(params: {
         );
       }
     );
-    void logAdminActivityNotification({
-      notifId: `redeem_${res.code}`,
-      category: 'code_redeem',
-      title: `કોડ વપરાયો: ${res.code}`,
-      body: `${cleanName} (+91 ${cleanMobile}) • ${getSubjectDisplayName(res.subjectId)}`,
-      actorName: cleanName,
-      actorMobile: cleanMobile,
-      actorId: studentId,
-      targetRoute: 'admin_codes',
-      referenceId: res.code,
-    });
     return res;
   }
 
@@ -1896,35 +1904,11 @@ export async function redeemAccessCodePublic(params: {
       });
 
     try {
-      const result = await executeRedeemTx();
-      void logAdminActivityNotification({
-        notifId: `redeem_${result.code}`,
-        category: 'code_redeem',
-        title: `કોડ વપરાયો: ${result.code}`,
-        body: `${cleanName} (+91 ${cleanMobile}) • ${getSubjectDisplayName(result.subjectId)}`,
-        actorName: cleanName,
-        actorMobile: cleanMobile,
-        actorId: studentId,
-        targetRoute: 'admin_codes',
-        referenceId: result.code,
-      });
-      return result;
+      return await executeRedeemTx();
     } catch (innerErr) {
       if (innerErr instanceof Error && innerErr.message === 'STUDENT_DOC_MISSING_RETRY') {
         await ensureStudentExistsWeb();
-        const result = await executeRedeemTx();
-        void logAdminActivityNotification({
-          notifId: `redeem_${result.code}`,
-          category: 'code_redeem',
-          title: `કોડ વપરાયો: ${result.code}`,
-          body: `${cleanName} (+91 ${cleanMobile}) • ${getSubjectDisplayName(result.subjectId)}`,
-          actorName: cleanName,
-          actorMobile: cleanMobile,
-          actorId: studentId,
-          targetRoute: 'admin_codes',
-          referenceId: result.code,
-        });
-        return result;
+        return await executeRedeemTx();
       }
       throw innerErr;
     }
@@ -2346,8 +2330,6 @@ export async function recordQuizAttempt(params: {
 }): Promise<QuizAttempt | null> {
   const {
     studentId,
-    studentName,
-    studentMobile,
     subjectId,
     subjectTitle,
     chapterTitle,
@@ -2359,17 +2341,6 @@ export async function recordQuizAttempt(params: {
   } = params;
   const uid = studentId?.trim() || auth.currentUser?.uid || '';
   if (!uid) return null;
-  const resolvedActorMobile =
-    (studentMobile ?? '').replace(/\D/g, '').slice(-10) ||
-    (uid.startsWith('mob_') ? uid.slice(4) : '');
-  const resolvedActorName = (studentName ?? '').trim().slice(0, 80);
-  const actorPrefix = resolvedActorName
-    ? resolvedActorMobile
-      ? `${resolvedActorName} (+91 ${resolvedActorMobile}) • `
-      : `${resolvedActorName} • `
-    : resolvedActorMobile
-      ? `+91 ${resolvedActorMobile} • `
-      : '';
 
   const percentage = totalQuestions > 0 ? Math.floor((score * 100) / totalQuestions) : 0;
   const safeElapsed = Math.max(0, Math.min(7200, Math.round(timeTakenSeconds)));
@@ -2414,17 +2385,6 @@ export async function recordQuizAttempt(params: {
         })
       );
     }).catch(() => {});
-    void logAdminActivityNotification({
-      notifId: `quiz_${attemptId}`,
-      category: 'quiz_activity',
-      title: `ક્વિઝ પૂર્ણ: ${subjectTitle}`,
-      body: `${actorPrefix}${chapterTitle} • સ્કોર ${score}/${totalQuestions} (${percentage}%)`,
-      actorName: resolvedActorName,
-      actorMobile: resolvedActorMobile,
-      actorId: uid,
-      targetRoute: 'admin_students',
-      referenceId: attemptId,
-    });
     return localAttempt;
   }
 
@@ -2467,17 +2427,6 @@ export async function recordQuizAttempt(params: {
       previousBestScore,
     });
     markServerSyncSuccess();
-    void logAdminActivityNotification({
-      notifId: `quiz_${attemptId}`,
-      category: 'quiz_activity',
-      title: `ક્વિઝ પૂર્ણ: ${subjectTitle}`,
-      body: `${actorPrefix}${chapterTitle} • સ્કોર ${score}/${totalQuestions} (${percentage}%)`,
-      actorName: resolvedActorName,
-      actorMobile: resolvedActorMobile,
-      actorId: uid,
-      targetRoute: 'admin_students',
-      referenceId: attemptId,
-    });
   } catch (error) {
     const kind = markServerSyncError(error);
     if (kind === 'network' || kind === 'quota' || kind === 'unknown') {
@@ -3703,47 +3652,344 @@ export async function deleteUnusedAccessCodesAdmin(
 }
 
 
+async function deleteWebDocRefsInBatches(refs: DocumentReference[]): Promise<void> {
+  const unique = new Map<string, DocumentReference>();
+  refs.forEach((r) => unique.set(r.path, r));
+  const list = Array.from(unique.values());
+  if (list.length === 0) return;
+  if (list.length === 1) {
+    await deleteDoc(list[0]).catch(() => {});
+    return;
+  }
+  for (let i = 0; i < list.length; i += 400) {
+    const chunk = list.slice(i, i + 400);
+    const batch = writeBatch(db);
+    chunk.forEach((r) => batch.delete(r));
+    try {
+      await batch.commit();
+    } catch {
+      for (const r of chunk) {
+        await deleteDoc(r).catch(() => {});
+      }
+    }
+  }
+}
+
+async function purgeStudentCompletelyWeb(params: {
+  studentIdInput: string;
+  mobileHint?: string;
+  emailHint?: string;
+  preserveAdminPapers?: boolean;
+}): Promise<void> {
+  const studentIdsToDelete = new Set<string>();
+  const mobilesToDelete = new Set<string>();
+  const emailsToSearch = new Set<string>();
+  const userUidsToDelete = new Set<string>();
+  const paymentIdsToDelete = new Set<string>();
+  const utrKeysToDelete = new Set<string>();
+
+  const collectMobile10 = (raw?: string | null) => {
+    const mob10 = normalizeIndianMobile10(raw ?? '');
+    if (isValidIndianMobile10(mob10)) {
+      mobilesToDelete.add(mob10);
+    }
+  };
+
+  const cleanStudentId = params.studentIdInput.trim();
+  if (cleanStudentId) {
+    studentIdsToDelete.add(cleanStudentId);
+    if (cleanStudentId.startsWith('mob_')) {
+      collectMobile10(cleanStudentId.slice(4));
+    } else {
+      userUidsToDelete.add(cleanStudentId);
+    }
+  }
+  collectMobile10(params.mobileHint);
+  const cleanEmailHint = (params.emailHint ?? '').trim();
+  if (cleanEmailHint) {
+    emailsToSearch.add(cleanEmailHint);
+    emailsToSearch.add(cleanEmailHint.toLowerCase());
+  }
+
+  // 1. Inspect existing student doc
+  if (cleanStudentId) {
+    const existingSnap = await getDoc(doc(db, COLLECTION_STUDENTS, cleanStudentId)).catch(() => null);
+    if (existingSnap && existingSnap.exists()) {
+      const d = existingSnap.data();
+      collectMobile10(String(d.mobileNumber ?? ''));
+      const docEmail = String(d.email ?? '').trim();
+      if (docEmail) {
+        emailsToSearch.add(docEmail);
+        emailsToSearch.add(docEmail.toLowerCase());
+      }
+      const docUid = String(d.userId ?? '').trim();
+      if (docUid) {
+        studentIdsToDelete.add(docUid);
+        if (!docUid.startsWith('mob_')) userUidsToDelete.add(docUid);
+      }
+      if (Array.isArray(d.paymentRequestIds)) {
+        d.paymentRequestIds.forEach((pid) => {
+          const cleanPid = String(pid ?? '').trim();
+          if (cleanPid) paymentIdsToDelete.add(cleanPid);
+        });
+      }
+    }
+  }
+
+  // 2. Check mobile_number_locks/{mobile10}
+  for (const mob10 of Array.from(mobilesToDelete)) {
+    studentIdsToDelete.add(`mob_${mob10}`);
+    const lockSnap = await getDoc(doc(db, COLLECTION_MOBILE_LOCKS, mob10)).catch(() => null);
+    const lockUid = String(lockSnap?.data()?.uid ?? '').trim();
+    if (lockUid) userUidsToDelete.add(lockUid);
+  }
+
+  // 3. Look up matching users/{uid} and students by mobile or email
+  for (const mob10 of Array.from(mobilesToDelete)) {
+    const usersSnap = await getDocs(
+      query(collection(db, COLLECTION_USERS), where('mobileNumber', '==', `+91${mob10}`))
+    ).catch(() => null);
+    usersSnap?.docs.forEach((uDoc) => {
+      userUidsToDelete.add(uDoc.id);
+      const uEmail = String(uDoc.data().email ?? '').trim();
+      if (uEmail) {
+        emailsToSearch.add(uEmail);
+        emailsToSearch.add(uEmail.toLowerCase());
+      }
+    });
+  }
+  for (const em of Array.from(emailsToSearch)) {
+    const uByEmail = await getDocs(
+      query(collection(db, COLLECTION_USERS), where('email', '==', em))
+    ).catch(() => null);
+    uByEmail?.docs.forEach((uDoc) => {
+      userUidsToDelete.add(uDoc.id);
+      collectMobile10(String(uDoc.data().mobileNumber ?? ''));
+    });
+    const sByEmail = await getDocs(
+      query(collection(db, COLLECTION_STUDENTS), where('email', '==', em))
+    ).catch(() => null);
+    sByEmail?.docs.forEach((sDoc) => {
+      studentIdsToDelete.add(sDoc.id);
+      collectMobile10(String(sDoc.data().mobileNumber ?? ''));
+    });
+  }
+
+  for (const uid of Array.from(userUidsToDelete)) {
+    studentIdsToDelete.add(uid);
+    const uSnap = await getDoc(doc(db, COLLECTION_USERS, uid)).catch(() => null);
+    if (uSnap && uSnap.exists()) {
+      collectMobile10(String(uSnap.data().mobileNumber ?? ''));
+    }
+  }
+  for (const mob10 of Array.from(mobilesToDelete)) {
+    studentIdsToDelete.add(`mob_${mob10}`);
+  }
+
+  const refsToDelete: DocumentReference[] = [];
+
+  // 4. Students + quiz_attempts subcollection
+  for (const sid of Array.from(studentIdsToDelete)) {
+    const sRef = doc(db, COLLECTION_STUDENTS, sid);
+    const attemptsSnap = await getDocs(
+      collection(db, COLLECTION_STUDENTS, sid, SUBCOLLECTION_QUIZ_ATTEMPTS)
+    ).catch(() => null);
+    attemptsSnap?.docs.forEach((d) => refsToDelete.push(d.ref));
+    refsToDelete.push(sRef);
+  }
+
+  // 5. mobile_number_locks/{mobile10}
+  for (const mob10 of Array.from(mobilesToDelete)) {
+    refsToDelete.push(doc(db, COLLECTION_MOBILE_LOCKS, mob10));
+  }
+
+  // 6. users/{uid} (never touches /admins/{uid} or /admin_invites/*)
+  for (const uid of Array.from(userUidsToDelete)) {
+    refsToDelete.push(doc(db, COLLECTION_USERS, uid));
+  }
+
+  // 7. payment_requests + utr_locks
+  for (const mob10 of Array.from(mobilesToDelete)) {
+    const pSnap = await getDocs(
+      query(collection(db, COLLECTION_PAYMENT_REQUESTS), where('mobileNumber', '==', mob10))
+    ).catch(() => null);
+    pSnap?.docs.forEach((d) => {
+      paymentIdsToDelete.add(d.id);
+      const utr = String(d.data().utrNormalized ?? '').trim();
+      if (utr) utrKeysToDelete.add(utr);
+    });
+  }
+  for (const targetUid of Array.from(new Set([...studentIdsToDelete, ...userUidsToDelete]))) {
+    const pSnap = await getDocs(
+      query(collection(db, COLLECTION_PAYMENT_REQUESTS), where('userId', '==', targetUid))
+    ).catch(() => null);
+    pSnap?.docs.forEach((d) => {
+      paymentIdsToDelete.add(d.id);
+      const utr = String(d.data().utrNormalized ?? '').trim();
+      if (utr) utrKeysToDelete.add(utr);
+    });
+  }
+  for (const pid of Array.from(paymentIdsToDelete)) {
+    const pRef = doc(db, COLLECTION_PAYMENT_REQUESTS, pid);
+    const pSnap = await getDoc(pRef).catch(() => null);
+    const utr = String(pSnap?.data()?.utrNormalized ?? '').trim();
+    if (utr) utrKeysToDelete.add(utr);
+    refsToDelete.push(pRef);
+  }
+  for (const utr of Array.from(utrKeysToDelete)) {
+    refsToDelete.push(doc(db, COLLECTION_UTR_LOCKS, utr));
+  }
+
+  // 8. generated_papers
+  const paperOwnerIds = new Set<string>(
+    Array.from(studentIdsToDelete).filter((id) => id.startsWith('mob_'))
+  );
+  if (!params.preserveAdminPapers) {
+    for (const uid of Array.from(userUidsToDelete)) {
+      const adminSnap = await getDoc(doc(db, COLLECTION_ADMINS, uid)).catch(() => null);
+      if (!adminSnap?.exists()) {
+        paperOwnerIds.add(uid);
+      }
+    }
+  }
+  for (const ownerId of Array.from(paperOwnerIds)) {
+    const papersSnap = await getDocs(
+      query(collection(db, 'generated_papers'), where('userId', '==', ownerId))
+    ).catch(() => null);
+    papersSnap?.docs.forEach((d) => refsToDelete.push(d.ref));
+  }
+
+  await deleteWebDocRefsInBatches(refsToDelete);
+  studentIdsToDelete.forEach((sid) => knownSyncedStudentIds.delete(sid));
+  saveCachedAdminStudents(
+    loadCachedAdminStudents().filter(
+      (s) => !studentIdsToDelete.has(s.id || s.userId) && !mobilesToDelete.has(normalizeIndianMobile10(s.mobileNumber))
+    )
+  );
+  if (paymentIdsToDelete.size > 0) {
+    saveCachedAdminPayments(
+      loadCachedAdminPayments().filter((p) => !paymentIdsToDelete.has(p.id))
+    );
+  }
+}
+
 export async function deleteStudentAdmin(student: StudentProfile): Promise<void> {
   const studentId = (student.id || student.userId).trim();
-  if (!studentId) return;
+  const mobileNumber = (student.mobileNumber ?? '').trim();
+  const email = (student.email ?? '').trim();
+  if (!studentId && !mobileNumber) return;
   if (hasNativeFirebaseBridge()) {
     await invokeNativeBridgeCall((callId) => {
       window.AndroidFirebaseBridge?.deleteStudent?.(
         callId,
-        JSON.stringify({ studentId })
+        JSON.stringify({ studentId, mobileNumber, email })
       );
     });
-    knownSyncedStudentIds.delete(studentId);
-    return;
-  }
-  requireUserId();
-  const studentRef = doc(db, COLLECTION_STUDENTS, studentId);
-  try {
-    const attemptsSnap = await getDocs(
-      collection(db, COLLECTION_STUDENTS, studentId, SUBCOLLECTION_QUIZ_ATTEMPTS)
-    );
-    const attemptRefs = attemptsSnap.docs.map((d) => d.ref);
-    if (attemptRefs.length === 0) {
-      await deleteDoc(studentRef);
-    } else {
-      for (let i = 0; i < attemptRefs.length; i += 400) {
-        const chunk = attemptRefs.slice(i, i + 400);
-        const batch = writeBatch(db);
-        chunk.forEach((r) => batch.delete(r));
-        if (i + 400 >= attemptRefs.length) {
-          batch.delete(studentRef);
-        }
-        await batch.commit();
-      }
-    }
     knownSyncedStudentIds.delete(studentId);
     saveCachedAdminStudents(
       loadCachedAdminStudents().filter((s) => (s.id || s.userId) !== studentId)
     );
+    return;
+  }
+  requireUserId();
+  try {
+    await purgeStudentCompletelyWeb({
+      studentIdInput: studentId,
+      mobileHint: mobileNumber,
+      emailHint: email,
+      preserveAdminPapers: false,
+    });
     markServerSyncSuccess();
   } catch (error) {
     markServerSyncError(error);
-    handleFirestoreError(error, OperationType.DELETE, studentRef.path);
+    handleFirestoreError(error, OperationType.DELETE, `${COLLECTION_STUDENTS}/${studentId}`);
+  }
+}
+
+export async function purgeAdminOnlyStudentRecords(
+  email = 'nrahir333@gmail.com',
+  mobilePrefix = '777777777'
+): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPrefix = mobilePrefix.replace(/\D/g, '');
+  if (hasNativeFirebaseBridge()) {
+    try {
+      const res = await invokeNativeBridgeCall<boolean>((callId) => {
+        window.AndroidFirebaseBridge?.purgeAdminOnlyStudentRecords?.(
+          callId,
+          JSON.stringify({ email: cleanEmail, mobilePrefix: cleanPrefix })
+        );
+      });
+      return Boolean(res);
+    } catch {
+      return false;
+    }
+  }
+  if (!auth.currentUser) return false;
+  try {
+    const matchedStudentIds = new Set<string>();
+    const matchedMobiles = new Set<string>();
+
+    const allStudentsSnap = await getDocs(collection(db, COLLECTION_STUDENTS)).catch(() => null);
+    allStudentsSnap?.docs.forEach((docSnap) => {
+      const d = docSnap.data();
+      const docEmail = String(d.email ?? '').trim().toLowerCase();
+      const docMob = String(d.mobileNumber ?? '').replace(/\D/g, '');
+      if (
+        (cleanEmail && docEmail === cleanEmail) ||
+        (cleanPrefix && (docMob.includes(cleanPrefix) || docSnap.id.includes(cleanPrefix)))
+      ) {
+        matchedStudentIds.add(docSnap.id);
+        if (docMob.length >= 10) matchedMobiles.add(docMob.slice(-10));
+      }
+    });
+
+    const allUsersSnap = await getDocs(collection(db, COLLECTION_USERS)).catch(() => null);
+    allUsersSnap?.docs.forEach((docSnap) => {
+      const d = docSnap.data();
+      const docEmail = String(d.email ?? '').trim().toLowerCase();
+      const docMob = String(d.mobileNumber ?? '').replace(/\D/g, '');
+      if (
+        (cleanEmail && docEmail === cleanEmail) ||
+        (cleanPrefix && docMob.includes(cleanPrefix))
+      ) {
+        matchedStudentIds.add(docSnap.id);
+        if (docMob.length >= 10) matchedMobiles.add(docMob.slice(-10));
+      }
+    });
+
+    if (cleanPrefix === '777777777') {
+      matchedMobiles.add('7777777777');
+    }
+
+    let purged = false;
+    for (const sid of Array.from(matchedStudentIds)) {
+      await purgeStudentCompletelyWeb({
+        studentIdInput: sid,
+        emailHint: cleanEmail,
+        preserveAdminPapers: true,
+      });
+      purged = true;
+    }
+    for (const mob10 of Array.from(matchedMobiles)) {
+      await purgeStudentCompletelyWeb({
+        studentIdInput: `mob_${mob10}`,
+        mobileHint: mob10,
+        emailHint: cleanEmail,
+        preserveAdminPapers: true,
+      });
+      purged = true;
+    }
+    if (!purged && cleanEmail) {
+      await purgeStudentCompletelyWeb({
+        studentIdInput: '',
+        emailHint: cleanEmail,
+        preserveAdminPapers: true,
+      });
+    }
+    return purged;
+  } catch {
+    return false;
   }
 }
 
@@ -4028,6 +4274,15 @@ export async function logAdminActivityNotification(params: {
   targetRoute?: AdminNotificationRoute;
   referenceId?: string;
 }): Promise<void> {
+  // Only allow important admin notifications (e.g. payment requests/screenshots, admin chat)
+  if (
+    params.category === 'login' ||
+    params.category === 'registration' ||
+    params.category === 'quiz_activity' ||
+    params.category === 'code_redeem'
+  ) {
+    return;
+  }
   if (hasNativeFirebaseBridge()) {
     await logNativeAdminNotificationEvent(params);
     return;

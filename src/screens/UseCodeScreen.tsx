@@ -12,15 +12,12 @@ import {
   FolderOpen,
   Globe,
   GraduationCap,
-  History,
   IndianRupee,
   KeyRound,
   Languages,
   Lock,
-  Monitor,
   Radio,
   ScrollText,
-  Trophy,
   WifiOff,
   XCircle,
 } from 'lucide-react';
@@ -40,7 +37,6 @@ import {
   getSubjectDisplayName,
   resolvePaymentSubjectId,
   type PaymentRequest,
-  type QuizAttempt,
   type QuizSubjectId,
   type StudentProfile,
   type SubjectId,
@@ -100,7 +96,6 @@ interface UseCodeScreenProps {
   unlockedSubjects: string[];
   freeMockUsedSubjects?: string[];
   myPayments: PaymentRequest[];
-  recentAttempts: QuizAttempt[];
   prefilledCode?: string;
   isBusy: boolean;
   activeFolder?: HomeFolderId;
@@ -122,7 +117,6 @@ interface UseCodeScreenProps {
     expectedSubjectId?: string;
   }) => Promise<{ code: string; subjectId: string } | undefined>;
   onOpenSubject: (subjectId: QuizSubjectId) => void;
-  onOpenDisplaySettings?: () => void;
   onNotify?: (message: string, isError?: boolean) => void;
   currentVersionName?: string;
   currentVersionCode?: number;
@@ -141,7 +135,6 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   unlockedSubjects,
   freeMockUsedSubjects = [],
   myPayments,
-  recentAttempts,
   prefilledCode = '',
   isBusy,
   activeFolder,
@@ -150,7 +143,6 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   onSubmitPayment,
   onRedeemCode,
   onOpenSubject,
-  onOpenDisplaySettings,
   onNotify,
   currentVersionName = '1.0.0',
   currentVersionCode = 1,
@@ -215,9 +207,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   };
 
   const hasSideActivity =
-    (currentFolder === 'std10' && !allUnlocked) ||
-    myPayments.length > 0 ||
-    recentAttempts.length > 0;
+    (currentFolder === 'std10' && !allUnlocked) || myPayments.length > 0;
   const containerMaxCls =
     isLargeScreen || gridColumns >= 2
       ? 'max-w-[1480px] px-3 sm:px-5'
@@ -292,16 +282,6 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
               >
                 <FileText className="h-4 w-4 shrink-0" />
                 <span>પેપર જનરેટ</span>
-              </button>
-            )}
-            {onOpenDisplaySettings && (
-              <button
-                type="button"
-                onClick={onOpenDisplaySettings}
-                className="w-full min-h-[44px] px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-2.5 text-left cursor-pointer"
-              >
-                <Monitor className="h-4 w-4 shrink-0 text-[#1E3A8A] dark:text-[#93C5FD]" />
-                <span>{t.displaySettingsTitle}</span>
               </button>
             )}
           </aside>
@@ -871,39 +851,6 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                       </div>
                     );
                   })}
-                </div>
-              </section>
-            )}
-
-            {/* Recent Quiz Results */}
-            {recentAttempts.length > 0 && (
-              <section className="space-y-2.5 pt-2">
-                <div className="flex items-center gap-2">
-                  <History className="h-4.5 w-4.5 text-[#1E3A8A] dark:text-[#93C5FD]" />
-                  <h3 className="text-base font-bold">{t.recentAttemptsTitle}</h3>
-                </div>
-                <div className="space-y-2">
-                  {recentAttempts.slice(0, 5).map((attempt) => (
-                    <div
-                      key={attempt.id}
-                      className="rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-3 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Trophy className="h-4.5 w-4.5 text-[#D97706] shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-bold truncate">
-                            {attempt.subjectTitle} • {attempt.chapterTitle}
-                          </p>
-                          <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] tabular-nums">
-                            {attempt.score}/{attempt.totalQuestions} • {attempt.timeTakenSeconds}s
-                          </p>
-                        </div>
-                      </div>
-                      <span className="rounded-lg bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE] px-2.5 py-1 text-xs font-bold tabular-nums">
-                        {attempt.percentage}%
-                      </span>
-                    </div>
-                  ))}
                 </div>
               </section>
             )}

@@ -192,6 +192,28 @@ function defaultTimeForMarks(marks: number, defaultBoardTime: string): string {
   return '45 મિનિટ';
 }
 
+function loadPreviousAutoSelections(subjectId: PaperSubjectId): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(`std10_paper_last_auto_${subjectId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePreviousAutoSelections(
+  subjectId: PaperSubjectId,
+  selections: Record<string, string>
+): void {
+  try {
+    localStorage.setItem(`std10_paper_last_auto_${subjectId}`, JSON.stringify(selections));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function buildAutoSelections(
   blueprint: PaperBlueprint,
   bank: SubjectPaperBank,
@@ -199,7 +221,22 @@ function buildAutoSelections(
   mode: 'fill_missing' | 'random_all'
 ): Record<string, string> {
   const next: Record<string, string> = mode === 'fill_missing' ? { ...existing } : {};
+  const prevGenerated = loadPreviousAutoSelections(blueprint.subjectId);
   const usedInPool = new Map<string, Set<string>>();
+
+  // Track previously picked IDs per pool so consecutive 1-click papers avoid repeating the same questions
+  const prevUsedInPool = new Map<string, Set<string>>();
+  for (const sec of blueprint.sections) {
+    for (const slot of sec.slots) {
+      const prevId =
+        (mode === 'random_all' ? existing[slot.slotKey] : undefined) ||
+        prevGenerated[slot.slotKey];
+      if (prevId) {
+        if (!prevUsedInPool.has(slot.poolId)) prevUsedInPool.set(slot.poolId, new Set());
+        prevUsedInPool.get(slot.poolId)!.add(prevId);
+      }
+    }
+  }
 
   if (mode === 'fill_missing') {
     for (const sec of blueprint.sections) {
@@ -221,17 +258,31 @@ function buildAutoSelections(
 
       if (!usedInPool.has(slot.poolId)) usedInPool.set(slot.poolId, new Set());
       const usedSet = usedInPool.get(slot.poolId)!;
-      const available = pool.filter((q) => !usedSet.has(q.id));
-      const candidates = available.length > 0 ? available : pool;
+      const prevSet = prevUsedInPool.get(slot.poolId);
+      const prevSlotId =
+        (mode === 'random_all' ? existing[slot.slotKey] : undefined) ||
+        prevGenerated[slot.slotKey];
 
-      const chosen =
-        mode === 'random_all'
-          ? candidates[Math.floor(Math.random() * candidates.length)]
-          : candidates[0];
+      const available = pool.filter((q) => !usedSet.has(q.id));
+      const basePool = available.length > 0 ? available : pool;
+
+      // Prefer questions not used in the previous paper's pool, then not used in this same slot last time
+      const freshForPool = prevSet ? basePool.filter((q) => !prevSet.has(q.id)) : basePool;
+      const freshForSlot = prevSlotId ? basePool.filter((q) => q.id !== prevSlotId) : basePool;
+      const candidates =
+        freshForPool.length > 0
+          ? freshForPool
+          : freshForSlot.length > 0
+            ? freshForSlot
+            : basePool;
+
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
       next[slot.slotKey] = chosen.id;
       usedSet.add(chosen.id);
     }
   }
+
+  savePreviousAutoSelections(blueprint.subjectId, next);
   return next;
 }
 
@@ -687,7 +738,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
 
   const handleRandomPaper = () => {
     if (!blueprint || !bank) return;
-    setSelections(buildAutoSelections(blueprint, bank, {}, 'random_all'));
+    setSelections((prev) => buildAutoSelections(blueprint, bank, prev, 'random_all'));
   };
 
   const handleClearSelections = () => {

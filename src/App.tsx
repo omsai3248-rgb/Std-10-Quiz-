@@ -33,6 +33,7 @@ import {
   ADMIN_PAGE_SIZE,
   ADMIN_PHONE_TEN_DIGITS,
   approvePaymentAndAssignCode,
+  checkCurrentUserIsAdmin,
   deleteAccessCodeAdmin,
   deleteAdminNotificationItem,
   deleteAppReleaseRecord,
@@ -54,13 +55,13 @@ import {
   hasNativeFirebaseBridge,
   inviteAdminByEmail,
   isAdminAccount,
+  isAdminOnlyAccountEmail,
   isSuperAdminEmail,
   linkMobileNumberToUserProfile,
   loadMoreAdminCodes,
   loadMoreAdminPayments,
   loadMoreAdminStudents,
   loadMyPaymentRequestIds,
-  logAdminActivityNotification,
   loginStudentByMobile,
   markAdminChatMessagesRead,
   markAdminNotificationAsRead,
@@ -88,8 +89,10 @@ import {
   openAppNotificationSettings,
   pauseNativeAdminListeners,
   publishFirebaseAppUpdate,
+  purgeAdminOnlyStudentRecords,
   recordQuizAttempt,
   redeemAccessCodePublic,
+  registerVerifiedAdminEmail,
   rejectPaymentRequest,
   removeAdminInviteByEmail,
   requestAppNotificationPermission,
@@ -185,12 +188,7 @@ import {
   type UpdateNotificationRecord,
   type UserProfile,
 } from './types/models';
-import {
-  buildPaymentApprovalWhatsAppHref,
-  buildQuizUnlockWhatsAppHref,
-  launchExternalUrl,
-  normalizeIndianMobileInput,
-} from './utils/imageUtils';
+import { normalizeIndianMobileInput } from './utils/imageUtils';
 
 const LazyAdminPanelScreen = lazy(() =>
   import('./screens/AdminPanelScreen').then((m) => ({ default: m.AdminPanelScreen }))
@@ -217,6 +215,27 @@ const LOCAL_FREE_MOCK_KEY = 'std10_free_mock_used_v1';
 const LOCAL_PAPER_DEMO_USED_KEY = 'std10_paper_demo_used_v1';
 const LOCAL_USER_META_KEY = 'std10_public_user_meta_v2';
 const LEGACY_USER_META_KEY = 'std10_public_user_meta_v1';
+const ADMIN_SESSION_PREF_KEY = 'std10_admin_session_active_v1';
+
+function saveAdminSessionPref(active: boolean): void {
+  try {
+    if (active) {
+      localStorage.setItem(ADMIN_SESSION_PREF_KEY, '1');
+    } else {
+      localStorage.removeItem(ADMIN_SESSION_PREF_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function isAdminSessionPrefActive(): boolean {
+  try {
+    return localStorage.getItem(ADMIN_SESSION_PREF_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function loadSavedUnlockedSubjects(mobileNumber = ''): string[] {
   const cleanMob = mobileNumber.replace(/\D/g, '').slice(-10);
@@ -616,11 +635,15 @@ const AppContent: React.FC = () => {
     }
   }, [isDarkTheme]);
 
+  const [verifiedAdminUid, setVerifiedAdminUid] = useState<string>('');
+  const adminCleanupTriggeredRef = useRef<boolean>(false);
+
   // Observe Firebase Auth state (native Credential Manager Google Sign-In on APK or Web Firebase Auth on browser).
   useEffect(() => {
     const unsub = observeAppAuthState((user) => {
       if (!user) {
         setAuthUser(null);
+        setVerifiedAdminUid('');
         setUserProfile(null);
         setIsUserProfileLoading(false);
         setIsProfileModalOpen(false);
@@ -648,10 +671,11 @@ const AppContent: React.FC = () => {
 
   const isFirebaseAdmin = useMemo(() => {
     if (!authUser) return false;
+    if (verifiedAdminUid && verifiedAdminUid === authUser.uid) return true;
     if (isAdminAccount(authUser.phoneNumber ?? '', authUser.email ?? '')) return true;
     if (adminProfile?.isActive) return true;
     return adminDirectory.some((a) => a.uid === authUser.uid && a.isActive);
-  }, [adminDirectory, adminProfile, authUser]);
+  }, [adminDirectory, adminProfile, authUser, verifiedAdminUid]);
 
   const isSuperAdmin = useMemo(() => {
     if (!authUser) return false;
@@ -659,6 +683,7 @@ const AppContent: React.FC = () => {
   }, [adminProfile?.role, authUser]);
 
   const isAdmin = isFirebaseAdmin;
+  const canAccessAppHome = isStudentLoggedIn || isAdmin;
   // Every signed-in user gets 1 Free Demo per Paper and can unlock via Code or Admin
   const canUsePaperGenerator = isAdmin || Boolean(authUser);
 
@@ -939,6 +964,11 @@ const AppContent: React.FC = () => {
       })
       .catch(() => {});
 
+    if (!adminCleanupTriggeredRef.current) {
+      adminCleanupTriggeredRef.current = true;
+      void purgeAdminOnlyStudentRecords('nrahir333@gmail.com', '777777777').catch(() => {});
+    }
+
     if (
       hasNativeFirebaseBridge() &&
       getNotificationPermissionState() !== 'granted' &&
@@ -954,15 +984,22 @@ const AppContent: React.FC = () => {
       observeAdminDirectory(setAdminDirectory),
       observeAdminInvites(isSuperAdmin, setAdminInvites),
       observeAdminNotifications((items) => {
-        setAdminNotifications(items);
-        const ids = new Set(items.map((n) => n.id));
+        const importantItems = items.filter(
+          (n) =>
+            n.category !== 'login' &&
+            n.category !== 'registration' &&
+            n.category !== 'quiz_activity' &&
+            n.category !== 'code_redeem'
+        );
+        setAdminNotifications(importantItems);
+        const ids = new Set(importantItems.map((n) => n.id));
         if (knownNotifIdsRef.current === null) {
           knownNotifIdsRef.current = ids;
           return;
         }
-        const newlyAdded = items.filter((n) => !knownNotifIdsRef.current?.has(n.id));
+        const newlyAdded = importantItems.filter((n) => !knownNotifIdsRef.current?.has(n.id));
         knownNotifIdsRef.current = ids;
-          if (newlyAdded.length > 0) {
+        if (newlyAdded.length > 0) {
           const latest = newlyAdded[0];
           const prefs = currentNotificationPrefsRef.current;
           const catPrefMap: Record<AdminNotificationCategory, keyof AdminNotificationPrefs> = {
@@ -1067,43 +1104,7 @@ const AppContent: React.FC = () => {
     return '';
   }, [authUser, linkedMobile10]);
 
-  // Notify Admin when an already-logged-in student opens the app (throttled to max once per 30 min)
-  useEffect(() => {
-    if (!authInitialized || isAdmin || !isStudentLoggedIn || !studentDocId) return;
-    const cleanMobile = savedUserMeta.mobile.replace(/\D/g, '').slice(-10);
-    if (!/^[0-9]{10}$/.test(cleanMobile)) return;
-    const storageKey = `std10_last_login_ping_${cleanMobile}`;
-    const nowMs = Date.now();
-    try {
-      const prevMs = Number(localStorage.getItem(storageKey) ?? '0');
-      if (Number.isFinite(prevMs) && nowMs - prevMs < 30 * 60 * 1000) {
-        return;
-      }
-      localStorage.setItem(storageKey, String(nowMs));
-    } catch {
-      // Ignore storage failures
-    }
-    const stName = (effectiveStudentName || student?.fullName || 'Student').trim().slice(0, 60);
-    void logAdminActivityNotification({
-      notifId: `open_${studentDocId}_${Math.floor(nowMs / (30 * 60 * 1000))}`,
-      category: 'login',
-      title: `વિદ્યાર્થી એપમાં એક્ટિવ: ${stName}`,
-      body: `+91 ${cleanMobile} એપમાં લૉગિન થયા છે.`,
-      actorName: stName,
-      actorMobile: cleanMobile,
-      actorId: studentDocId,
-      targetRoute: 'admin_students',
-      referenceId: studentDocId,
-    });
-  }, [
-    authInitialized,
-    effectiveStudentName,
-    isAdmin,
-    isStudentLoggedIn,
-    savedUserMeta.mobile,
-    student?.fullName,
-    studentDocId,
-  ]);
+  // Student login/active activity is intentionally NOT sent as an Admin notification to avoid noise.
 
   const clearLocalStudentSession = useCallback(() => {
     setSavedUserMeta({ name: '', mobile: '' });
@@ -1378,46 +1379,10 @@ const AppContent: React.FC = () => {
       observeAllAccessCodes((codes) => {
         setAllCodes(codes);
         setHasMoreCodes(false);
-        const usedItems = codes.filter((c) => c.status === 'used' || c.isUsed);
-        const usedCodeSet = new Set(usedItems.map((c) => c.code));
-
-        if (knownUsedCodesRef.current === null) {
-          knownUsedCodesRef.current = usedCodeSet;
-        } else {
-          const newlyUsed = usedItems.filter((c) => !knownUsedCodesRef.current?.has(c.code));
-          knownUsedCodesRef.current = usedCodeSet;
-
-          if (newlyUsed.length > 0) {
-            if (isSoundEnabledRef.current) quizAudioPlayer.playAdminAlertChime();
-            const latest = newlyUsed[0];
-            const usedName = latest.usedBy?.name || latest.usedByName || 'User';
-            const usedMob = latest.usedBy?.mobile || latest.usedByMobile || '';
-            const currentLang = langRef.current;
-            setBanner({
-              isError: false,
-              message:
-                currentLang === 'en'
-                  ? `Code Used Live: ${latest.code} by ${usedName} (+91 ${usedMob})`
-                  : `કોડ હમણાં વપરાયો: ${latest.code} • ${usedName} (+91 ${usedMob})`,
-            });
-            setLiveAlerts((prev) => [
-              ...newlyUsed.map((c) => ({
-                id: `use_${c.code}_${Date.now()}`,
-                kind: 'code_used' as const,
-                title:
-                  currentLang === 'en'
-                    ? `Code Used: ${c.code}`
-                    : `કોડ વપરાયો: ${c.code}`,
-                detail: `${c.usedBy?.name || c.usedByName} (+91 ${c.usedBy?.mobile || c.usedByMobile})`,
-                timestampLabel: new Date().toLocaleTimeString('en-IN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                }),
-              })),
-              ...prev.slice(0, 29),
-            ]);
-          }
-        }
+        const usedCodeSet = new Set(
+          codes.filter((c) => c.status === 'used' || c.isUsed).map((c) => c.code)
+        );
+        knownUsedCodesRef.current = usedCodeSet;
       }, onAdminListenerError),
     ];
 
@@ -1864,7 +1829,7 @@ const AppContent: React.FC = () => {
   }, []);
 
   const hydrateLinkedStudentAccount = useCallback(
-    async (profile: UserProfile, showReturningToast = false) => {
+    async (profile: UserProfile, showReturningToast = false, navigateToQuiz = true) => {
       const cleanMobile = normalizeIndianMobile10(profile.mobileNumber);
       if (!isValidIndianMobile10(cleanMobile)) return;
       const effectiveName = (profile.name || authUser?.displayName || 'Student')
@@ -1875,7 +1840,7 @@ const AppContent: React.FC = () => {
 
       // Admin's reserved mobile skips mob_9099592283 lookup; regular students hydrate students/mob_<10digits>
       if (cleanMobile === ADMIN_PHONE_TEN_DIGITS) {
-        setRoute({ name: 'public', tab: 'quiz' });
+        if (navigateToQuiz) setRoute({ name: 'public', tab: 'quiz' });
         return;
       }
 
@@ -1934,7 +1899,9 @@ const AppContent: React.FC = () => {
         setMyPaymentIds(latestIds);
       }
 
-      setRoute({ name: 'public', tab: 'quiz' });
+      if (navigateToQuiz) {
+        setRoute({ name: 'public', tab: 'quiz' });
+      }
       if (showReturningToast && studentProfile.isReturningUser) {
         setBanner({
           isError: false,
@@ -1947,7 +1914,7 @@ const AppContent: React.FC = () => {
 
   const fetchedProfileUidRef = useRef<string>('');
 
-  // Auto-restore /users/{uid} profile whenever a verified Google Auth session is present
+  // Auto-restore Admin status FIRST, then /users/{uid} student profile whenever a verified Google Auth session is present
   useEffect(() => {
     if (!authUser?.uid) {
       fetchedProfileUidRef.current = '';
@@ -1961,16 +1928,61 @@ const AppContent: React.FC = () => {
     fetchedProfileUidRef.current = authUser.uid;
     let cancelled = false;
     setIsUserProfileLoading(true);
-    void fetchCurrentUserProfile()
-      .then((profile) => {
+
+    void (async () => {
+      const isVerifiedAdmin = await checkCurrentUserIsAdmin(authUser).catch(() => false);
+      if (cancelled) return;
+
+      if (isVerifiedAdmin) {
+        if (authUser.email) registerVerifiedAdminEmail(authUser.email);
+        setVerifiedAdminUid(authUser.uid);
+
+        if (isAdminOnlyAccountEmail(authUser.email ?? '')) {
+          clearLocalStudentSession();
+          setUserProfile(null);
+          setIsUserProfileLoading(false);
+          saveAdminSessionPref(true);
+          setRoute({ name: 'public', tab: 'admin' });
+          return;
+        }
+
+        const preferAdminPanel = isAdminSessionPrefActive();
+        if (preferAdminPanel) {
+          setRoute({ name: 'public', tab: 'admin' });
+        }
+
+        try {
+          const profile = await fetchCurrentUserProfile();
+          if (cancelled) return;
+          setUserProfile(profile);
+          setIsUserProfileLoading(false);
+          if (profile && isValidIndianMobile10(normalizeIndianMobile10(profile.mobileNumber))) {
+            void hydrateLinkedStudentAccount(profile, false, !preferAdminPanel).catch(() => {});
+          } else {
+            clearLocalStudentSession();
+            setRoute({ name: 'public', tab: 'admin' });
+          }
+        } catch {
+          if (cancelled) return;
+          setIsUserProfileLoading(false);
+          setRoute({ name: 'public', tab: 'admin' });
+        }
+        return;
+      }
+
+      // Regular student flow
+      try {
+        const profile = await fetchCurrentUserProfile();
         if (cancelled) return;
         setUserProfile(profile);
         setIsUserProfileLoading(false);
         if (profile && isValidIndianMobile10(normalizeIndianMobile10(profile.mobileNumber))) {
-          void hydrateLinkedStudentAccount(profile, false).catch(() => {});
+          void hydrateLinkedStudentAccount(profile, false, true).catch(() => {});
+        } else {
+          // If student ID was deleted by Admin from Firestore, clear stale local cache on this device
+          clearLocalStudentSession();
         }
-      })
-      .catch(() => {
+      } catch {
         if (cancelled) return;
         setUserProfile({
           uid: authUser.uid,
@@ -1983,19 +1995,38 @@ const AppContent: React.FC = () => {
           lastLoginAt: null,
         });
         setIsUserProfileLoading(false);
-      });
+      }
+    })();
+
     return () => {
       cancelled = true;
     };
-  }, [authUser?.uid, hydrateLinkedStudentAccount]);
+  }, [authUser, clearLocalStudentSession, hydrateLinkedStudentAccount]);
 
   const handleGoogleUserSignIn = async () => {
     const res = await signInUserWithGoogle();
     fetchedProfileUidRef.current = res.user.uid;
     setAuthUser(res.user);
+
+    const isVerifiedAdmin = await checkCurrentUserIsAdmin(res.user).catch(() => false);
+    if (isVerifiedAdmin) {
+      if (res.user.email) registerVerifiedAdminEmail(res.user.email);
+      setVerifiedAdminUid(res.user.uid);
+      if (
+        isAdminOnlyAccountEmail(res.user.email ?? '') ||
+        !isValidIndianMobile10(normalizeIndianMobile10(res.profile.mobileNumber))
+      ) {
+        clearLocalStudentSession();
+        setUserProfile(null);
+        saveAdminSessionPref(true);
+        setRoute({ name: 'public', tab: 'admin' });
+        return;
+      }
+    }
+
     setUserProfile(res.profile);
     if (isValidIndianMobile10(normalizeIndianMobile10(res.profile.mobileNumber))) {
-      await hydrateLinkedStudentAccount(res.profile, true);
+      await hydrateLinkedStudentAccount(res.profile, true, true);
     }
   };
 
@@ -2005,7 +2036,7 @@ const AppContent: React.FC = () => {
       displayName: params.displayName,
     });
     setUserProfile(updatedProfile);
-    await hydrateLinkedStudentAccount(updatedProfile, true);
+    await hydrateLinkedStudentAccount(updatedProfile, true, true);
   };
 
   const handleStudentLogout = async () => {
@@ -2016,6 +2047,8 @@ const AppContent: React.FC = () => {
       // Ignore secondary sign-out errors
     }
     setAuthUser(null);
+    setVerifiedAdminUid('');
+    saveAdminSessionPref(false);
     setUserProfile(null);
     setHomeFolder('root');
     setLocalPaperDemoUsed([]);
@@ -2076,21 +2109,9 @@ const AppContent: React.FC = () => {
       );
       if (studentDocId) {
         void markFreeMockTestUsed(studentDocId, subjectId).catch(() => {});
-        const stName = (effectiveStudentName || student?.fullName || 'Student').trim().slice(0, 60);
-        void logAdminActivityNotification({
-          notifId: `freemock_${studentDocId}_${subjectId}`,
-          category: 'quiz_activity',
-          title: `ફ્રી મોક ટેસ્ટ શરૂ: ${getSubjectDisplayName(subjectId, 'gu')}`,
-          body: `${stName}${cleanMob ? ` (+91 ${cleanMob})` : ''} એ ફ્રી બોર્ડ મોક ટેસ્ટ શરૂ કર્યો છે.`,
-          actorName: stName,
-          actorMobile: cleanMob,
-          actorId: studentDocId,
-          targetRoute: 'admin_students',
-          referenceId: studentDocId,
-        });
       }
     },
-    [effectiveStudentName, savedUserMeta.mobile, student?.fullName, studentDocId]
+    [savedUserMeta.mobile, studentDocId]
   );
 
   const startSubjectMockTest = useCallback((subject: QuizSubject) => {
@@ -2422,7 +2443,6 @@ const AppContent: React.FC = () => {
             ? `Approved! Generated 8-char code: ${code}`
             : `મંજૂર! 8-અક્ષરનો કોડ જનરેટ થયો: ${code}`,
       });
-      launchExternalUrl(buildPaymentApprovalWhatsAppHref(approvedReq, lang));
     } catch (err) {
       setBanner({
         isError: true,
@@ -2599,25 +2619,12 @@ const AppContent: React.FC = () => {
     setIsBusy(true);
     try {
       await toggleStudentQuizAccess(st, grantAccess);
-      const cleanMob = st.mobileNumber.replace(/\D/g, '').slice(-10);
-      if (grantAccess && /^[0-9]{10}$/.test(cleanMob)) {
-        launchExternalUrl(
-          buildQuizUnlockWhatsAppHref(
-            {
-              studentName: st.fullName,
-              mobileNumber: cleanMob,
-              unlockedScope: 'all',
-            },
-            lang
-          )
-        );
-      }
       setBanner({
         isError: false,
         message: grantAccess
           ? lang === 'en'
-            ? `Full Quiz Access unlocked for ${st.fullName} • Opening WhatsApp message`
-            : `${st.fullName} માટે બધા વિષયો અનલૉક થયા • WhatsApp મેસેજ ખૂલી રહ્યો છે`
+            ? `Full Quiz Access unlocked for ${st.fullName}`
+            : `${st.fullName} માટે બધા વિષયો અનલૉક થયા`
           : lang === 'en'
             ? `Updated access for ${st.fullName}`
             : `${st.fullName} માટે એક્સેસ અપડેટ થયું`,
@@ -2693,25 +2700,12 @@ const AppContent: React.FC = () => {
     setIsBusy(true);
     try {
       await updateStudentSubjectAccess(st, subjectId, grantAccess);
-      const cleanMob = st.mobileNumber.replace(/\D/g, '').slice(-10);
-      if (grantAccess && /^[0-9]{10}$/.test(cleanMob)) {
-        launchExternalUrl(
-          buildQuizUnlockWhatsAppHref(
-            {
-              studentName: st.fullName,
-              mobileNumber: cleanMob,
-              unlockedScope: subjectId,
-            },
-            lang
-          )
-        );
-      }
       setBanner({
         isError: false,
         message: grantAccess
           ? lang === 'en'
-            ? `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} unlocked • Opening WhatsApp`
-            : `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} અનલૉક થયું • WhatsApp ખૂલી રહ્યું છે`
+            ? `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} unlocked`
+            : `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} અનલૉક થયું`
           : lang === 'en'
             ? `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} updated`
             : `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} અપડેટ થયું`,
@@ -2787,7 +2781,29 @@ const AppContent: React.FC = () => {
     setIsBusy(true);
     try {
       await deleteStudentAdmin(st);
-      setBanner({ isError: false, message: t.deleteSuccessMsg });
+      const deletedId = (st.id || st.userId).trim();
+      const deletedMob = normalizeIndianMobile10(st.mobileNumber);
+      setAllStudents((prev) =>
+        prev.filter(
+          (item) =>
+            (item.id || item.userId).trim() !== deletedId &&
+            (!deletedMob || normalizeIndianMobile10(item.mobileNumber) !== deletedMob)
+        )
+      );
+      setAllPayments((prev) =>
+        prev.filter(
+          (p) =>
+            p.userId !== deletedId &&
+            (!deletedMob || normalizeIndianMobile10(p.mobileNumber) !== deletedMob)
+        )
+      );
+      setBanner({
+        isError: false,
+        message:
+          lang === 'en'
+            ? `${st.fullName} ID permanently deleted from database.`
+            : `${st.fullName} નું ID ડેટાબેઝમાંથી કાયમ માટે ડિલીટ થઈ ગયું.`,
+      });
     } catch (err) {
       setBanner({ isError: true, message: formatAppError(err, 'Delete failed') });
     } finally {
@@ -2799,6 +2815,8 @@ const AppContent: React.FC = () => {
     try {
       await signOutAdminSession().catch(() => {});
       setAuthUser(null);
+      setVerifiedAdminUid('');
+      saveAdminSessionPref(false);
       setUserProfile(null);
       setIsProfileModalOpen(false);
       setApprovedConfirmation(null);
@@ -2813,6 +2831,13 @@ const AppContent: React.FC = () => {
   }, [clearLocalStudentSession, formatAppError]);
 
   const handleAdminLoginSuccess = (result: AdminPasscodeAuthResult) => {
+    if (result.user.email) registerVerifiedAdminEmail(result.user.email);
+    setVerifiedAdminUid(result.user.uid);
+    saveAdminSessionPref(true);
+    if (isAdminOnlyAccountEmail(result.user.email ?? '')) {
+      clearLocalStudentSession();
+      setUserProfile(null);
+    }
     setAuthUser(result.user);
     setSyncVersion((v) => v + 1);
     setRoute({ name: 'public', tab: 'admin' });
@@ -3165,7 +3190,7 @@ const AppContent: React.FC = () => {
         />
       </Suspense>
     );
-  } else if (route.name === 'subject' && isStudentLoggedIn) {
+  } else if (route.name === 'subject' && canAccessAppHome) {
     const subject = loadedSubjects[route.subjectId] ?? getCachedSubject(route.subjectId);
     if (!subject) {
       bodyNode = routeSpinner;
@@ -3196,7 +3221,7 @@ const AppContent: React.FC = () => {
         </Suspense>
       );
     }
-  } else if (route.name === 'quiz' && isStudentLoggedIn) {
+  } else if (route.name === 'quiz' && canAccessAppHome) {
     const subject = loadedSubjects[route.subjectId] ?? getCachedSubject(route.subjectId);
     const isMockRoute = route.chapterId === `mock_test_${route.subjectId}`;
     const chapter = isMockRoute
@@ -3275,19 +3300,13 @@ const AppContent: React.FC = () => {
       <div className="min-h-screen bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col">
         <TopNavHeader
           activeTab="quiz"
-          isStudentLoggedIn={isStudentLoggedIn}
-          studentName={effectiveStudentName}
+          isStudentLoggedIn={canAccessAppHome}
+          studentName={effectiveStudentName || (isAdmin ? 'Admin' : '')}
           studentMobile={linkedMobile10 || savedUserMeta.mobile}
           studentPhotoUrl={userProfile?.photoURL || authUser?.photoUrl || ''}
           studentEmail={userProfile?.email || authUser?.email || ''}
           mobileVerified={Boolean(userProfile?.mobileVerified)}
           isAdmin={isAdmin}
-          canUsePaperGenerator={canUsePaperGenerator}
-          onOpenPaperGenerator={
-            canUsePaperGenerator
-              ? () => setRoute({ name: 'paper_generator', returnTo: 'quiz' })
-              : undefined
-          }
           adminBadgeCount={unreadNotifBadge + unreadChatBadge + pendingBadge || liveAlerts.length}
           isDarkTheme={isDarkTheme}
           onSelectTab={(tab) => setRoute({ name: 'public', tab })}
@@ -3360,7 +3379,7 @@ const AppContent: React.FC = () => {
               </div>
             )}
 
-          {!isStudentLoggedIn ? (
+          {!canAccessAppHome ? (
             <StudentMobileLoginScreen
               authUser={authUser}
               userProfile={userProfile}
@@ -3386,7 +3405,6 @@ const AppContent: React.FC = () => {
               unlockedSubjects={effectiveUnlockedSubjects}
               freeMockUsedSubjects={effectiveFreeMockUsedSubjects}
               myPayments={myPayments}
-              recentAttempts={myAttempts}
               prefilledCode={prefilledCode}
               isBusy={isBusy}
               activeFolder={homeFolder}
@@ -3400,7 +3418,6 @@ const AppContent: React.FC = () => {
               onSubmitPayment={handleSubmitPayment}
               onRedeemCode={handleRedeemCode}
               onOpenSubject={(subjectId) => setRoute({ name: 'subject', subjectId })}
-              onOpenDisplaySettings={() => setShowDisplaySettings(true)}
               onNotify={(msg, isErr) => setBanner({ isError: Boolean(isErr), message: msg })}
               currentVersionName={currentVersionName}
               currentVersionCode={currentVersionCode}

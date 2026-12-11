@@ -68,6 +68,7 @@ import kotlin.coroutines.resumeWithException
 
 private const val ADMIN_OWNER_EMAIL = "omsai3248@gmail.com"
 private const val ADMIN_PHONE_E164 = "+919099592283"
+private val ADMIN_ONLY_EMAILS = setOf("nrahir333@gmail.com")
 private const val CODE_CHARSET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 private const val EXPECTED_DEBUG_CERT_SHA1 = "7c60102b8ecb85ffd89e24d3c22066150631b33d"
 
@@ -405,7 +406,13 @@ class NativeFirebaseBridge(
 
     private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
         if (!isAttached) return@AuthStateListener
-        emitAuthState(firebaseAuth.currentUser)
+        val current = firebaseAuth.currentUser
+        if (current != null) {
+            activity.lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { verifyAuthorizedAdminSuspended(current) }
+            }
+        }
+        emitAuthState(current)
         refreshPaymentListenersInternal()
     }
 
@@ -432,6 +439,11 @@ class NativeFirebaseBridge(
         val localAuth = auth ?: return
         if (db == null) return
         runCatching { localAuth.addAuthStateListener(authStateListener) }
+        localAuth.currentUser?.let { existingUser ->
+            activity.lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { verifyAuthorizedAdminSuspended(existingUser) }
+            }
+        }
         emitAuthState(localAuth.currentUser)
         syncPublicDeviceFcmRegistration()
         attemptAutoSignInWhenResumed()
@@ -508,7 +520,10 @@ class NativeFirebaseBridge(
                     val signed = localAuth.signInWithCredential(firebaseCred).awaitResult()
                     val signedUser = signed.user
                     if (signedUser != null) {
-                        runCatching { upsertUserProfileOnLoginSuspended(signedUser) }
+                        val isAdminUser = runCatching { verifyAuthorizedAdminSuspended(signedUser) }.getOrDefault(false)
+                        if (!isAdminOnlyEmail(signedUser.email) && !isAdminUser) {
+                            runCatching { upsertUserProfileOnLoginSuspended(signedUser) }
+                        }
                         emitAuthState(signedUser)
                     }
                 }
@@ -581,6 +596,9 @@ class NativeFirebaseBridge(
                         emitAuthState(null)
                         resolveCallError(callId, "ONLY_ADMIN_GOOGLE_EMAIL")
                         return@launch
+                    }
+                    if (signedUser != null && isAdminOnlyEmail(signedUser.email)) {
+                        setActiveStudentMobile("")
                     }
                     emitAuthState(signedUser)
                     resolveCallSuccess(callId, serializeUser(signedUser)?.toString() ?: "{}")
@@ -734,8 +752,25 @@ class NativeFirebaseBridge(
                         resolveCallError(callId, "Sign in failed")
                         return@launch
                     }
-                    val profileJson = withContext(Dispatchers.IO) {
-                        upsertUserProfileOnLoginSuspended(signedUser)
+                    val isAdminUser = withContext(Dispatchers.IO) {
+                        runCatching { verifyAuthorizedAdminSuspended(signedUser) }.getOrDefault(false)
+                    }
+                    val profileJson = if (isAdminOnlyEmail(signedUser.email) && isAdminUser) {
+                        setActiveStudentMobile("")
+                        JSONObject().apply {
+                            put("uid", signedUser.uid)
+                            put("name", signedUser.displayName?.trim().orEmpty().ifBlank { signedUser.email?.substringBefore("@").orEmpty() }.ifBlank { "Admin" })
+                            put("email", signedUser.email.orEmpty())
+                            put("photoURL", signedUser.photoUrl?.toString().orEmpty())
+                            put("mobileNumber", "")
+                            put("mobileVerified", false)
+                            put("createdAt", JSONObject.NULL)
+                            put("lastLoginAt", JSONObject.NULL)
+                        }
+                    } else {
+                        withContext(Dispatchers.IO) {
+                            upsertUserProfileOnLoginSuspended(signedUser)
+                        }
                     }
                     emitAuthState(signedUser)
                     val response = JSONObject().apply {
@@ -789,6 +824,23 @@ class NativeFirebaseBridge(
     }
 
     @JavascriptInterface
+    fun checkCurrentUserAdmin(callId: String) {
+        val currentUser = auth?.currentUser
+        if (currentUser == null) {
+            resolveCallSuccess(callId, "false")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val isAdmin = verifyAuthorizedAdminSuspended(currentUser)
+                resolveCallSuccess(callId, if (isAdmin) "true" else "false")
+            } catch (_: Throwable) {
+                resolveCallSuccess(callId, if (isCurrentUserAdmin()) "true" else "false")
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun getUserProfile(callId: String) {
         val currentUser = auth?.currentUser
         if (currentUser == null) {
@@ -797,6 +849,14 @@ class NativeFirebaseBridge(
         }
         activity.lifecycleScope.launch(Dispatchers.IO) {
             try {
+                if (isAdminOnlyEmail(currentUser.email)) {
+                    val isAdmin = runCatching { verifyAuthorizedAdminSuspended(currentUser) }.getOrDefault(false)
+                    if (isAdmin) {
+                        setActiveStudentMobile("")
+                        resolveCallSuccess(callId, "null")
+                        return@launch
+                    }
+                }
                 val profileJson = upsertUserProfileOnLoginSuspended(currentUser)
                 resolveCallSuccess(callId, profileJson.toString())
             } catch (e: Throwable) {
@@ -820,6 +880,10 @@ class NativeFirebaseBridge(
 
         activity.lifecycleScope.launch(Dispatchers.IO) {
             try {
+                if (isAdminOnlyEmail(currentUser.email)) {
+                    resolveCallError(callId, "ADMIN_ONLY_ACCOUNT")
+                    return@launch
+                }
                 val obj = JSONObject(payloadJson)
                 val rawMobile = obj.optString("mobileNumber", "").replace(Regex("\\D"), "")
                 val mobile10 = if (rawMobile.length >= 10) rawMobile.takeLast(10) else rawMobile
@@ -3931,6 +3995,243 @@ class NativeFirebaseBridge(
     }
 
 
+    private fun isAdminOnlyEmail(email: String?): Boolean {
+        val clean = email?.trim()?.lowercase().orEmpty()
+        return clean.isNotBlank() && ADMIN_ONLY_EMAILS.contains(clean)
+    }
+
+    private suspend fun deleteDocRefsInBatches(
+        localDb: FirebaseFirestore,
+        refs: Collection<com.google.firebase.firestore.DocumentReference>
+    ) {
+        val unique = LinkedHashMap<String, com.google.firebase.firestore.DocumentReference>()
+        refs.forEach { unique[it.path] = it }
+        if (unique.isEmpty()) return
+        val list = unique.values.toList()
+        if (list.size == 1) {
+            runCatching { list[0].delete().awaitResult() }
+            return
+        }
+        list.chunked(400).forEach { chunk ->
+            val batch = localDb.batch()
+            chunk.forEach { batch.delete(it) }
+            runCatching { batch.commit().awaitResult() }.onFailure {
+                chunk.forEach { ref -> runCatching { ref.delete().awaitResult() } }
+            }
+        }
+    }
+
+    private suspend fun purgeStudentCompletelySuspended(
+        localDb: FirebaseFirestore,
+        studentIdInput: String,
+        mobileHint: String = "",
+        emailHint: String = "",
+        preserveAdminPapers: Boolean = false
+    ) {
+        val studentIdsToDelete = linkedSetOf<String>()
+        val mobilesToDelete = linkedSetOf<String>()
+        val emailsToSearch = linkedSetOf<String>()
+        val userUidsToDelete = linkedSetOf<String>()
+        val paymentIdsToDelete = linkedSetOf<String>()
+        val utrKeysToDelete = linkedSetOf<String>()
+
+        fun collectMobile10(raw: String?) {
+            val digits = raw.orEmpty().replace(Regex("\\D"), "")
+            val mob10 = if (digits.length >= 10) digits.takeLast(10) else digits
+            if (Regex("^[0-9]{10}$").matches(mob10)) {
+                mobilesToDelete.add(mob10)
+            }
+        }
+
+        val cleanStudentId = studentIdInput.trim()
+        if (cleanStudentId.isNotBlank()) {
+            studentIdsToDelete.add(cleanStudentId)
+            if (cleanStudentId.startsWith("mob_")) {
+                collectMobile10(cleanStudentId.removePrefix("mob_"))
+            } else {
+                userUidsToDelete.add(cleanStudentId)
+            }
+        }
+        collectMobile10(mobileHint)
+        val cleanEmailHint = emailHint.trim()
+        if (cleanEmailHint.isNotBlank()) {
+            emailsToSearch.add(cleanEmailHint)
+            emailsToSearch.add(cleanEmailHint.lowercase())
+        }
+
+        // 1. Inspect existing student doc to discover its real mobile, email, paymentRequestIds, userId
+        if (cleanStudentId.isNotBlank()) {
+            val existingStudent = runCatching {
+                localDb.collection("students").document(cleanStudentId).get().awaitResult()
+            }.getOrNull()
+            if (existingStudent != null && existingStudent.exists()) {
+                collectMobile10(existingStudent.getString("mobileNumber"))
+                val docEmail = existingStudent.getString("email").orEmpty().trim()
+                if (docEmail.isNotBlank()) {
+                    emailsToSearch.add(docEmail)
+                    emailsToSearch.add(docEmail.lowercase())
+                }
+                val docUid = existingStudent.getString("userId").orEmpty().trim()
+                if (docUid.isNotBlank()) {
+                    studentIdsToDelete.add(docUid)
+                    if (!docUid.startsWith("mob_")) userUidsToDelete.add(docUid)
+                }
+                val payIds = existingStudent.get("paymentRequestIds") as? List<*>
+                payIds?.forEach { pid ->
+                    val cleanPid = pid?.toString()?.trim().orEmpty()
+                    if (cleanPid.isNotBlank()) paymentIdsToDelete.add(cleanPid)
+                }
+            }
+        }
+
+        // 2. Look up mobile_number_locks/{mobile10} to discover linked Firebase UID(s)
+        mobilesToDelete.toList().forEach { mob10 ->
+            studentIdsToDelete.add("mob_$mob10")
+            val lockSnap = runCatching {
+                localDb.collection("mobile_number_locks").document(mob10).get().awaitResult()
+            }.getOrNull()
+            val lockUid = lockSnap?.getString("uid").orEmpty().trim()
+            if (lockUid.isNotBlank()) {
+                userUidsToDelete.add(lockUid)
+            }
+        }
+
+        // 3. Look up users/{uid} matching mobileNumber or email
+        mobilesToDelete.toList().forEach { mob10 ->
+            val byMob = runCatching {
+                localDb.collection("users").whereEqualTo("mobileNumber", "+91$mob10").get().awaitResult()
+            }.getOrNull()
+            byMob?.documents?.forEach { uDoc ->
+                userUidsToDelete.add(uDoc.id)
+                val uEmail = uDoc.getString("email").orEmpty().trim()
+                if (uEmail.isNotBlank()) {
+                    emailsToSearch.add(uEmail)
+                    emailsToSearch.add(uEmail.lowercase())
+                }
+            }
+        }
+        emailsToSearch.toList().forEach { em ->
+            val byEmail = runCatching {
+                localDb.collection("users").whereEqualTo("email", em).get().awaitResult()
+            }.getOrNull()
+            byEmail?.documents?.forEach { uDoc ->
+                userUidsToDelete.add(uDoc.id)
+                collectMobile10(uDoc.getString("mobileNumber"))
+            }
+            val stuByEmail = runCatching {
+                localDb.collection("students").whereEqualTo("email", em).get().awaitResult()
+            }.getOrNull()
+            stuByEmail?.documents?.forEach { sDoc ->
+                studentIdsToDelete.add(sDoc.id)
+                collectMobile10(sDoc.getString("mobileNumber"))
+            }
+        }
+
+        // Also check any mobile_number_locks discovered via users/{uid}
+        userUidsToDelete.toList().forEach { uid ->
+            studentIdsToDelete.add(uid)
+            val uSnap = runCatching {
+                localDb.collection("users").document(uid).get().awaitResult()
+            }.getOrNull()
+            if (uSnap != null && uSnap.exists()) {
+                collectMobile10(uSnap.getString("mobileNumber"))
+            }
+        }
+        mobilesToDelete.toList().forEach { mob10 ->
+            studentIdsToDelete.add("mob_$mob10")
+        }
+
+        val refsToDelete = mutableListOf<com.google.firebase.firestore.DocumentReference>()
+
+        // 4. Delete all matching students/{id} + quiz_attempts subcollection
+        studentIdsToDelete.forEach { sid ->
+            val sRef = localDb.collection("students").document(sid)
+            val attemptsSnap = runCatching {
+                sRef.collection("quiz_attempts").get().awaitResult()
+            }.getOrNull()
+            attemptsSnap?.documents?.forEach { refsToDelete.add(it.reference) }
+            refsToDelete.add(sRef)
+        }
+
+        // 5. Delete all matching mobile_number_locks/{mobile10}
+        mobilesToDelete.forEach { mob10 ->
+            refsToDelete.add(localDb.collection("mobile_number_locks").document(mob10))
+        }
+
+        // 6. Delete all matching users/{uid} (never touches /admins/{uid} or /admin_invites/*)
+        userUidsToDelete.forEach { uid ->
+            refsToDelete.add(localDb.collection("users").document(uid))
+        }
+
+        // 7. Find & delete all matching payment_requests + their utr_locks
+        val payIdsCollected = linkedSetOf<String>()
+        payIdsCollected.addAll(paymentIdsToDelete)
+        mobilesToDelete.forEach { mob10 ->
+            val snap = runCatching {
+                localDb.collection("payment_requests").whereEqualTo("mobileNumber", mob10).get().awaitResult()
+            }.getOrNull()
+            snap?.documents?.forEach { doc ->
+                payIdsCollected.add(doc.id)
+                val utr = doc.getString("utrNormalized").orEmpty().trim()
+                if (utr.isNotBlank()) utrKeysToDelete.add(utr)
+            }
+        }
+        (studentIdsToDelete + userUidsToDelete).forEach { targetUid ->
+            val snap = runCatching {
+                localDb.collection("payment_requests").whereEqualTo("userId", targetUid).get().awaitResult()
+            }.getOrNull()
+            snap?.documents?.forEach { doc ->
+                payIdsCollected.add(doc.id)
+                val utr = doc.getString("utrNormalized").orEmpty().trim()
+                if (utr.isNotBlank()) utrKeysToDelete.add(utr)
+            }
+        }
+        payIdsCollected.forEach { pid ->
+            val pRef = localDb.collection("payment_requests").document(pid)
+            val pSnap = runCatching { pRef.get().awaitResult() }.getOrNull()
+            val utr = pSnap?.getString("utrNormalized").orEmpty().trim()
+            if (utr.isNotBlank()) utrKeysToDelete.add(utr)
+            refsToDelete.add(pRef)
+        }
+        utrKeysToDelete.forEach { utr ->
+            refsToDelete.add(localDb.collection("utr_locks").document(utr))
+        }
+
+        // 8. Delete generated_papers belonging to deleted student IDs (preserving active admin papers if requested)
+        val paperOwnerIds = linkedSetOf<String>()
+        paperOwnerIds.addAll(studentIdsToDelete.filter { it.startsWith("mob_") })
+        if (!preserveAdminPapers) {
+            userUidsToDelete.forEach { uid ->
+                val isTargetAdmin = runCatching {
+                    localDb.collection("admins").document(uid).get().awaitResult().exists()
+                }.getOrDefault(false)
+                if (!isTargetAdmin) {
+                    paperOwnerIds.add(uid)
+                }
+            }
+        }
+        paperOwnerIds.forEach { ownerId ->
+            val papersSnap = runCatching {
+                localDb.collection("generated_papers").whereEqualTo("userId", ownerId).get().awaitResult()
+            }.getOrNull()
+            papersSnap?.documents?.forEach { refsToDelete.add(it.reference) }
+        }
+
+        deleteDocRefsInBatches(localDb, refsToDelete)
+
+        // 9. Remove from local device backup prefs if present
+        runCatching {
+            val prefs = appContext.getSharedPreferences("std10_student_backup_prefs", Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+            val activeId = prefs.getString("active_student_id", null).orEmpty().trim()
+            studentIdsToDelete.forEach { sid ->
+                editor.remove(sid)
+                if (activeId == sid) editor.remove("active_student_id")
+            }
+            editor.apply()
+        }
+    }
+
     @JavascriptInterface
     fun deleteStudent(callId: String, payloadJson: String) {
         val localDb = db ?: run {
@@ -3938,33 +4239,120 @@ class NativeFirebaseBridge(
             return
         }
         activity.lifecycleScope.launch(Dispatchers.IO) {
-            if (!isCurrentUserAdmin()) {
+            val authorized = isCurrentUserAdmin() || verifyAuthorizedAdminSuspended(auth?.currentUser)
+            if (!authorized) {
                 resolveCallError(callId, "Authentication session not ready.")
                 return@launch
             }
             val obj = JSONObject(payloadJson)
-            val studentId = obj.getString("studentId").trim()
-            val studentRef = localDb.collection("students").document(studentId)
+            val studentId = obj.optString("studentId", "").trim()
+            val mobileNumber = obj.optString("mobileNumber", "").trim()
+            val email = obj.optString("email", "").trim()
             try {
-                val attemptsSnap = studentRef.collection("quiz_attempts").get().awaitResult()
-                val attemptRefs = attemptsSnap.documents.map { it.reference }
-                if (attemptRefs.isEmpty()) {
-                    studentRef.delete().awaitResult()
-                } else {
-                    val chunks = attemptRefs.chunked(400)
-                    chunks.forEachIndexed { idx, chunk ->
-                        val batch = localDb.batch()
-                        chunk.forEach { batch.delete(it) }
-                        if (idx == chunks.lastIndex) {
-                            batch.delete(studentRef)
-                        }
-                        batch.commit().awaitResult()
-                    }
-                }
+                purgeStudentCompletelySuspended(
+                    localDb = localDb,
+                    studentIdInput = studentId,
+                    mobileHint = mobileNumber,
+                    emailHint = email,
+                    preserveAdminPapers = false
+                )
                 resolveCallSuccess(callId, "true")
             } catch (e: Exception) {
-                handleFirestoreError(e, OperationType.DELETE, studentRef.path)
+                handleFirestoreError(e, OperationType.DELETE, "students/$studentId")
                 resolveCallError(callId, e.localizedMessage ?: "Failed to delete student")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun purgeAdminOnlyStudentRecords(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallSuccess(callId, "false")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            val authorized = isCurrentUserAdmin() || verifyAuthorizedAdminSuspended(auth?.currentUser)
+            if (!authorized) {
+                resolveCallSuccess(callId, "false")
+                return@launch
+            }
+            try {
+                val obj = JSONObject(payloadJson)
+                val targetEmail = obj.optString("email", "nrahir333@gmail.com").trim().lowercase()
+                val mobilePrefix = obj.optString("mobilePrefix", "777777777").replace(Regex("\\D"), "")
+
+                val matchedStudentIds = linkedSetOf<String>()
+                val matchedMobiles = linkedSetOf<String>()
+
+                // Scan students collection for matching email or mobile prefix (e.g. 777777777 / 7777777777)
+                val allStudentsSnap = runCatching {
+                    localDb.collection("students").get().awaitResult()
+                }.getOrNull()
+                allStudentsSnap?.documents?.forEach { doc ->
+                    val docEmail = doc.getString("email").orEmpty().trim().lowercase()
+                    val docMob = doc.getString("mobileNumber").orEmpty().replace(Regex("\\D"), "")
+                    val idMatches = mobilePrefix.isNotBlank() && doc.id.contains(mobilePrefix)
+                    val mobMatches = mobilePrefix.isNotBlank() && docMob.contains(mobilePrefix)
+                    val emailMatches = targetEmail.isNotBlank() && docEmail == targetEmail
+                    if (emailMatches || mobMatches || idMatches) {
+                        matchedStudentIds.add(doc.id)
+                        if (docMob.length >= 10) matchedMobiles.add(docMob.takeLast(10))
+                    }
+                }
+
+                // Also scan users collection for matching email or mobile prefix
+                val allUsersSnap = runCatching {
+                    localDb.collection("users").get().awaitResult()
+                }.getOrNull()
+                allUsersSnap?.documents?.forEach { doc ->
+                    val docEmail = doc.getString("email").orEmpty().trim().lowercase()
+                    val docMob = doc.getString("mobileNumber").orEmpty().replace(Regex("\\D"), "")
+                    val emailMatches = targetEmail.isNotBlank() && docEmail == targetEmail
+                    val mobMatches = mobilePrefix.isNotBlank() && docMob.contains(mobilePrefix)
+                    if (emailMatches || mobMatches) {
+                        matchedStudentIds.add(doc.id)
+                        if (docMob.length >= 10) matchedMobiles.add(docMob.takeLast(10))
+                    }
+                }
+
+                // Also check direct mobile_number_locks for 10-digit repeated 7s (7777777777)
+                if (mobilePrefix == "777777777") {
+                    matchedMobiles.add("7777777777")
+                }
+
+                var purged = false
+                matchedStudentIds.forEach { sid ->
+                    purgeStudentCompletelySuspended(
+                        localDb = localDb,
+                        studentIdInput = sid,
+                        emailHint = targetEmail,
+                        preserveAdminPapers = true
+                    )
+                    purged = true
+                }
+                matchedMobiles.forEach { mob10 ->
+                    purgeStudentCompletelySuspended(
+                        localDb = localDb,
+                        studentIdInput = "mob_$mob10",
+                        mobileHint = mob10,
+                        emailHint = targetEmail,
+                        preserveAdminPapers = true
+                    )
+                    purged = true
+                }
+                if (!purged && targetEmail.isNotBlank()) {
+                    purgeStudentCompletelySuspended(
+                        localDb = localDb,
+                        studentIdInput = "",
+                        emailHint = targetEmail,
+                        preserveAdminPapers = true
+                    )
+                }
+
+                resolveCallSuccess(callId, if (purged) "true" else "false")
+            } catch (e: Throwable) {
+                Log.w("NativeFirebase", "purgeAdminOnlyStudentRecords skipped: ${e.message}")
+                resolveCallSuccess(callId, "false")
             }
         }
     }

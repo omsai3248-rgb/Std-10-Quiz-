@@ -232,6 +232,35 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
       return copy;
     };
 
+    const storageKey = `std10_custom_paper_last_auto_${blueprint.subjectId}`;
+    const lastAutoKeySet = new Set<string>(selectedKeySet);
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const k of parsed) {
+            if (typeof k === 'string') lastAutoKeySet.add(k);
+          }
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    const shuffleFreshFirst = (entries: CatalogQuestionEntry[]): CatalogQuestionEntry[] => {
+      const fresh: CatalogQuestionEntry[] = [];
+      const previouslyPicked: CatalogQuestionEntry[] = [];
+      for (const e of entries) {
+        if (lastAutoKeySet.has(e.key)) {
+          previouslyPicked.push(e);
+        } else {
+          fresh.push(e);
+        }
+      }
+      return [...shuffle(fresh), ...shuffle(previouslyPicked)];
+    };
+
     const picked: CustomPaperSelectionItem[] = [];
     const usedKeys = new Set<string>();
     let remaining = target;
@@ -256,19 +285,33 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
 
     if (blueprint.subjectId === 'gujarati') {
       // Gujarati blueprint: A (ગદ્ય 1-4M), B (પદ્ય 1-4M), C (વ્યાકરણ 1M), D (લેખન 4M/8M)
-      const gA1 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
-      const gA23 = shuffle(
+      const gA1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks === 1)
+      );
+      const gA23 = shuffleFreshFirst(
         filterByChapter(catalogBySection.A).filter((e) => e.marks === 2 || e.marks === 3)
       );
-      const gA4 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 4));
-      const gB1 = shuffle(filterByChapter(catalogBySection.B).filter((e) => e.marks === 1));
-      const gB23 = shuffle(
+      const gA4 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks === 4)
+      );
+      const gB1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.B).filter((e) => e.marks === 1)
+      );
+      const gB23 = shuffleFreshFirst(
         filterByChapter(catalogBySection.B).filter((e) => e.marks === 2 || e.marks === 3)
       );
-      const gB4 = shuffle(filterByChapter(catalogBySection.B).filter((e) => e.marks === 4));
-      const gC1 = shuffle(filterByChapter(catalogBySection.C).filter((e) => e.marks === 1));
-      const gD4 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks === 4));
-      const gD8 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks === 8));
+      const gB4 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.B).filter((e) => e.marks === 4)
+      );
+      const gC1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.C).filter((e) => e.marks === 1)
+      );
+      const gD4 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.D).filter((e) => e.marks === 4)
+      );
+      const gD8 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.D).filter((e) => e.marks === 8)
+      );
 
       // Allocate ~25% each to A, B, C, D when full-syllabus; fall back gracefully if filtered
       if (target >= 40) addFrom(gD8, 1);
@@ -291,14 +334,26 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
       }
     } else if (blueprint.subjectId === 'english') {
       // English (SL - 16) blueprint: A (Prose), B (Poem/Data/Dialogue), C (Functions/Vocab), D (Grammar), E (Writing)
-      const eA1 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
-      const eA23 = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks >= 2));
-      const eB = shuffle(filterByChapter(catalogBySection.B));
-      const eC1 = shuffle(filterByChapter(catalogBySection.C).filter((e) => e.marks === 1));
-      const eC3 = shuffle(filterByChapter(catalogBySection.C).filter((e) => e.marks >= 2));
-      const eD1 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks === 1));
-      const eD23 = shuffle(filterByChapter(catalogBySection.D).filter((e) => e.marks >= 2));
-      const eE = shuffle(filterByChapter(catalogBySection.E));
+      const eA1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks === 1)
+      );
+      const eA23 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks >= 2)
+      );
+      const eB = shuffleFreshFirst(filterByChapter(catalogBySection.B));
+      const eC1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.C).filter((e) => e.marks === 1)
+      );
+      const eC3 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.C).filter((e) => e.marks >= 2)
+      );
+      const eD1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.D).filter((e) => e.marks === 1)
+      );
+      const eD23 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.D).filter((e) => e.marks >= 2)
+      );
+      const eE = shuffleFreshFirst(filterByChapter(catalogBySection.E));
 
       if (target >= 30) addFrom(eE, Math.max(1, Math.floor((target * 0.2) / 5)));
       addFrom(eB, Math.max(1, Math.floor((target * 0.2) / 4)));
@@ -324,10 +379,10 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
       blueprint.subjectId === 'tst_paper_2'
     ) {
       // SEB TST Std 9: Balanced split across Sections A, B, C, D
-      const sA = shuffle(filterByChapter(catalogBySection.A));
-      const sB = shuffle(filterByChapter(catalogBySection.B));
-      const sC = shuffle(filterByChapter(catalogBySection.C));
-      const sD = shuffle(filterByChapter(catalogBySection.D));
+      const sA = shuffleFreshFirst(filterByChapter(catalogBySection.A));
+      const sB = shuffleFreshFirst(filterByChapter(catalogBySection.B));
+      const sC = shuffleFreshFirst(filterByChapter(catalogBySection.C));
+      const sD = shuffleFreshFirst(filterByChapter(catalogBySection.D));
       const share = Math.max(1, Math.floor(target / 4));
       addFrom(sA, share);
       addFrom(sB, share);
@@ -340,10 +395,12 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
         addFrom(sD, remaining);
       }
     } else {
-      const poolA = shuffle(filterByChapter(catalogBySection.A).filter((e) => e.marks === 1));
-      const poolB = shuffle(filterByChapter(catalogBySection.B));
-      const poolC = shuffle(filterByChapter(catalogBySection.C));
-      const poolD = shuffle(filterByChapter(catalogBySection.D));
+      const poolA = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks === 1)
+      );
+      const poolB = shuffleFreshFirst(filterByChapter(catalogBySection.B));
+      const poolC = shuffleFreshFirst(filterByChapter(catalogBySection.C));
+      const poolD = shuffleFreshFirst(filterByChapter(catalogBySection.D));
 
       // Proportional GSEB-like weightage: ~30% A, ~25% B, ~25% C, ~20% D
       const wantD = Math.floor((target * 0.2) / 4);
@@ -365,6 +422,11 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
     }
 
     if (picked.length > 0) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(Array.from(usedKeys)));
+      } catch {
+        // Ignore storage errors
+      }
       onChangeItems(picked);
     }
   };

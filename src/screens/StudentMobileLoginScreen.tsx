@@ -160,6 +160,10 @@ export const StudentMobileLoginScreen: React.FC<StudentMobileLoginScreenProps> =
         return isEn
           ? 'A mobile number is already linked to your Google account.'
           : 'તમારા Google એકાઉન્ટ સાથે પહેલેથી એક મોબાઇલ નંબર જોડાયેલો છે.';
+      case 'ADMIN_ONLY_ACCOUNT':
+        return isEn
+          ? 'This email is configured as an Admin-only account. Please use Admin Login.'
+          : 'આ ઈમેઈલ માત્ર Admin એકાઉન્ટ માટે છે. કૃપા કરીને Admin Login નો ઉપયોગ કરો.';
       case 'AUTH_REQUIRED':
         return isEn
           ? 'Please sign in with Google first.'

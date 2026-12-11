@@ -1728,16 +1728,45 @@ class A4CanvasPager {
       return { kind: 'normal', markerW: 0, lines };
     });
 
-    // Keep prefix + first 2 lines together cleanly
-    const firstBlock = blocks[0];
-    const firstTwoH = firstBlock
-      ? firstBlock.lines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 4
-      : aLineH + 4;
-    this.ensureSpace(firstTwoH);
+    // Pre-measure structured Answer Key table (e.g., Maths statistics table or Science/SS comparison table)
+    const hasAnswerTable = Boolean(question.answerTable && question.answerTable.rows.length > 0);
+    const tblPt = this.columns === 2 ? 8.8 : 9.6;
+    const measuredAnswerTbl = hasAnswerTable && question.answerTable
+      ? measureRichDataTable(
+          this.ctx,
+          this.scale,
+          question.answerTable,
+          textW,
+          tblPt,
+          tblPt + 2.6
+        )
+      : null;
 
-    // Draw slot number prefix aligned to baseline of line 1
+    // For Maths Statistics questions (dataTable present or Maths pool), always draw the table FIRST, then the steps & answer
+    const renderTableFirst = Boolean(
+      measuredAnswerTbl && (Boolean(question.dataTable) || slot.poolId.startsWith('m_'))
+    );
+    const firstBlock = blocks[0];
+    const hasLeadingHeading = Boolean(firstBlock && firstBlock.kind === 'heading');
+
+    // Keep prefix + first lines (or heading + top rows of table) together cleanly
+    if (renderTableFirst && measuredAnswerTbl) {
+      const headingH = hasLeadingHeading && firstBlock
+        ? firstBlock.lines.reduce((s, l) => s + l.heightPt, 0) + 2
+        : 0;
+      const tblKeepH =
+        (measuredAnswerTbl.rowHeights[0] ?? 15) + (measuredAnswerTbl.rowHeights[1] ?? 15) + 4;
+      this.ensureSpace(headingH + tblKeepH);
+    } else {
+      const firstTwoH = firstBlock
+        ? firstBlock.lines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 4
+        : aLineH + 4;
+      this.ensureSpace(firstTwoH);
+    }
+
+    // Draw slot number prefix aligned to baseline of line 1 (or top of table if no leading heading)
     if (prefix) {
-      const firstLn = firstBlock?.lines[0];
+      const firstLn = hasLeadingHeading || !renderTableFirst ? firstBlock?.lines[0] : undefined;
       const prefixNode = parseRichNodes(prefix);
       const prefixBaseOff = firstLn
         ? Math.max(0, (firstLn.heightPt - (firstLn.ascentPt + firstLn.descentPt)) * 0.45) + firstLn.ascentPt
@@ -1762,7 +1791,7 @@ class A4CanvasPager {
     }
 
     let isVeryFirstLine = true;
-    for (const blk of blocks) {
+    const drawWrappedBlock = (blk: WrappedParaBlock) => {
       const weight: 400 | 700 = blk.kind === 'heading' ? 700 : 400;
       const color = blk.kind === 'heading' ? '#065F46' : '#0F172A';
 
@@ -1815,21 +1844,31 @@ class A4CanvasPager {
       if (blk.kind === 'bullet') {
         this.y += 1.0;
       }
-    }
+    };
 
-    // Render structured Answer Key table (e.g., 2-column તફાવત comparison table or Maths statistics table)
-    if (question.answerTable && question.answerTable.rows.length > 0) {
-      const tblPt = this.columns === 2 ? 8.8 : 9.6;
-      const measuredTbl = measureRichDataTable(
-        this.ctx,
-        this.scale,
-        question.answerTable,
-        textW,
-        tblPt,
-        tblPt + 2.6
-      );
-      this.y += 1.5;
-      this.drawRichDataTableBlock(measuredTbl, indentPt);
+    if (renderTableFirst && measuredAnswerTbl) {
+      // 1) Optional leading heading (e.g., "ઉકેલ (પદ-વિચલનની રીત) :") beside question number
+      const startIdx = hasLeadingHeading && firstBlock ? 1 : 0;
+      if (startIdx === 1 && firstBlock) {
+        drawWrappedBlock(firstBlock);
+        this.y += 1.8;
+      }
+      // 2) Draw the Statistics calculation table FIRST
+      this.drawRichDataTableBlock(measuredAnswerTbl, indentPt);
+      this.y += 2.2;
+      isVeryFirstLine = false;
+      // 3) Draw formula, substitution steps, and final answer AFTER the table
+      for (let bi = startIdx; bi < blocks.length; bi++) {
+        drawWrappedBlock(blocks[bi]);
+      }
+    } else {
+      for (const blk of blocks) {
+        drawWrappedBlock(blk);
+      }
+      if (measuredAnswerTbl) {
+        this.y += 1.5;
+        this.drawRichDataTableBlock(measuredAnswerTbl, indentPt);
+      }
     }
 
     // Subtle divider gap between multi-line/descriptive answers for crisp visual separation

@@ -612,6 +612,9 @@ object AdminNotificationHelper {
     ) {
         ensureChannels(context)
         if (!hasNotificationPermission(context)) return
+        // Suppress unnecessary alerts (student login, registration, quiz plays, code redemption)
+        // Only important alerts (e.g., payment requests/screenshots, admin chat) should notify Admin.
+        if (category in setOf("login", "registration", "quiz_activity", "code_redeem")) return
         if (!isCategoryEnabled(context, category)) return
         if (!markDedupeShown(context, "act_$notifId")) return
 

@@ -205,13 +205,18 @@ export function buildQuizUnlockWhatsAppHref(
     studentName: string;
     mobileNumber: string;
     unlockedScope: string;
+    unlockedLabels?: string[];
   },
   lang: 'gu' | 'en' = 'gu'
 ): string {
-  const subjectName = getSubjectDisplayName(params.unlockedScope || 'all', lang);
+  const customLabels = (params.unlockedLabels ?? []).map((s) => s.trim()).filter(Boolean);
+  const subjectName =
+    customLabels.length > 0
+      ? customLabels.join(', ')
+      : getSubjectDisplayName(params.unlockedScope || 'all', lang);
   const cleanName = params.studentName.trim() || (lang === 'en' ? 'Student' : 'વિદ્યાર્થી');
   const cleanMob = params.mobileNumber.replace(/\D/g, '').slice(-10);
-  const isAll = !params.unlockedScope || params.unlockedScope === 'all';
+  const isAll = customLabels.length === 0 && (!params.unlockedScope || params.unlockedScope === 'all');
   const lines =
     lang === 'en'
       ? [
@@ -225,12 +230,12 @@ export function buildQuizUnlockWhatsAppHref(
         ]
       : [
           `નમસ્તે ${cleanName},`,
-          `અભિનંદન! તમારી ધોરણ 10 Quick Quiz એપમાં ક્વિઝ એડમિન દ્વારા અનલૉક (Unlock) કરી દેવામાં આવી છે ✅`,
+          `અભિનંદન! તમારી Quick Quiz એપમાં નીચે મુજબના વિષયો એડમિન દ્વારા અનલૉક (Unlock) કરી દેવામાં આવ્યા છે ✅`,
           '',
           `🔓 અનલૉક વિષય: *${isAll ? 'બધા વિષયો (Full Access)' : subjectName}*`,
           ...(cleanMob ? [`• મોબાઇલ: +91 ${cleanMob}`] : []),
           '',
-          'હવે Quick Quiz એપ ખોલીને તરત જ બધા પ્રકરણોની ક્વિઝ અને બોર્ડ મોક ટેસ્ટની પ્રેક્ટિસ શરૂ કરી શકો છો. શુભેચ્છાઓ! 🎓',
+          'હવે Quick Quiz એપ ખોલીને તરત જ પ્રેક્ટિસ અને બોર્ડ મોક ટેસ્ટ શરૂ કરી શકો છો. શુભેચ્છાઓ! 🎓',
         ];
 
   const phone = formatIndianWhatsAppPhone(params.mobileNumber);
