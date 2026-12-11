@@ -109,6 +109,7 @@ interface FillBlankWordChipsPanelProps {
   plainText?: boolean;
   optionFontPx?: number;
   optionMinHeightPx?: number;
+  useThreeCol?: boolean;
   onSelectWord: (optionIdx: number) => void;
   onHoverDropZoneChange?: (hovered: boolean) => void;
 }
@@ -123,6 +124,7 @@ export const FillBlankWordChipsPanel: React.FC<FillBlankWordChipsPanelProps> = (
   plainText = false,
   optionFontPx,
   optionMinHeightPx = 54,
+  useThreeCol,
   onSelectWord,
   onHoverDropZoneChange,
 }) => {
@@ -208,7 +210,15 @@ export const FillBlankWordChipsPanel: React.FC<FillBlankWordChipsPanelProps> = (
     }
   };
 
-  const hasLongOption = question.options.some((opt) => opt.trim().length > 18);
+  const hasLongOption = question.options.some((opt) => opt.trim().length > 16);
+  const gridColsClass =
+    useThreeCol !== undefined
+      ? useThreeCol
+        ? 'grid-cols-3'
+        : 'grid-cols-1'
+      : hasLongOption
+        ? 'grid-cols-1'
+        : 'grid-cols-1 sm:grid-cols-3';
 
   return (
     <div
@@ -216,18 +226,16 @@ export const FillBlankWordChipsPanel: React.FC<FillBlankWordChipsPanelProps> = (
       className="rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] p-3.5 sm:p-4 space-y-3 shadow-xs select-none"
     >
       {!isAnswered && (
-        <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-[#0F766E] dark:text-[#5EEAD4]">
+        <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0F766E] dark:text-[#5EEAD4]">
           <Sparkles className="h-4 w-4 shrink-0" />
-          <span>સાચો શબ્દ ટૅપ કરો અથવા ખેંચીને (Drag) ખાલી જગ્યામાં મૂકો:</span>
+          <span className="quiz-readable-text">
+            સાચો શબ્દ ટૅપ કરો અથવા ખેંચીને (Drag) ખાલી જગ્યામાં મૂકો:
+          </span>
         </div>
       )}
 
       {/* Exactly 3 Word Chips — NO A/B/C letter badges */}
-      <div
-        className={`grid gap-2.5 ${
-          hasLongOption ? 'grid-cols-1' : 'grid-cols-1 min-[340px]:grid-cols-3'
-        }`}
-      >
+      <div className={`grid gap-2.5 sm:gap-3 ${gridColsClass}`}>
         {question.options.map((word, idx) => {
           const isSelected = chosenIndex === idx;
           const isCorrect = idx === question.correctIndex;
@@ -272,8 +280,9 @@ export const FillBlankWordChipsPanel: React.FC<FillBlankWordChipsPanelProps> = (
                 touchAction: isAnswered ? 'auto' : 'none',
                 minHeight: `${Math.max(50, optionMinHeightPx)}px`,
                 fontSize: optionFontPx ? `${optionFontPx}px` : undefined,
+                lineHeight: 1.55,
               }}
-              className={`w-full rounded-xl border-2 px-3.5 py-2.5 font-bold flex items-center justify-center gap-2 text-center transition-all shadow-2xs ${chipCls} ${
+              className={`w-full min-w-0 rounded-xl border-2 px-4 py-2.5 font-bold flex items-center justify-center gap-2 text-center transition-all shadow-2xs ${chipCls} ${
                 isAnswered ? 'cursor-default' : 'cursor-grab active:cursor-grabbing active:scale-[0.98]'
               }`}
             >

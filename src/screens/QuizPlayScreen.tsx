@@ -132,6 +132,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   onExit,
 }) => {
   const {
+    deviceType,
     layoutWidthDp,
     layoutHeightDp,
     effectiveOrientation,
@@ -558,14 +559,31 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     [activeQuestion]
   );
 
+  // Smart Boards & Tablets always render full-width TOP Question (large text) + BOTTOM Options neatly arranged.
+  // Side-by-side split is reserved only for short-height landscape phones or foldable book posture.
+  const isTabletOrBoard =
+    hingePosture !== 'book' &&
+    hingePosture !== 'tabletop' &&
+    (isTvOrSmartBoard ||
+      deviceType === 'tablet' ||
+      deviceType === 'smart_board' ||
+      deviceType === 'android_tv' ||
+      deviceType === 'large_touchscreen' ||
+      deviceType === 'landscape_monitor' ||
+      (isLargeScreen && layoutHeightDp >= 520));
+
+  const useSideBySideSplit =
+    useSplitQuizCockpit && !isTabletOrBoard && hingePosture !== 'tabletop';
+
   const metrics = useMemo(() => {
     if (!activeQuestion) return null;
     return computeQuizResponsiveMetrics({
       widthDp: layoutWidthDp,
       heightDp: layoutHeightDp,
       effectiveOrientation,
-      useSplitQuizCockpit,
+      useSplitQuizCockpit: useSideBySideSplit,
       isTvOrSmartBoard,
+      isTabletOrBoard,
       question: activeQuestion,
       hasMatchingTable: Boolean(parsedMatching),
       isTapFill,
@@ -575,8 +593,9 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     layoutWidthDp,
     layoutHeightDp,
     effectiveOrientation,
-    useSplitQuizCockpit,
+    useSideBySideSplit,
     isTvOrSmartBoard,
+    isTabletOrBoard,
     activeQuestion,
     parsedMatching,
     isTapFill,
@@ -655,7 +674,8 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
       }
     >
       <div
-        className={`${inSplitPane ? 'w-full' : 'max-w-[780px] mx-auto'} flex items-center gap-2.5`}
+        style={inSplitPane ? undefined : { maxWidth: `${metrics.stageMaxWidthPx}px` }}
+        className={`${inSplitPane ? 'w-full' : 'w-full mx-auto'} flex items-center gap-2.5 sm:gap-3`}
       >
         {currentIndex > 0 && (
           <button
@@ -784,6 +804,59 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
         </div>
       )}
 
+      {question.dataTable && (
+        <div
+          data-testid="quiz_question_data_table"
+          className="w-full overflow-x-auto pt-1"
+        >
+          <div className="inline-block min-w-full align-middle rounded-xl border border-[#CBD5E1] dark:border-[#475569] overflow-hidden bg-white dark:bg-[#0F172A]/80 shadow-xs">
+            <table
+              style={{ fontSize: `${Math.max(13, Math.round(metrics.subTextFontPx))}px` }}
+              className="w-full border-collapse text-center"
+            >
+              <thead>
+                <tr className="bg-[#EFF6FF] dark:bg-[#1E3A5F]/75 border-b border-[#CBD5E1] dark:border-[#475569]">
+                  {question.dataTable.headers.map((header, hIdx) => (
+                    <th
+                      key={`dt_h_${hIdx}`}
+                      scope="col"
+                      className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 font-extrabold whitespace-nowrap tabular-nums border-r last:border-r-0 border-[#CBD5E1] dark:border-[#475569] ${
+                        hIdx === 0
+                          ? 'bg-[#DBEAFE] dark:bg-[#1E3A8A]/70 text-[#1E3A8A] dark:text-[#DBEAFE] text-left sm:text-center'
+                          : 'text-[#0F172A] dark:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {question.dataTable.rows.map((row, rIdx) => (
+                  <tr
+                    key={`dt_r_${rIdx}`}
+                    className="border-b last:border-b-0 border-[#E2E8F0] dark:border-[#334155]"
+                  >
+                    {row.map((cell, cIdx) => (
+                      <td
+                        key={`dt_c_${rIdx}_${cIdx}`}
+                        className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 whitespace-nowrap tabular-nums border-r last:border-r-0 border-[#CBD5E1] dark:border-[#475569] ${
+                          cIdx === 0
+                            ? 'bg-[#F8FAFC] dark:bg-[#1E293B] font-extrabold text-[#1E3A8A] dark:text-[#93C5FD] text-left sm:text-center'
+                            : 'font-bold text-[#0F172A] dark:text-[#F8FAFC]'
+                        }`}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {question.graphPattern && (
         <PolynomialGraphCard
           pattern={question.graphPattern}
@@ -820,6 +893,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
           plainText={isEnglishPlain}
           optionFontPx={metrics.optionFontPx}
           optionMinHeightPx={metrics.optionMinHeightPx}
+          useThreeCol={metrics.useThreeColOptions}
           onSelectWord={handleSelectOption}
           onHoverDropZoneChange={setIsFillBlankDropHovered}
         />
@@ -871,8 +945,9 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                 style={{
                   minHeight: `${Math.max(64, metrics.optionMinHeightPx)}px`,
                   fontSize: `${Math.max(16, metrics.optionFontPx)}px`,
+                  lineHeight: 1.5,
                 }}
-                className={`rounded-2xl px-4 py-3 font-extrabold flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] shadow-2xs ${cardCls} ${
+                className={`rounded-2xl px-4 py-3 font-extrabold flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] shadow-2xs min-w-0 ${cardCls} ${
                   !isAnswered ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >
@@ -889,7 +964,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                 >
                   {isTrueOption ? <Check className="h-5 w-5" /> : <X className="h-5 w-5" />}
                 </span>
-                <span>{optionText}</span>
+                <span className="min-w-0 quiz-readable-text">{optionText}</span>
               </button>
             );
           })}
@@ -911,10 +986,8 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
             data-testid="quiz_options_container"
             style={{ gap: `${metrics.optionGapPx}px` }}
             className={
-              !showMcqLetterBadges &&
-              question.options.length === 3 &&
-              question.options.every((o) => o.trim().length <= 16)
-                ? 'grid grid-cols-1 min-[340px]:grid-cols-3'
+              !showMcqLetterBadges && metrics.useThreeColOptions
+                ? 'grid grid-cols-3'
                 : metrics.useTwoColOptions
                   ? 'grid grid-cols-2'
                   : 'flex flex-col'
@@ -945,10 +1018,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                 }
               }
 
-              const isCompactThreePill =
-                !showMcqLetterBadges &&
-                question.options.length === 3 &&
-                question.options.every((o) => o.trim().length <= 16);
+              const isCompactThreePill = !showMcqLetterBadges && metrics.useThreeColOptions;
 
               return (
                 <button
@@ -1116,10 +1186,11 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
         <div
           style={{
             height: `${metrics.headerHeightPx}px`,
+            maxWidth: `${metrics.stageMaxWidthPx}px`,
             paddingLeft: `${Math.max(8, metrics.containerPadXPx - 4)}px`,
             paddingRight: `${Math.max(8, metrics.containerPadXPx - 4)}px`,
           }}
-          className={`${useSplitQuizCockpit ? 'max-w-[1520px]' : 'max-w-[780px]'} mx-auto flex items-center justify-between gap-1.5 sm:gap-2`}
+          className="w-full mx-auto flex items-center justify-between gap-1.5 sm:gap-2"
         >
           <div className="flex items-center gap-1 min-w-0 flex-1">
             <button
@@ -1212,7 +1283,8 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
               className="shrink-0 w-full"
             >
               <div
-                className={`${useSplitQuizCockpit ? 'max-w-[1520px]' : 'max-w-[780px]'} mx-auto flex items-center justify-between gap-2`}
+                style={{ maxWidth: `${metrics.stageMaxWidthPx}px` }}
+                className="w-full mx-auto flex items-center justify-between gap-2"
               >
                 <button
                   type="button"
@@ -1265,17 +1337,18 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                 {actionButtonsBar(false)}
               </div>
             </div>
-          ) : useSplitQuizCockpit && !isInteractiveMatching ? (
-            /* Layout Mode 2: Full-Screen Landscape / Tablet / Smart Board Side-by-Side Split Cockpit */
+          ) : useSideBySideSplit && !isInteractiveMatching ? (
+            /* Layout Mode 2: Compact Short-Height Landscape Phone / Foldable Book Split */
             <main
               style={{
+                maxWidth: `${metrics.stageMaxWidthPx}px`,
                 paddingLeft: `${metrics.containerPadXPx}px`,
                 paddingRight: `${metrics.containerPadXPx}px`,
                 paddingTop: `${metrics.containerPadYPx}px`,
                 paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
                 gap: `${Math.max(12, metrics.sectionGapPx)}px`,
               }}
-              className="flex-1 min-h-0 w-full max-w-[1520px] mx-auto grid grid-cols-12 overflow-hidden"
+              className="flex-1 min-h-0 w-full mx-auto grid grid-cols-12 overflow-hidden"
             >
               {/* Left Pane: Large Question Display */}
               <div
@@ -1307,34 +1380,52 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
               </div>
             </main>
           ) : (
-            /* Layout Mode 3: Full-Screen Mobile Portrait Stage (or Full-Width Matching Board) + Pinned Bottom Action Bar */
+            /* Layout Mode 3: Smart Board & Tablet Classroom Stage (Large Question ON TOP + Options BELOW) & Mobile Portrait */
             <>
               <div
                 ref={portraitScrollRef}
                 className="flex-1 min-h-0 overflow-y-auto quiz-pane-scroll"
               >
                 <main
+                  data-testid={isTabletOrBoard ? 'quiz_board_top_bottom_stage' : 'quiz_portrait_stage'}
                   style={{
+                    maxWidth: `${
+                      isInteractiveMatching
+                        ? Math.max(960, metrics.stageMaxWidthPx)
+                        : metrics.stageMaxWidthPx
+                    }px`,
                     paddingLeft: `${metrics.containerPadXPx}px`,
                     paddingRight: `${metrics.containerPadXPx}px`,
-                    paddingTop: `${Math.max(6, metrics.containerPadYPx - 2)}px`,
-                    paddingBottom: `${metrics.containerPadYPx + 4}px`,
+                    paddingTop: `${isTabletOrBoard ? metrics.containerPadYPx : Math.max(6, metrics.containerPadYPx - 2)}px`,
+                    paddingBottom: `${metrics.containerPadYPx + 8}px`,
                     gap: `${metrics.sectionGapPx}px`,
                   }}
-                  className={`min-h-full w-full ${
-                    isInteractiveMatching ? 'max-w-[960px]' : 'max-w-[780px]'
-                  } mx-auto flex flex-col justify-between`}
+                  className={`min-h-full w-full mx-auto flex flex-col ${
+                    isTabletOrBoard ? '' : 'justify-between'
+                  }`}
                 >
-                  <div
-                    className={
-                      !isAnswered
-                        ? 'flex-1 flex flex-col justify-center'
-                        : 'flex flex-col'
-                    }
-                  >
-                    {questionCardNode}
-                  </div>
-                  <div className="shrink-0">{optionsAndExplanationNode}</div>
+                  {isTabletOrBoard ? (
+                    <div
+                      style={{ gap: `${metrics.sectionGapPx}px` }}
+                      className={`w-full flex flex-col ${!isAnswered ? 'my-auto' : ''}`}
+                    >
+                      <div className="w-full flex flex-col">{questionCardNode}</div>
+                      <div className="w-full shrink-0">{optionsAndExplanationNode}</div>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={
+                          !isAnswered
+                            ? 'flex-1 flex flex-col justify-center'
+                            : 'w-full flex flex-col'
+                        }
+                      >
+                        {questionCardNode}
+                      </div>
+                      <div className="w-full shrink-0">{optionsAndExplanationNode}</div>
+                    </>
+                  )}
                 </main>
               </div>
               {actionButtonsBar(false)}

@@ -248,11 +248,11 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="font-extrabold tabular-nums">({idx + 1})</span>
+                  <span className="font-extrabold tabular-nums shrink-0">({idx + 1})</span>
                   {ok ? (
-                    <span className="font-bold truncate">{spec.correctAnswer}</span>
+                    <span className="font-bold quiz-readable-text">{spec.correctAnswer}</span>
                   ) : (
-                    <span className="truncate">
+                    <span className="quiz-readable-text">
                       <span className="line-through opacity-75 mr-1.5">{chosen || '—'}</span>
                       <span className="font-extrabold text-[#15803D] dark:text-[#86EFAC]">
                         → {spec.correctAnswer}
@@ -347,8 +347,12 @@ export const TapToFillControlsPanel: React.FC<TapToFillControlsPanelProps> = ({
         </span>
       </div>
 
-      {/* Exactly 3 Tap/Drag Word Chips (NO A/B/C) */}
-      <div className={`grid gap-2.5 ${hasLongOption ? 'grid-cols-1' : 'grid-cols-1 min-[360px]:grid-cols-3'}`}>
+      {/* Tap/Drag Word Chips (NO A/B/C) */}
+      <div
+        className={`grid gap-2.5 sm:gap-3 ${
+          hasLongOption ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'
+        }`}
+      >
         {activeOptions.map((word, optIdx) => {
           const placedBlankIndex = isWordBankMode
             ? selections.findIndex((s) => s === word)

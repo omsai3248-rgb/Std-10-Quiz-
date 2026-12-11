@@ -207,6 +207,7 @@ export interface QuizQuestion {
   correctIndex: number;
   explanation: string;
   graphPattern?: PolynomialGraphPattern;
+  dataTable?: { headers: string[]; rows: string[][] };
   sourceLabel?: string;
   groupId?: string;
   questionMode?:

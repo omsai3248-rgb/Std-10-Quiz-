@@ -39,7 +39,7 @@ export const InteractiveDualChoiceCard: React.FC<InteractiveDualChoiceCardProps>
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
         {spec.parts.map((part, partIdx) => {
           const pickedIdx = selections[partIdx];
           const isPartRight = isSubmitted && pickedIdx === part.correctIndex;
@@ -90,7 +90,13 @@ export const InteractiveDualChoiceCard: React.FC<InteractiveDualChoiceCardProps>
               </div>
 
               {/* Exactly 3 Clean Word Buttons for this prompt word — NO A/B/C */}
-              <div className="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2">
+              <div
+                className={`grid gap-2 sm:gap-2.5 ${
+                  part.options.some((o) => o.trim().length > 14)
+                    ? 'grid-cols-1 sm:grid-cols-3'
+                    : 'grid-cols-1 min-[420px]:grid-cols-3'
+                }`}
+              >
                 {part.options.map((optText, optIdx) => {
                   const isChosen = pickedIdx === optIdx;
                   const isCorrectOpt = optIdx === part.correctIndex;
@@ -123,12 +129,13 @@ export const InteractiveDualChoiceCard: React.FC<InteractiveDualChoiceCardProps>
                       style={{
                         minHeight: `${Math.max(48, optionMinHeightPx - 2)}px`,
                         fontSize: optionFontPx ? `${optionFontPx}px` : undefined,
+                        lineHeight: 1.55,
                       }}
-                      className={`w-full rounded-xl border-2 px-3 py-2 font-bold flex items-center justify-center gap-1.5 text-center transition-all ${btnCls} ${
+                      className={`w-full min-w-0 rounded-xl border-2 px-3 py-2.5 font-bold flex items-center justify-center gap-1.5 text-center transition-all ${btnCls} ${
                         isSubmitted ? 'cursor-default' : 'cursor-pointer active:scale-[0.98]'
                       }`}
                     >
-                      <span className="quiz-readable-text">{optText}</span>
+                      <span className="min-w-0 quiz-readable-text">{optText}</span>
                       {isSubmitted && isCorrectOpt && (
                         <CheckCircle2 className="h-4 w-4 text-[#16A34A] shrink-0" />
                       )}
