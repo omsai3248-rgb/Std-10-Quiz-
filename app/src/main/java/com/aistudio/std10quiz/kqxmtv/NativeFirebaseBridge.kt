@@ -1975,9 +1975,12 @@ class NativeFirebaseBridge(
                         )
                     )
 
+                    var bonusUnlockedStd10 = false
+                    val std10CoreBundle = listOf("maths", "science", "social_science")
                     if (canSyncStudent && stSnap != null && stSnap.exists()) {
                         if (codeIsPaper) {
                             val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "tst_9")
+                            val std10PaperKeys = listOf("maths", "science", "social_science", "gujarati", "english")
                             val paperSet = linkedSetOf<String>()
                             val existingPapers = stSnap.get("unlockedPaperSubjects") as? List<*>
                             if (existingPapers != null) {
@@ -1988,12 +1991,20 @@ class NativeFirebaseBridge(
                                 paperSet.add("all")
                                 paperSet.addAll(allPaperKeys)
                             }
+                            val hadAllStd10PapersBefore =
+                                paperSet.contains("all") || std10PaperKeys.all { paperSet.contains(it) }
                             val unlockKey = codeSub.removePrefix("paper_")
                             if (unlockKey == "all") {
                                 paperSet.add("all")
                                 paperSet.addAll(allPaperKeys)
                             } else {
                                 paperSet.add(unlockKey)
+                                if (std10CoreBundle.all { paperSet.contains(it) }) {
+                                    paperSet.addAll(std10PaperKeys)
+                                    if (!hadAllStd10PapersBefore) {
+                                        bonusUnlockedStd10 = true
+                                    }
+                                }
                                 if (allPaperKeys.all { paperSet.contains(it) }) {
                                     paperSet.add("all")
                                 }
@@ -2008,18 +2019,28 @@ class NativeFirebaseBridge(
                                 )
                             )
                         } else {
+                            val std10AllSubjects = listOf("maths", "science", "social_science", "english", "gujarati", "hindi")
                             val unlockedSet = linkedSetOf<String>()
                             (stSnap.get("unlockedSubjects") as? List<*>)?.forEach { item ->
                                 item?.toString()?.takeIf { it.isNotBlank() }?.let { unlockedSet.add(it) }
                             }
+                            val hadAllStd10Before =
+                                unlockedSet.contains("all") || std10AllSubjects.all { unlockedSet.contains(it) }
                             if (codeSub == "all") {
                                 unlockedSet.add("all")
-                                unlockedSet.addAll(listOf("maths", "science", "social_science", "english", "gujarati", "hindi"))
+                                unlockedSet.addAll(std10AllSubjects)
                             } else {
                                 unlockedSet.add(codeSub)
+                                if (std10CoreBundle.all { unlockedSet.contains(it) }) {
+                                    unlockedSet.add("all")
+                                    unlockedSet.addAll(std10AllSubjects)
+                                    if (!hadAllStd10Before) {
+                                        bonusUnlockedStd10 = true
+                                    }
+                                }
                             }
                             val hasFull = unlockedSet.contains("all") ||
-                                listOf("maths", "science", "social_science", "english", "gujarati", "hindi").all { unlockedSet.contains(it) }
+                                std10AllSubjects.all { unlockedSet.contains(it) }
                             tx.update(
                                 studentRef,
                                 mapOf(
@@ -2036,6 +2057,7 @@ class NativeFirebaseBridge(
                         put("code", cleanCode)
                         put("subjectId", codeSub)
                         put("amountRupees", (snap.getLong("amountRupees") ?: 0L).toInt())
+                        put("bonusUnlockedStd10", bonusUnlockedStd10)
                     }
                 }.awaitResult()
 
@@ -2052,6 +2074,7 @@ class NativeFirebaseBridge(
 
                 if (canSyncStudent) {
                     runCatching {
+                        val std10CoreBundle = listOf("maths", "science", "social_science")
                         val unlockedCodeSub = resObj.optString("subjectId", "all")
                         val existingBackup = loadLocalStudentBackup(studentId) ?: buildNewStudentJson(
                             studentId = studentId,
@@ -2060,6 +2083,7 @@ class NativeFirebaseBridge(
                         )
                         if (unlockedCodeSub.startsWith("paper_")) {
                             val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "tst_9")
+                            val std10PaperKeys = listOf("maths", "science", "social_science", "gujarati", "english")
                             val paperSet = linkedSetOf<String>()
                             val existingPaperArr = existingBackup.optJSONArray("unlockedPaperSubjects")
                             if (existingPaperArr != null) {
@@ -2077,6 +2101,9 @@ class NativeFirebaseBridge(
                                 paperSet.addAll(allPaperKeys)
                             } else {
                                 paperSet.add(unlockKey)
+                                if (std10CoreBundle.all { paperSet.contains(it) }) {
+                                    paperSet.addAll(std10PaperKeys)
+                                }
                                 if (allPaperKeys.all { paperSet.contains(it) }) {
                                     paperSet.add("all")
                                 }
@@ -2086,6 +2113,7 @@ class NativeFirebaseBridge(
                             existingBackup.put("redeemedCode", cleanCode)
                             saveLocalStudentBackup(existingBackup, pendingSync = false, markActive = true)
                         } else {
+                            val std10AllSubjects = listOf("maths", "science", "social_science", "english", "gujarati", "hindi")
                             val unlockedSet = linkedSetOf<String>()
                             val existingArr = existingBackup.optJSONArray("unlockedSubjects")
                             if (existingArr != null) {
@@ -2096,12 +2124,16 @@ class NativeFirebaseBridge(
                             }
                             if (unlockedCodeSub == "all") {
                                 unlockedSet.add("all")
-                                unlockedSet.addAll(listOf("maths", "science", "social_science", "english", "gujarati", "hindi"))
+                                unlockedSet.addAll(std10AllSubjects)
                             } else if (unlockedCodeSub.isNotBlank()) {
                                 unlockedSet.add(unlockedCodeSub)
+                                if (std10CoreBundle.all { unlockedSet.contains(it) }) {
+                                    unlockedSet.add("all")
+                                    unlockedSet.addAll(std10AllSubjects)
+                                }
                             }
                             val hasFull = unlockedSet.contains("all") ||
-                                listOf("maths", "science", "social_science", "english", "gujarati", "hindi").all { unlockedSet.contains(it) }
+                                std10AllSubjects.all { unlockedSet.contains(it) }
                             val nextArr = JSONArray().apply {
                                 unlockedSet.take(12).forEach { put(it) }
                             }

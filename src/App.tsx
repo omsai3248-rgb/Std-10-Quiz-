@@ -149,6 +149,8 @@ import {
   ALL_FREE_MOCK_SUBJECT_IDS,
   ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
+  CORE_STD10_BUNDLE_SUBJECT_IDS,
+  STD10_PAPER_UNLOCK_KEYS,
   getPaperUnlockDisplayName,
   getSubjectDisplayName,
   hasUnlockedQuizSubject,
@@ -2062,16 +2064,24 @@ const AppContent: React.FC = () => {
     });
   };
 
-  const persistUnlockedSubject = (subjectId: string, mobile = savedUserMeta.mobile) => {
+  const persistUnlockedSubject = (
+    subjectId: string,
+    mobile = savedUserMeta.mobile,
+    seedExisting: string[] = []
+  ) => {
     const cleanMob = mobile.replace(/\D/g, '').slice(-10);
     const scopedKey = cleanMob ? `${LOCAL_UNLOCKS_KEY}_${cleanMob}` : LOCAL_UNLOCKS_KEY;
     setLocalUnlockedSubjects((prev) => {
-      const next = new Set(prev);
+      const next = new Set([...prev, ...seedExisting]);
       if (subjectId === 'all') {
         next.add('all');
         ALL_SUBJECT_IDS.forEach((s) => next.add(s));
       } else {
         next.add(subjectId);
+        if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => next.has(s))) {
+          next.add('all');
+          ALL_SUBJECT_IDS.forEach((s) => next.add(s));
+        }
       }
       const arr = Array.from(next);
       try {
@@ -2298,8 +2308,27 @@ const AppContent: React.FC = () => {
         mobileNumber: params.mobile,
         expectedSubjectId: params.expectedSubjectId,
       });
+      let bonusTriggered = Boolean(res.bonusUnlockedStd10);
       if (isPaperCodeScope(res.subjectId)) {
         const unlockKey = paperCodeScopeToUnlockKey(res.subjectId);
+        const existingPapers = Array.isArray(student?.unlockedPaperSubjects)
+          ? student.unlockedPaperSubjects
+          : student?.paperGeneratorAccess
+            ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
+            : [];
+        const previewPaperSet = new Set<string>(existingPapers);
+        const hadAllStd10PaperBefore =
+          previewPaperSet.has('all') ||
+          STD10_PAPER_UNLOCK_KEYS.every((k) => previewPaperSet.has(k));
+        if (unlockKey !== 'all') {
+          previewPaperSet.add(unlockKey);
+          if (
+            !hadAllStd10PaperBefore &&
+            CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => previewPaperSet.has(k))
+          ) {
+            bonusTriggered = true;
+          }
+        }
         setStudent((prev) => {
           if (!prev) return prev;
           const base = Array.isArray(prev.unlockedPaperSubjects)
@@ -2313,6 +2342,9 @@ const AppContent: React.FC = () => {
             ALL_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
           } else {
             nextSet.add(unlockKey);
+            if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => nextSet.has(k))) {
+              STD10_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
+            }
             if (ALL_PAPER_UNLOCK_KEYS.every((k) => nextSet.has(k))) {
               nextSet.add('all');
             }
@@ -2325,11 +2357,52 @@ const AppContent: React.FC = () => {
           };
         });
       } else {
-        persistUnlockedSubject(res.subjectId, params.mobile);
+        const existingStudentUnlocks = student?.unlockedSubjects ?? [];
+        const previewSet = new Set<string>([...localUnlockedSubjects, ...existingStudentUnlocks]);
+        const hadAllStd10Before =
+          previewSet.has('all') || ALL_SUBJECT_IDS.every((s) => previewSet.has(s));
+        if (res.subjectId === 'all') {
+          previewSet.add('all');
+          ALL_SUBJECT_IDS.forEach((s) => previewSet.add(s));
+        } else {
+          previewSet.add(res.subjectId);
+          if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => previewSet.has(s))) {
+            previewSet.add('all');
+            ALL_SUBJECT_IDS.forEach((s) => previewSet.add(s));
+            if (!hadAllStd10Before) {
+              bonusTriggered = true;
+            }
+          }
+        }
+        persistUnlockedSubject(res.subjectId, params.mobile, existingStudentUnlocks);
+        setStudent((prev) => {
+          if (!prev) return prev;
+          const nextSet = new Set<string>(prev.unlockedSubjects ?? []);
+          if (res.subjectId === 'all') {
+            nextSet.add('all');
+            ALL_SUBJECT_IDS.forEach((s) => nextSet.add(s));
+          } else {
+            nextSet.add(res.subjectId);
+            if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => nextSet.has(s))) {
+              nextSet.add('all');
+              ALL_SUBJECT_IDS.forEach((s) => nextSet.add(s));
+            }
+          }
+          const hasFull =
+            nextSet.has('all') || ALL_SUBJECT_IDS.every((s) => nextSet.has(s));
+          return {
+            ...prev,
+            hasQuizAccess: prev.hasQuizAccess || hasFull,
+            unlockedSubjects: Array.from(nextSet).slice(0, 12),
+            redeemedCode: res.code,
+          };
+        });
       }
       setBanner({
         isError: false,
-        message: `${t.codeSuccessTitle} (${res.code})`,
+        message: bonusTriggered
+          ? `ગણિત, વિજ્ઞાન અને સામાજિક વિજ્ઞાન અનલૉક થવાથી ધોરણ 10 ના બાકીના બધા વિષયો પણ અનલૉક થઈ ગયા છે! (${res.code})`
+          : `${t.codeSuccessTitle} (${res.code})`,
       });
       return res;
     } finally {

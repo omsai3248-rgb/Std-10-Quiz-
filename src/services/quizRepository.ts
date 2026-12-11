@@ -109,6 +109,8 @@ import {
   ALL_FREE_MOCK_SUBJECT_IDS,
   ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
+  CORE_STD10_BUNDLE_SUBJECT_IDS,
+  STD10_PAPER_UNLOCK_KEYS,
   DEFAULT_ADMIN_NOTIFICATION_PREFS,
   DEFAULT_BOOK_STOCK,
   getDefaultPrefix,
@@ -1682,7 +1684,12 @@ export async function redeemAccessCodePublic(params: {
   userName: string;
   mobileNumber: string;
   expectedSubjectId?: string;
-}): Promise<{ code: string; subjectId: string; amountRupees: number }> {
+}): Promise<{
+  code: string;
+  subjectId: string;
+  amountRupees: number;
+  bonusUnlockedStd10?: boolean;
+}> {
   const cleanCode = params.rawCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
   const cleanName = params.userName.trim().slice(0, 60);
   const cleanMobile = params.mobileNumber.replace(/\D/g, '').slice(-10);
@@ -1703,22 +1710,25 @@ export async function redeemAccessCodePublic(params: {
   const deviceInfo = getDeviceBrowserInfo();
 
   if (hasNativeFirebaseBridge()) {
-    const res = await invokeNativeBridgeCall<{ code: string; subjectId: string; amountRupees: number }>(
-      (callId) => {
-        window.AndroidFirebaseBridge?.redeemAccessCode?.(
-          callId,
-          JSON.stringify({
-            cleanCode,
-            uid,
-            studentId,
-            cleanName,
-            cleanMobile,
-            deviceInfo: deviceInfo || 'Android App',
-            expectedSubjectId: params.expectedSubjectId ?? '',
-          })
-        );
-      }
-    );
+    const res = await invokeNativeBridgeCall<{
+      code: string;
+      subjectId: string;
+      amountRupees: number;
+      bonusUnlockedStd10?: boolean;
+    }>((callId) => {
+      window.AndroidFirebaseBridge?.redeemAccessCode?.(
+        callId,
+        JSON.stringify({
+          cleanCode,
+          uid,
+          studentId,
+          cleanName,
+          cleanMobile,
+          deviceInfo: deviceInfo || 'Android App',
+          expectedSubjectId: params.expectedSubjectId ?? '',
+        })
+      );
+    });
     return res;
   }
 
@@ -1818,6 +1828,7 @@ export async function redeemAccessCodePublic(params: {
           updatedAt: serverTimestamp(),
         });
 
+        let bonusUnlockedStd10 = false;
         if (canSyncStudent && stSnap && stSnap.exists()) {
           if (codeIsPaper) {
             const stData = stSnap.data();
@@ -1827,12 +1838,20 @@ export async function redeemAccessCodePublic(params: {
                 ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
                 : [];
             const paperSet = new Set<string>(existingPaperList);
+            const hadAllStd10PapersBefore =
+              paperSet.has('all') || STD10_PAPER_UNLOCK_KEYS.every((k) => paperSet.has(k));
             const unlockKey = paperCodeScopeToUnlockKey(codeSubjectId);
             if (unlockKey === 'all') {
               paperSet.add('all');
               ALL_PAPER_UNLOCK_KEYS.forEach((k) => paperSet.add(k));
             } else {
               paperSet.add(unlockKey);
+              if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => paperSet.has(k))) {
+                STD10_PAPER_UNLOCK_KEYS.forEach((k) => paperSet.add(k));
+                if (!hadAllStd10PapersBefore) {
+                  bonusUnlockedStd10 = true;
+                }
+              }
               if (ALL_PAPER_UNLOCK_KEYS.every((k) => paperSet.has(k))) {
                 paperSet.add('all');
               }
@@ -1863,11 +1882,20 @@ export async function redeemAccessCodePublic(params: {
                 ? stSnap.data().unlockedSubjects.map((x: unknown) => String(x))
                 : []
             );
+            const hadAllStd10Before =
+              unlockedSet.has('all') || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
             if (codeSubjectId === 'all') {
               unlockedSet.add('all');
               ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
             } else {
               unlockedSet.add(codeSubjectId);
+              if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => unlockedSet.has(s))) {
+                unlockedSet.add('all');
+                ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
+                if (!hadAllStd10Before) {
+                  bonusUnlockedStd10 = true;
+                }
+              }
             }
             const hasFull =
               unlockedSet.has('all') || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
@@ -1900,6 +1928,7 @@ export async function redeemAccessCodePublic(params: {
           code: cleanCode,
           subjectId: codeSubjectId,
           amountRupees: Number(d.amountRupees ?? 0),
+          bonusUnlockedStd10,
         };
       });
 

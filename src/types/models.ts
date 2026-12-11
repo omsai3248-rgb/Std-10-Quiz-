@@ -399,6 +399,13 @@ export const ALL_SUBJECT_IDS: SubjectId[] = [
   'hindi',
 ];
 
+/** Core 3 Std 10 subjects: unlocking all 3 via code unlocks the remaining Std 10 subjects only (not TST). */
+export const CORE_STD10_BUNDLE_SUBJECT_IDS: SubjectId[] = [
+  'maths',
+  'science',
+  'social_science',
+];
+
 export const ALL_FREE_MOCK_SUBJECT_IDS: QuizSubjectId[] = [
   ...ALL_SUBJECT_IDS,
   'tst_paper_1',
@@ -412,6 +419,14 @@ export const ALL_PAPER_UNLOCK_KEYS: PaperUnlockKey[] = [
   'gujarati',
   'english',
   'tst_9',
+];
+
+export const STD10_PAPER_UNLOCK_KEYS: PaperUnlockKey[] = [
+  'maths',
+  'science',
+  'social_science',
+  'gujarati',
+  'english',
 ];
 
 export const ALL_PAPER_CODE_SCOPES: PaperCodeScopeId[] = [
