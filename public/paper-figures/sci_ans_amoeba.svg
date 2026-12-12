@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 220" width="560" height="220">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="560" height="220" fill="#ffffff"/>
+  <rect x="4" y="4" width="552" height="212" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="280.0" y="22" text-anchor="middle" class="t">અમીબામાં પોષણની ક્રિયા</text>
+  <line x1="16" y1="29" x2="544" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Step 1 -->
+  <g transform="translate(70,115)">
+    <path d="M-38,-18 Q-20,-42 10,-32 Q42,-28 36,6 Q30,38 -4,34 Q-38,32 -44,6 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="1.8"/>
+    <circle cx="-6" cy="2" r="10" fill="#93c5fd" stroke="#1e40af" stroke-width="1.4"/>
+    <circle cx="48" cy="-10" r="6" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.2"/>
+    <text x="0" y="54" text-anchor="middle" class="ls">(1) અન્નકણની નજીક</text>
+    <text x="-8" y="-38" text-anchor="middle" class="ls">કોષકેન્દ્ર</text>
+    <line x1="-8" y1="-34" x2="-6" y2="-8" class="ptr"/>
+    <text x="48" y="-22" text-anchor="middle" class="ls">અન્નકણ</text>
+  </g>
+  <line x1="128" y1="115" x2="150" y2="115" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arr)"/>
+  <!-- Step 2 -->
+  <g transform="translate(215,115)">
+    <path d="M-36,-22 Q-12,-40 16,-24 Q42,-36 48,-16 Q30,-8 32,0 Q34,12 46,18 Q28,36 -6,32 Q-38,28 -40,2 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="1.8"/>
+    <circle cx="-12" cy="4" r="9.5" fill="#93c5fd" stroke="#1e40af" stroke-width="1.4"/>
+    <circle cx="38" cy="1" r="5.5" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.2"/>
+    <text x="6" y="54" text-anchor="middle" class="ls">(2) ખોટા પગ વડે ઘેરાવો</text>
+    <text x="38" y="-36" text-anchor="middle" class="ls">ખોટા પગ (કૂટપાદ)</text>
+    <line x1="36" y1="-31" x2="40" y2="-18" class="ptr"/>
+  </g>
+  <line x1="274" y1="115" x2="296" y2="115" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arr)"/>
+  <!-- Step 3 -->
+  <g transform="translate(362,115)">
+    <path d="M-36,-20 Q-10,-38 22,-28 Q44,-12 36,16 Q22,38 -12,32 Q-42,24 -36,-20 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="1.8"/>
+    <circle cx="-14" cy="2" r="9.5" fill="#93c5fd" stroke="#1e40af" stroke-width="1.4"/>
+    <circle cx="16" cy="-2" r="12" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4"/>
+    <circle cx="16" cy="-2" r="5" fill="#ef4444"/>
+    <text x="0" y="54" text-anchor="middle" class="ls">(3) અન્નધાનીમાં પાચન</text>
+    <text x="18" y="-36" text-anchor="middle" class="ls">અન્નધાની</text>
+    <line x1="18" y1="-32" x2="16" y2="-14" class="ptr"/>
+  </g>
+  <line x1="416" y1="115" x2="438" y2="115" stroke="#0f172a" stroke-width="1.6" marker-end="url(#arr)"/>
+  <!-- Step 4 -->
+  <g transform="translate(496,115)">
+    <path d="M-34,-20 Q-8,-36 22,-26 Q42,-8 34,18 Q18,36 -14,30 Q-40,20 -34,-20 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="1.8"/>
+    <circle cx="-10" cy="0" r="9.5" fill="#93c5fd" stroke="#1e40af" stroke-width="1.4"/>
+    <circle cx="44" cy="18" r="3" fill="#64748b"/>
+    <circle cx="49" cy="24" r="2.5" fill="#64748b"/>
+    <text x="0" y="54" text-anchor="middle" class="ls">(4) શોષણ &amp; ઉત્સર્જન</text>
+    <text x="12" y="-36" text-anchor="middle" class="ls">અપાચિત કચરાનો નિકાલ</text>
+  </g>
+
+</svg>

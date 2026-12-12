@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" width="500" height="300">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="500" height="300" fill="#ffffff"/>
+  <rect x="4" y="4" width="492" height="292" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="250.0" y="22" text-anchor="middle" class="t">માનવ શ્વસનતંત્ર</text>
+  <line x1="16" y1="29" x2="484" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Nasal cavity & Pharynx & Trachea -->
+  <path d="M214,56 Q244,50 250,74 L250,152" stroke="#0369a1" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <path d="M214,56 Q244,50 250,74 L250,152" stroke="#e0f2fe" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <!-- Cartilage rings on trachea -->
+  <line x1="244" y1="98" x2="256" y2="98" stroke="#0284c7" stroke-width="1.6"/>
+  <line x1="244" y1="110" x2="256" y2="110" stroke="#0284c7" stroke-width="1.6"/>
+  <line x1="244" y1="122" x2="256" y2="122" stroke="#0284c7" stroke-width="1.6"/>
+  <line x1="244" y1="134" x2="256" y2="134" stroke="#0284c7" stroke-width="1.6"/>
+  <!-- Left & Right Lungs -->
+  <path d="M236,144 C188,136 164,194 170,248 C194,254 228,246 238,224 Z" fill="#fbcfe8" stroke="#9d174d" stroke-width="2"/>
+  <path d="M264,144 C312,136 336,194 330,248 C306,254 272,246 262,224 Z" fill="#fbcfe8" stroke="#9d174d" stroke-width="2"/>
+  <!-- Bronchi & Bronchioles -->
+  <path d="M250,150 L214,178 M214,178 L192,204 M214,178 L220,214" stroke="#0369a1" stroke-width="3" fill="none"/>
+  <path d="M250,150 L286,178 M286,178 L308,204 M286,178 L280,214" stroke="#0369a1" stroke-width="3" fill="none"/>
+  <!-- Alveoli clusters -->
+  <circle cx="308" cy="208" r="5" fill="#fef08a" stroke="#a16207" stroke-width="1.2"/>
+  <circle cx="315" cy="212" r="5" fill="#fef08a" stroke="#a16207" stroke-width="1.2"/>
+  <circle cx="304" cy="215" r="5" fill="#fef08a" stroke="#a16207" stroke-width="1.2"/>
+  <!-- Diaphragm (ઉરોદરપટલ) -->
+  <path d="M160,264 Q250,236 340,264" stroke="#b91c1c" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- Labels -->
+  <line x1="212" y1="56" x2="124" y2="56" class="ptr"/><text x="120" y="60" text-anchor="end" class="l">નાસિકા કોટર</text>
+  <line x1="244" y1="86" x2="124" y2="88" class="ptr"/><text x="120" y="92" text-anchor="end" class="l">કંઠનળી / સ્વરપેટી</text>
+  <line x1="244" y1="120" x2="124" y2="122" class="ptr"/><text x="120" y="126" text-anchor="end" class="l">શ્વાસનળી</text>
+  <line x1="184" y1="192" x2="124" y2="192" class="ptr"/><text x="120" y="196" text-anchor="end" class="l">ફેફસાં</text>
+  <line x1="280" y1="172" x2="366" y2="156" class="ptr"/><text x="370" y="160" class="l">શ્વાસવાહિની</text>
+  <line x1="316" y1="212" x2="366" y2="212" class="ptr"/><text x="370" y="216" class="l">વાયુકોષ્ઠો</text>
+  <line x1="324" y1="260" x2="366" y2="268" class="ptr"/><text x="370" y="272" class="l">ઉરોદરપટલ</text>
+
+</svg>

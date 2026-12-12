@@ -142,6 +142,9 @@ declare global {
     __onNativeAllCodesChunk?: (streamId: number, chunk: AccessCode[]) => void;
     __onNativeAllCodesChunkEnd?: (streamId: number) => void;
     __onNativeAllStudents?: (list: StudentProfile[]) => void;
+    __onNativeAllStudentsChunkStart?: (streamId: number, totalCount: number) => void;
+    __onNativeAllStudentsChunk?: (streamId: number, chunk: StudentProfile[]) => void;
+    __onNativeAllStudentsChunkEnd?: (streamId: number) => void;
     __onNativeAdminError?: (message: string) => void;
     __onNativeSyncState?: (state: Partial<SyncStatusSnapshot>) => void;
     __onNativeNetworkStateChanged?: (isOnline: boolean) => void;
@@ -252,6 +255,8 @@ let latestAllCodes: AccessCode[] | undefined;
 let activeAllCodesStreamId = 0;
 let pendingAllCodesChunks: AccessCode[] = [];
 let latestAllStudents: StudentProfile[] | undefined;
+let activeAllStudentsStreamId = 0;
+let pendingAllStudentsChunks: StudentProfile[] = [];
 let latestAdminDirectory: AdminUser[] | undefined;
 let latestAdminInvites: AdminInvite[] | undefined;
 let latestAdminNotifications: AdminNotificationItem[] | undefined;
@@ -363,7 +368,29 @@ if (typeof window !== 'undefined') {
   };
 
   window.__onNativeAllStudents = (list) => {
+    activeAllStudentsStreamId = 0;
+    pendingAllStudentsChunks = [];
     latestAllStudents = Array.isArray(list) ? list : [];
+    allStudentListeners.forEach((cb) => cb(latestAllStudents!));
+  };
+
+  window.__onNativeAllStudentsChunkStart = (streamId) => {
+    activeAllStudentsStreamId = Number(streamId) || 0;
+    pendingAllStudentsChunks = [];
+  };
+
+  window.__onNativeAllStudentsChunk = (streamId, chunk) => {
+    if (Number(streamId) !== activeAllStudentsStreamId || !Array.isArray(chunk)) return;
+    for (let i = 0; i < chunk.length; i++) {
+      pendingAllStudentsChunks.push(chunk[i]);
+    }
+  };
+
+  window.__onNativeAllStudentsChunkEnd = (streamId) => {
+    if (Number(streamId) !== activeAllStudentsStreamId) return;
+    latestAllStudents = pendingAllStudentsChunks;
+    pendingAllStudentsChunks = [];
+    activeAllStudentsStreamId = 0;
     allStudentListeners.forEach((cb) => cb(latestAllStudents!));
   };
 

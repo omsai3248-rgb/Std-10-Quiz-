@@ -56,6 +56,10 @@ export interface PaperQuestionItem {
   figureAlt?: string;
   /** Preferred max height in A4 points (1pt = 1/72") for balanced proportional sizing in PDF */
   figureMaxHeightPt?: number;
+  /** Optional labeled diagram shown FIRST in the Answer Key / Solution (not shown in Question Paper) */
+  answerFigureUrl?: string;
+  /** Preferred max height in A4 points for the Answer Key solution diagram */
+  answerFigureMaxHeightPt?: number;
   /** Verbatim book answer — NEVER shown in question selector or answer-free paper; printed ONLY in Answer Key section when requested */
   answer?: string;
   /** Optional structured table for Answer Key (e.g., 2-column difference tables or Maths statistics step tables) */

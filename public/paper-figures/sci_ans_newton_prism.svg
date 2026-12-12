@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 230" width="520" height="230">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="520" height="230" fill="#ffffff"/>
+  <rect x="4" y="4" width="512" height="222" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="260.0" y="22" text-anchor="middle" class="t">શ્વેત પ્રકાશના વર્ણપટનું પુનઃસંયોજન (ન્યુટનનો પ્રયોગ)</text>
+  <line x1="16" y1="29" x2="504" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Prism P1 (upright) -->
+  <polygon points="150,182 224,182 187,82" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+  <text x="187" y="200" text-anchor="middle" class="l">પ્રિઝમ P₁</text>
+  <!-- Prism P2 (inverted) -->
+  <polygon points="274,82 348,82 311,182" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+  <text x="311" y="72" text-anchor="middle" class="l">ઊંધો પ્રિઝમ P₂</text>
+  <!-- Incident White Light -->
+  <line x1="42" y1="146" x2="167" y2="134" stroke="#0f172a" stroke-width="2.6" marker-end="url(#arr)"/>
+  <text x="92" y="126" text-anchor="middle" class="l">શ્વેત પ્રકાશ</text>
+  <!-- Dispersed Spectrum Rays between P1 and P2 -->
+  <line x1="167" y1="134" x2="292" y2="112" stroke="#dc2626" stroke-width="2"/>
+  <line x1="167" y1="134" x2="297" y2="128" stroke="#16a34a" stroke-width="2"/>
+  <line x1="167" y1="134" x2="302" y2="144" stroke="#7c3aed" stroke-width="2"/>
+  <text x="248" y="102" text-anchor="middle" class="ls" fill="#dc2626">R (લાલ)</text>
+  <text x="248" y="160" text-anchor="middle" class="ls" fill="#7c3aed">V (જાંબલી)</text>
+  <!-- Recombined White Light inside P2 & emerging -->
+  <line x1="292" y1="112" x2="334" y2="122" stroke="#dc2626" stroke-width="1.6"/>
+  <line x1="302" y1="144" x2="334" y2="122" stroke="#7c3aed" stroke-width="1.6"/>
+  <line x1="334" y1="122" x2="452" y2="110" stroke="#0f172a" stroke-width="2.6" marker-end="url(#arr)"/>
+  <text x="444" y="96" text-anchor="middle" class="l">શ્વેત પ્રકાશ</text>
+  <!-- Screen -->
+  <rect x="462" y="74" width="12" height="106" fill="#cbd5e1" stroke="#334155" stroke-width="1.6"/>
+  <text x="468" y="196" text-anchor="middle" class="ls">પડદો</text>
+
+</svg>

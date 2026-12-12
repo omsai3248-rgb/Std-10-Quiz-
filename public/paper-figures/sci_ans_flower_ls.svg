@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" width="500" height="300">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="500" height="300" fill="#ffffff"/>
+  <rect x="4" y="4" width="492" height="292" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="250.0" y="22" text-anchor="middle" class="t">પુષ્પનો આયામ છેદ</text>
+  <line x1="16" y1="29" x2="484" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Pedicel & Receptacle -->
+  <rect x="242" y="246" width="16" height="40" fill="#86efac" stroke="#166534" stroke-width="1.6"/>
+  <ellipse cx="250" cy="242" rx="34" ry="12" fill="#86efac" stroke="#166534" stroke-width="1.6"/>
+  <!-- Sepals (વજ્રપત્ર) -->
+  <path d="M222,240 Q186,238 172,256 Q204,254 226,248 Z" fill="#4ade80" stroke="#166534" stroke-width="1.5"/>
+  <path d="M278,240 Q314,238 328,256 Q296,254 274,248 Z" fill="#4ade80" stroke="#166534" stroke-width="1.5"/>
+  <!-- Petals (દલપત્ર) -->
+  <path d="M224,236 Q142,202 150,114 Q174,76 218,128 Q232,168 234,232 Z" fill="#fbcfe8" stroke="#be185d" stroke-width="1.8"/>
+  <path d="M276,236 Q358,202 350,114 Q326,76 282,128 Q268,168 266,232 Z" fill="#fbcfe8" stroke="#be185d" stroke-width="1.8"/>
+  <!-- Stamens (પુંકેસર) -->
+  <path d="M228,232 Q194,174 196,112" stroke="#15803d" stroke-width="2.4" fill="none"/>
+  <ellipse cx="196" cy="106" rx="11" ry="7" fill="#facc15" stroke="#a16207" stroke-width="1.6"/>
+  <path d="M272,232 Q306,174 304,112" stroke="#15803d" stroke-width="2.4" fill="none"/>
+  <ellipse cx="304" cy="106" rx="11" ry="7" fill="#facc15" stroke="#a16207" stroke-width="1.6"/>
+  <!-- Pistil / Carpel (સ્ત્રીકેસર) -->
+  <path d="M236,80 Q250,66 264,80 Q256,92 255,104 L256,184 C276,192 276,234 250,236 C224,234 224,192 244,184 L245,104 Q244,92 236,80 Z" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+  <!-- Ovules -->
+  <ellipse cx="250" cy="212" rx="11" ry="14" fill="#fef08a" stroke="#a16207" stroke-width="1.4"/>
+  <circle cx="250" cy="212" r="4" fill="#ca8a04"/>
+  <!-- Labels Left -->
+  <line x1="186" y1="104" x2="112" y2="82" class="ptr"/><text x="108" y="86" text-anchor="end" class="l">પરાગાશય</text>
+  <line x1="196" y1="158" x2="112" y2="146" class="ptr"/><text x="108" y="150" text-anchor="end" class="l">તંતુ</text>
+  <path d="M36,80 L28,80 L28,154 L36,154" stroke="#0f172a" stroke-width="1.2" fill="none"/>
+  <text x="24" y="120" text-anchor="end" class="l">પુંકેસર</text>
+  <line x1="154" y1="194" x2="112" y2="196" class="ptr"/><text x="108" y="200" text-anchor="end" class="l">દલપત્ર</text>
+  <line x1="182" y1="248" x2="112" y2="252" class="ptr"/><text x="108" y="256" text-anchor="end" class="l">વજ્રપત્ર</text>
+  <!-- Labels Right -->
+  <line x1="262" y1="78" x2="378" y2="74" class="ptr"/><text x="382" y="78" class="l">પરાગાસન</text>
+  <line x1="256" y1="138" x2="378" y2="132" class="ptr"/><text x="382" y="136" class="l">પરાગવાહિની</text>
+  <line x1="270" y1="210" x2="378" y2="200" class="ptr"/><text x="382" y="204" class="l">અંડાશય</text>
+  <line x1="259" y1="218" x2="378" y2="236" class="ptr"/><text x="382" y="240" class="l">અંડક (બીજાંડ)</text>
+  <path d="M460,68 L468,68 L468,210 L460,210" stroke="#0f172a" stroke-width="1.2" fill="none"/>
+  <text x="482" y="142" text-anchor="middle" class="l" transform="rotate(-90 482 142)">સ્ત્રીકેસર</text>
+
+</svg>

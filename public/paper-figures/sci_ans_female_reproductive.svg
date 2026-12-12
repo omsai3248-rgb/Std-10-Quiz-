@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="480" height="270" fill="#ffffff"/>
+  <rect x="4" y="4" width="472" height="262" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="240.0" y="22" text-anchor="middle" class="t">માનવ માદા પ્રજનનતંત્ર</text>
+  <line x1="16" y1="29" x2="464" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Fallopian tubes (અંડવાહિની) -->
+  <path d="M210,104 C172,72 132,76 116,112 C110,124 122,134 134,126" stroke="#be185d" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M210,104 C172,72 132,76 116,112 C110,124 122,134 134,126" stroke="#fce7f3" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M270,104 C308,72 348,76 364,112 C370,124 358,134 346,126" stroke="#be185d" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M270,104 C308,72 348,76 364,112 C370,124 358,134 346,126" stroke="#fce7f3" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- Ovaries (અંડપિંડ) -->
+  <ellipse cx="144" cy="144" rx="18" ry="12" fill="#fde68a" stroke="#b45309" stroke-width="1.8"/>
+  <ellipse cx="336" cy="144" rx="18" ry="12" fill="#fde68a" stroke="#b45309" stroke-width="1.8"/>
+  <!-- Uterus (ગર્ભાશય), Cervix (ગ્રીવા), Vagina (યોનિમાર્ગ) -->
+  <path d="M204,96 Q240,78 276,96 L262,180 L256,204 L260,252 L220,252 L224,204 L218,180 Z" fill="#fbcfe8" stroke="#9d174d" stroke-width="2"/>
+  <path d="M218,108 Q240,98 262,108 L250,174 L230,174 Z" fill="#ffffff" stroke="#be185d" stroke-width="1.2"/>
+  <!-- Labels -->
+  <line x1="158" y1="84" x2="102" y2="62" class="ptr"/><text x="98" y="66" text-anchor="end" class="l">અંડવાહિની</text>
+  <line x1="128" y1="148" x2="90" y2="160" class="ptr"/><text x="86" y="164" text-anchor="end" class="l">અંડપિંડ</text>
+  <line x1="274" y1="126" x2="378" y2="108" class="ptr"/><text x="382" y="112" class="l">ગર્ભાશય</text>
+  <line x1="260" y1="192" x2="378" y2="192" class="ptr"/><text x="382" y="196" class="l">ગ્રીવા</text>
+  <line x1="260" y1="234" x2="378" y2="234" class="ptr"/><text x="382" y="238" class="l">યોનિમાર્ગ</text>
+
+</svg>

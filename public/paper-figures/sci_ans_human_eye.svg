@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 270" width="500" height="270">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="500" height="270" fill="#ffffff"/>
+  <rect x="4" y="4" width="492" height="262" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="250.0" y="22" text-anchor="middle" class="t">માનવ-આંખની નામનિર્દેશનવાળી આકૃતિ</text>
+  <line x1="16" y1="29" x2="484" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Eyeball -->
+  <circle cx="258" cy="144" r="78" fill="#f8fafc" stroke="#0f172a" stroke-width="2.2"/>
+  <!-- Retina inner lining -->
+  <path d="M214,78 A72,72 0 1,1 214,210" fill="none" stroke="#eab308" stroke-width="4"/>
+  <!-- Cornea bulge -->
+  <path d="M188,104 Q158,144 188,184" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.2"/>
+  <!-- Iris & Pupil -->
+  <rect x="192" y="102" width="7" height="28" rx="3" fill="#475569"/>
+  <rect x="192" y="158" width="7" height="28" rx="3" fill="#475569"/>
+  <!-- Crystalline Lens -->
+  <ellipse cx="212" cy="144" rx="11" ry="30" fill="#bae6fd" stroke="#0369a1" stroke-width="2"/>
+  <!-- Ciliary Muscles -->
+  <path d="M206,102 L212,114 M218,102 L212,114 M206,186 L212,174 M218,186 L212,174" stroke="#b91c1c" stroke-width="2"/>
+  <!-- Optic Nerve -->
+  <path d="M332,152 L374,162 M332,168 L374,178" stroke="#ca8a04" stroke-width="5" fill="none"/>
+  <!-- Labels Left -->
+  <line x1="172" y1="126" x2="118" y2="88" class="ptr"/><text x="114" y="92" text-anchor="end" class="l">પારદર્શક પટલ (કોર્નિયા)</text>
+  <line x1="194" y1="116" x2="118" y2="122" class="ptr"/><text x="114" y="126" text-anchor="end" class="l">કનીનિકા (આઇરિસ)</text>
+  <line x1="195" y1="144" x2="118" y2="156" class="ptr"/><text x="114" y="160" text-anchor="end" class="l">કીકી</text>
+  <line x1="208" y1="162" x2="118" y2="192" class="ptr"/><text x="114" y="196" text-anchor="end" class="l">નેત્રમણિ (લેન્સ)</text>
+  <!-- Labels Right -->
+  <line x1="214" y1="100" x2="366" y2="66" class="ptr"/><text x="370" y="70" class="l">સિલિયરી સ્નાયુઓ</text>
+  <line x1="286" y1="126" x2="366" y2="108" class="ptr"/><text x="370" y="112" class="l">કાચરસ</text>
+  <line x1="328" y1="126" x2="366" y2="138" class="ptr"/><text x="370" y="142" class="l">નેત્રપટલ (રેટિના)</text>
+  <line x1="364" y1="170" x2="384" y2="196" class="ptr"/><text x="388" y="200" class="l">દૃષ્ટિચેતા</text>
+
+</svg>

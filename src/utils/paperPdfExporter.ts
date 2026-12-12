@@ -21,6 +21,9 @@ import {
   wrapRichParagraph,
   type MeasuredRichLine,
 } from './paperMathRenderer';
+import { drawAnnotatedIndiaMapOnCanvas } from './indiaMapPlotter';
+
+const INDIA_MAP_BLANK_URL = '/paper-figures/ss_india_map_blank.svg';
 
 // A4 geometry in PostScript points (1pt = 1/72 inch; A4 = 210mm x 297mm)
 const A4_WIDTH_PT = 595.28;
@@ -456,13 +459,20 @@ function loadFigureImage(url: string): Promise<HTMLImageElement | null> {
 }
 
 async function preloadPlanFigures(
-  plan: ResolvedPaperPlan
+  plan: ResolvedPaperPlan,
+  includeAnswers = false
 ): Promise<Map<string, HTMLImageElement>> {
   const urls = new Set<string>();
   for (const section of plan.sections) {
     for (const item of section.items) {
       if (item.question.figureUrl) {
         urls.add(item.question.figureUrl);
+      }
+      if (includeAnswers && item.question.answerFigureUrl) {
+        urls.add(item.question.answerFigureUrl);
+      }
+      if (item.slot.format === 'map_question') {
+        urls.add(item.question.figureUrl || INDIA_MAP_BLANK_URL);
       }
     }
   }
@@ -1745,7 +1755,45 @@ class A4CanvasPager {
     this.trackY();
   }
 
-  measureAnswerItemKeepHeight(slot: PaperSlotSpec, question: PaperQuestionItem): number {
+  private resolveAnswerFigureBox(
+    slot: PaperSlotSpec,
+    question: PaperQuestionItem,
+    textW: number,
+    figureImages?: Map<string, HTMLImageElement>
+  ): { img: HTMLImageElement; wPt: number; hPt: number; isAnnotatedMap: boolean } | null {
+    if (!figureImages) return null;
+    const isMap = slot.format === 'map_question';
+    const figUrl = isMap
+      ? (question.figureUrl || INDIA_MAP_BLANK_URL)
+      : (question.answerFigureUrl ?? (slot.poolId !== 'eng_58' ? question.figureUrl : undefined));
+    if (!figUrl) return null;
+
+    const loadedImg = figureImages.get(figUrl);
+    if (!loadedImg || loadedImg.naturalWidth <= 0 || loadedImg.naturalHeight <= 0) return null;
+
+    const maxWPt = isMap
+      ? Math.min(textW - 4, this.columns === 2 ? 236 : 290)
+      : Math.min(textW - 4, this.columns === 2 ? 236 : 280);
+    const baseMaxH = isMap
+      ? (this.columns === 2 ? 178 : 225)
+      : (question.answerFigureMaxHeightPt ?? question.figureMaxHeightPt ?? 126);
+    const maxHPt = isMap
+      ? baseMaxH
+      : Math.min(Math.max(this.columns === 2 ? baseMaxH * 0.94 : baseMaxH, 58), 174);
+    const ratio = Math.min(maxWPt / loadedImg.naturalWidth, maxHPt / loadedImg.naturalHeight);
+    return {
+      img: loadedImg,
+      wPt: Math.max(36, loadedImg.naturalWidth * ratio),
+      hPt: Math.max(36, loadedImg.naturalHeight * ratio),
+      isAnnotatedMap: isMap,
+    };
+  }
+
+  measureAnswerItemKeepHeight(
+    slot: PaperSlotSpec,
+    question: PaperQuestionItem,
+    figureImages?: Map<string, HTMLImageElement>
+  ): number {
     const isOrChoice =
       slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા' || slot.choiceLabel === 'अथवा';
     const measureCtx = this.ctx;
@@ -1760,6 +1808,8 @@ class A4CanvasPager {
     const prefixW = prefix ? measureCtx.measureText(prefix).width / this.scale : 0;
     const indentPt = Math.max(20, Math.ceil(prefixW + 4.5));
     const textW = this.colW - indentPt;
+
+    const answerFigureBox = this.resolveAnswerFigureBox(slot, question, textW, figureImages);
 
     const rawAnswer = (question.answer ?? '').trim() || '—';
     const firstPara = rawAnswer
@@ -1780,6 +1830,10 @@ class A4CanvasPager {
     );
     const firstLinesH = lines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 4;
 
+    if (answerFigureBox) {
+      return (isOrChoice ? 14 : 0) + answerFigureBox.hPt + 10 + Math.min(firstLinesH, aLineH + 6);
+    }
+
     if (question.answerTable && question.answerTable.rows.length > 0 && (question.dataTable || slot.poolId.startsWith('m_'))) {
       const tblPt = this.columns === 2 ? 8.8 : 9.6;
       const measuredTbl = measureRichDataTable(
@@ -1798,7 +1852,11 @@ class A4CanvasPager {
     return (isOrChoice ? 14 : 0) + Math.max(aLineH + 4, firstLinesH);
   }
 
-  drawAnswerItem(slot: PaperSlotSpec, question: PaperQuestionItem): void {
+  drawAnswerItem(
+    slot: PaperSlotSpec,
+    question: PaperQuestionItem,
+    figureImages?: Map<string, HTMLImageElement>
+  ): void {
     const isOrChoice =
       slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા' || slot.choiceLabel === 'अथवा';
 
@@ -1924,9 +1982,17 @@ class A4CanvasPager {
     const firstBlock = blocks[0];
     const hasLeadingHeading = Boolean(firstBlock && firstBlock.kind === 'heading');
 
-    // Keep optional OR separator + prefix + first lines (or heading + top rows of table) together cleanly
+    // Pre-resolve solution diagram / Social Science India map to always draw FIRST before text/steps
+    const answerFigureBox = this.resolveAnswerFigureBox(slot, question, textW, figureImages);
+
+    // Keep optional OR separator + prefix + solution diagram (if any) + first lines together cleanly
     const orSepH = isOrChoice && slot.choiceLabel ? 14 : 0;
-    if (renderTableFirst && measuredAnswerTbl) {
+    if (answerFigureBox) {
+      const figFirstLineH = firstBlock?.lines[0]?.heightPt ?? aLineH;
+      this.ensureSpace(
+        Math.min(orSepH + answerFigureBox.hPt + 10 + figFirstLineH, MAX_CONTENT_Y - MARGIN_TOP)
+      );
+    } else if (renderTableFirst && measuredAnswerTbl) {
       const headingH = hasLeadingHeading && firstBlock
         ? firstBlock.lines.reduce((s, l) => s + l.heightPt, 0) + 2
         : 0;
@@ -1944,9 +2010,11 @@ class A4CanvasPager {
       this.drawChoiceSeparator(slot.choiceLabel, '#065F46', true);
     }
 
-    // Draw slot number prefix aligned to baseline of line 1 (or top of table if no leading heading)
+    // Draw slot number prefix aligned to top of diagram or baseline of line 1
     if (prefix) {
-      const firstLn = hasLeadingHeading || !renderTableFirst ? firstBlock?.lines[0] : undefined;
+      const firstLn = !answerFigureBox && (hasLeadingHeading || !renderTableFirst)
+        ? firstBlock?.lines[0]
+        : undefined;
       const prefixNode = parseRichNodes(prefix);
       const prefixBaseOff = firstLn
         ? Math.max(0, (firstLn.heightPt - (firstLn.ascentPt + firstLn.descentPt)) * 0.45) + firstLn.ascentPt
@@ -1971,6 +2039,58 @@ class A4CanvasPager {
     }
 
     let isVeryFirstLine = true;
+
+    // ALWAYS draw the solution diagram / annotated India Map FIRST (right at top of solution)
+    if (answerFigureBox) {
+      const drawCtx = this.ctx;
+      const figX = this.colX + indentPt + Math.max(0, (textW - answerFigureBox.wPt) / 2);
+      const figY = this.y + 1.5;
+
+      if (answerFigureBox.isAnnotatedMap) {
+        drawAnnotatedIndiaMapOnCanvas(
+          drawCtx,
+          answerFigureBox.img,
+          figX,
+          figY,
+          answerFigureBox.wPt,
+          answerFigureBox.hPt,
+          this.scale,
+          question.subItems,
+          question.answer
+        );
+      } else {
+        drawCtx.save();
+        drawCtx.fillStyle = '#FFFFFF';
+        drawCtx.fillRect(
+          this.pt(figX - 1.5),
+          this.pt(figY - 1),
+          this.pt(answerFigureBox.wPt + 3),
+          this.pt(answerFigureBox.hPt + 2)
+        );
+        drawCtx.imageSmoothingEnabled = true;
+        drawCtx.imageSmoothingQuality = 'high';
+        drawCtx.drawImage(
+          answerFigureBox.img,
+          this.pt(figX),
+          this.pt(figY),
+          this.pt(answerFigureBox.wPt),
+          this.pt(answerFigureBox.hPt)
+        );
+        drawCtx.strokeStyle = '#CBD5E1';
+        drawCtx.lineWidth = this.pt(0.6);
+        drawCtx.strokeRect(
+          this.pt(figX - 1.5),
+          this.pt(figY - 1),
+          this.pt(answerFigureBox.wPt + 3),
+          this.pt(answerFigureBox.hPt + 2)
+        );
+        drawCtx.restore();
+      }
+
+      this.y = figY + answerFigureBox.hPt + 5.5;
+      this.trackY();
+      isVeryFirstLine = false;
+    }
     const drawWrappedBlock = (blk: WrappedParaBlock) => {
       const weight: 400 | 700 = blk.kind === 'heading' ? 700 : 400;
       const color = blk.kind === 'heading' ? '#065F46' : '#0F172A';
@@ -2130,7 +2250,7 @@ async function renderPaperToCanvases(
 ): Promise<{ pager: A4CanvasPager; plan: ResolvedPaperPlan }> {
   await ensureAnekGujaratiFontLoaded(scale);
   const plan = resolvePaperLayout(blueprint, bank, input);
-  const figureImages = await preloadPlanFigures(plan);
+  const figureImages = await preloadPlanFigures(plan, includeAnswers);
   const columns: 1 | 2 = metadata.layoutColumns ?? 2;
 
   const isEnglish = blueprint.subjectId === 'english';
@@ -2184,11 +2304,11 @@ async function renderPaperToCanvases(
     for (const section of plan.sections) {
       const firstAnsItem = section.items[0];
       const firstAnsKeepH = firstAnsItem
-        ? pager.measureAnswerItemKeepHeight(firstAnsItem.slot, firstAnsItem.question)
+        ? pager.measureAnswerItemKeepHeight(firstAnsItem.slot, firstAnsItem.question, figureImages)
         : 28;
       pager.drawAnswerKeySectionBanner(section, isEnglish, firstAnsKeepH);
       for (const item of section.items) {
-        pager.drawAnswerItem(item.slot, item.question);
+        pager.drawAnswerItem(item.slot, item.question, figureImages);
       }
     }
   }

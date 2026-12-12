@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 290" width="480" height="290">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="480" height="290" fill="#ffffff"/>
+  <rect x="4" y="4" width="472" height="282" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="240.0" y="22" text-anchor="middle" class="t">માનવ નર પ્રજનનતંત્ર</text>
+  <line x1="16" y1="29" x2="464" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Urinary Bladder -->
+  <ellipse cx="220" cy="86" rx="44" ry="30" fill="#fde68a" stroke="#92400e" stroke-width="1.8"/>
+  <!-- Seminal Vesicle & Prostate -->
+  <ellipse cx="278" cy="108" rx="22" ry="11" fill="#fed7aa" stroke="#9a3412" stroke-width="1.6"/>
+  <ellipse cx="230" cy="134" rx="22" ry="14" fill="#fca5a5" stroke="#991b1b" stroke-width="1.6"/>
+  <!-- Urethra / Penis tube -->
+  <path d="M220,116 L220,152 Q218,180 184,216" stroke="#b91c1c" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M220,116 L220,152 Q218,180 184,216" stroke="#fee2e2" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- Vas Deferens (શુક્રવાહિની) -->
+  <path d="M254,220 C272,172 288,88 264,62 C240,42 184,54 188,84 C192,102 224,116 254,112" stroke="#1d4ed8" stroke-width="2.6" fill="none"/>
+  <!-- Scrotum & Testis -->
+  <ellipse cx="250" cy="236" rx="30" ry="36" fill="#f1f5f9" stroke="#334155" stroke-width="1.8"/>
+  <ellipse cx="250" cy="234" rx="18" ry="24" fill="#fecaca" stroke="#991b1b" stroke-width="1.8"/>
+  <!-- Labels -->
+  <line x1="176" y1="84" x2="112" y2="76" class="ptr"/><text x="108" y="80" text-anchor="end" class="l">મૂત્રાશય</text>
+  <line x1="194" y1="58" x2="112" y2="48" class="ptr"/><text x="108" y="52" text-anchor="end" class="l">શુક્રવાહિની</text>
+  <line x1="298" y1="106" x2="352" y2="96" class="ptr"/><text x="356" y="100" class="l">શુક્રાશય</text>
+  <line x1="252" y1="136" x2="352" y2="136" class="ptr"/><text x="356" y="140" class="l">પ્રોસ્ટેટ ગ્રંથિ</text>
+  <line x1="196" y1="196" x2="116" y2="196" class="ptr"/><text x="112" y="200" text-anchor="end" class="l">મૂત્રજનન માર્ગ</text>
+  <line x1="268" y1="232" x2="352" y2="224" class="ptr"/><text x="356" y="228" class="l">શુક્રપિંડ</text>
+  <line x1="274" y1="258" x2="352" y2="262" class="ptr"/><text x="356" y="266" class="l">વૃષણકોથળી</text>
+
+</svg>

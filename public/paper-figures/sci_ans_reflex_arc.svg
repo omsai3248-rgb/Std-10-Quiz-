@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 240" width="540" height="240">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="540" height="240" fill="#ffffff"/>
+  <rect x="4" y="4" width="532" height="232" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="270.0" y="22" text-anchor="middle" class="t">પરાવર્તી કમાન (Reflex Arc)</text>
+  <line x1="16" y1="29" x2="524" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Hot Vessel / Stimulus -->
+  <rect x="22" y="148" width="70" height="46" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="57" y="168" text-anchor="middle" class="l">ગરમ પાત્ર</text>
+  <text x="57" y="183" text-anchor="middle" class="ls">(ગ્રાહી અંગ)</text>
+  <!-- Spinal Cord -->
+  <ellipse cx="430" cy="112" rx="68" ry="52" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+  <path d="M402,88 Q430,104 458,88 Q444,112 458,136 Q430,120 402,136 Q416,112 402,88 Z" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
+  <text x="430" y="178" text-anchor="middle" class="l">કરોડરજ્જુ (CNS)</text>
+  <text x="430" y="116" text-anchor="middle" class="ls">પૃથક્કરણ</text>
+  <!-- Sensory Neuron (Top path) -->
+  <path d="M92,156 Q190,62 362,88" stroke="#2563eb" stroke-width="2.6" fill="none" marker-end="url(#arrBlue)"/>
+  <text x="225" y="72" text-anchor="middle" class="l" fill="#1d4ed8">સંવેદી ચેતાકોષ →</text>
+  <!-- Motor Neuron (Bottom path) -->
+  <path d="M362,134 Q256,160 198,170" stroke="#dc2626" stroke-width="2.6" fill="none" marker-end="url(#arrRed)"/>
+  <text x="278" y="176" text-anchor="middle" class="l" fill="#b91c1c">← ચાલક ચેતાકોષ</text>
+  <!-- Effector Muscle -->
+  <rect x="112" y="182" width="110" height="38" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.8"/>
+  <text x="167" y="199" text-anchor="middle" class="l">હાથના સ્નાયુ</text>
+  <text x="167" y="213" text-anchor="middle" class="ls">(પ્રતિચારી અંગ)</text>
+  <!-- Brain message arrow -->
+  <line x1="430" y1="60" x2="430" y2="42" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="430" y="40" text-anchor="middle" class="ls">મગજ તરફ સંદેશો</text>
+
+</svg>

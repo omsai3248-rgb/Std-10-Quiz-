@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 235" width="540" height="235">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="540" height="235" fill="#ffffff"/>
+  <rect x="4" y="4" width="532" height="227" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="270.0" y="22" text-anchor="middle" class="t">ઘરેલું વિદ્યુત પરિપથની નામનિર્દેશનવાળી આકૃતિ</text>
+  <line x1="16" y1="29" x2="524" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Earth wire (Green - top) -->
+  <line x1="36" y1="58" x2="492" y2="58" stroke="#16a34a" stroke-width="2.2" stroke-dasharray="6,3"/>
+  <text x="40" y="51" class="ls" fill="#15803d">અર્થિંગ વાયર (E - લીલો)</text>
+  <!-- Live wire (Red - middle) -->
+  <line x1="36" y1="106" x2="492" y2="106" stroke="#dc2626" stroke-width="2.4"/>
+  <text x="40" y="99" class="ls" fill="#b91c1c">લાઈવ વાયર (L - લાલ, 220V)</text>
+  <!-- Neutral wire (Black - bottom) -->
+  <line x1="36" y1="158" x2="492" y2="158" stroke="#0f172a" stroke-width="2.4"/>
+  <text x="40" y="174" class="ls">ન્યુટ્રલ વાયર (N - કાળો, 0V)</text>
+  <!-- Main Fuse box -->
+  <rect x="118" y="94" width="44" height="24" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+  <text x="140" y="110" text-anchor="middle" class="ls">ફ્યુઝ</text>
+  <!-- Electricity Meter -->
+  <rect x="180" y="88" width="58" height="82" rx="4" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.8"/>
+  <text x="209" y="124" text-anchor="middle" class="ls">વિદ્યુત</text>
+  <text x="209" y="138" text-anchor="middle" class="ls">મીટર</text>
+  <!-- Distribution Box (MCB / Main Switch) -->
+  <rect x="256" y="88" width="66" height="82" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.8"/>
+  <text x="289" y="122" text-anchor="middle" class="ls">વિતરણ બોક્સ</text>
+  <text x="289" y="138" text-anchor="middle" class="ls">(MCB)</text>
+  <!-- Parallel Sockets / Appliances -->
+  <g transform="translate(374,0)">
+    <line x1="0" y1="58" x2="0" y2="196" stroke="#16a34a" stroke-width="1.5"/>
+    <line x1="-14" y1="106" x2="-14" y2="196" stroke="#dc2626" stroke-width="1.5"/>
+    <line x1="14" y1="158" x2="14" y2="196" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="-24" y="186" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+    <text x="0" y="203" text-anchor="middle" class="ls">સોકેટ 1</text>
+  </g>
+  <g transform="translate(454,0)">
+    <line x1="0" y1="58" x2="0" y2="196" stroke="#16a34a" stroke-width="1.5"/>
+    <line x1="-14" y1="106" x2="-14" y2="196" stroke="#dc2626" stroke-width="1.5"/>
+    <line x1="14" y1="158" x2="14" y2="196" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="-24" y="186" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+    <text x="0" y="203" text-anchor="middle" class="ls">સોકેટ 2</text>
+  </g>
+  <text x="414" y="226" text-anchor="middle" class="ls">(સમાંતર જોડાણ)</text>
+
+</svg>

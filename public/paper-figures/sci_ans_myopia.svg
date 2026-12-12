@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 230" width="540" height="230">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="540" height="230" fill="#ffffff"/>
+  <rect x="4" y="4" width="532" height="222" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="270.0" y="22" text-anchor="middle" class="t">લઘુદૃષ્ટિની ખામી (માયોપિયા) અને અંતર્ગોળ લેન્સ દ્વારા નિવારણ</text>
+  <line x1="16" y1="29" x2="524" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Left: Defect (Image in front of retina) -->
+  <g transform="translate(0,0)">
+    <text x="135" y="48" text-anchor="middle" class="l">(a) ખામીયુક્ત આંખ</text>
+    <circle cx="176" cy="130" r="46" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+    <ellipse cx="138" cy="130" rx="7" ry="22" fill="#bae6fd" stroke="#0369a1" stroke-width="1.6"/>
+    <path d="M36,114 L138,114 L196,130" stroke="#dc2626" stroke-width="1.6" fill="none"/>
+    <path d="M36,146 L138,146 L196,130" stroke="#dc2626" stroke-width="1.6" fill="none"/>
+    <circle cx="196" cy="130" r="3.5" fill="#dc2626"/>
+    <text x="72" y="106" text-anchor="middle" class="ls">અનંત અંતરેથી કિરણો</text>
+    <text x="135" y="198" text-anchor="middle" class="ls">પ્રતિબિંબ નેત્રપટલની આગળ રચાય છે</text>
+  </g>
+  <line x1="270" y1="42" x2="270" y2="212" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <!-- Right: Correction with Concave Lens -->
+  <g transform="translate(270,0)">
+    <text x="135" y="48" text-anchor="middle" class="l">(b) અંતર્ગોળ લેન્સ વડે નિવારણ</text>
+    <circle cx="186" cy="130" r="46" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+    <ellipse cx="148" cy="130" rx="7" ry="22" fill="#bae6fd" stroke="#0369a1" stroke-width="1.6"/>
+    <!-- Concave lens -->
+    <path d="M98,96 L114,96 Q107,130 114,164 L98,164 Q105,130 98,96 Z" fill="#dcfce7" stroke="#15803d" stroke-width="1.8"/>
+    <path d="M26,116 L106,116 L148,110 L232,130" stroke="#15803d" stroke-width="1.7" fill="none"/>
+    <path d="M26,144 L106,144 L148,150 L232,130" stroke="#15803d" stroke-width="1.7" fill="none"/>
+    <circle cx="232" cy="130" r="3.5" fill="#15803d"/>
+    <text x="106" y="88" text-anchor="middle" class="ls">અંતર્ગોળ લેન્સ</text>
+    <text x="135" y="198" text-anchor="middle" class="ls">પ્રતિબિંબ બરાબર નેત્રપટલ પર રચાય છે</text>
+  </g>
+
+</svg>

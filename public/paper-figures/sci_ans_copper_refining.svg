@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 270" width="500" height="270">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="500" height="270" fill="#ffffff"/>
+  <rect x="4" y="4" width="492" height="262" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="250.0" y="22" text-anchor="middle" class="t">કોપરનું વિદ્યુતવિભાજનીય શુદ્ધીકરણ</text>
+  <line x1="16" y1="29" x2="484" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Tank & CuSO4 Solution -->
+  <rect x="140" y="110" width="220" height="132" rx="4" fill="#e0f2fe" stroke="#0f172a" stroke-width="2"/>
+  <rect x="142" y="110" width="216" height="18" fill="#ffffff"/>
+  <line x1="142" y1="128" x2="358" y2="128" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="6,3"/>
+  <!-- Impure Copper Anode (+) -->
+  <rect x="182" y="118" width="24" height="92" fill="#b45309" stroke="#451a03" stroke-width="1.8"/>
+  <!-- Pure Copper Cathode (-) -->
+  <rect x="298" y="118" width="12" height="92" fill="#f97316" stroke="#7c2d12" stroke-width="1.8"/>
+  <!-- Anode Mud -->
+  <ellipse cx="194" cy="233" rx="28" ry="6" fill="#78716c" stroke="#44403c" stroke-width="1.2"/>
+  <!-- Cu2+ ions arrow -->
+  <line x1="214" y1="168" x2="288" y2="168" stroke="#0369a1" stroke-width="1.6" marker-end="url(#arrBlue)"/>
+  <text x="252" y="162" text-anchor="middle" class="ls">Cu²⁺ આયનો</text>
+  <!-- External Circuit with Battery & Key -->
+  <path d="M194,118 L194,58 L226,58 M274,58 L304,58 L304,118" class="ink"/>
+  <!-- Battery -->
+  <line x1="226" y1="45" x2="226" y2="71" stroke="#0f172a" stroke-width="2.2"/>
+  <line x1="234" y1="51" x2="234" y2="65" stroke="#0f172a" stroke-width="3.6"/>
+  <line x1="242" y1="45" x2="242" y2="71" stroke="#0f172a" stroke-width="2.2"/>
+  <line x1="250" y1="51" x2="250" y2="65" stroke="#0f172a" stroke-width="3.6"/>
+  <line x1="250" y1="58" x2="274" y2="58" stroke="#0f172a" stroke-width="1.8"/>
+  <text x="218" y="48" class="l">+</text>
+  <text x="256" y="48" class="l">−</text>
+  <text x="240" y="84" text-anchor="middle" class="ls">બેટરી</text>
+  <!-- Labels -->
+  <line x1="182" y1="145" x2="115" y2="140" class="ptr"/>
+  <text x="111" y="138" text-anchor="end" class="l">અશુદ્ધ કોપર</text>
+  <text x="111" y="152" text-anchor="end" class="ls">(એનોડ +)</text>
+  <line x1="310" y1="145" x2="380" y2="140" class="ptr"/>
+  <text x="384" y="138" class="l">શુદ્ધ કોપર</text>
+  <text x="384" y="152" class="ls">(કેથોડ −)</text>
+  <line x1="336" y1="196" x2="380" y2="196" class="ptr"/>
+  <text x="384" y="194" class="l">એસિડિક CuSO₄</text>
+  <text x="384" y="208" class="ls">નું દ્રાવણ</text>
+  <line x1="168" y1="234" x2="115" y2="234" class="ptr"/>
+  <text x="111" y="238" text-anchor="end" class="l">એનોડ પંક</text>
+
+</svg>

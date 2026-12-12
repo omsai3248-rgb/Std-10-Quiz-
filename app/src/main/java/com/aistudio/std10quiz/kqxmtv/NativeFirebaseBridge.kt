@@ -345,6 +345,7 @@ class NativeFirebaseBridge(
     @Volatile
     private var networkCallbackRegistered = false
     private val codeSnapshotSeq = AtomicLong(0L)
+    private val studentSnapshotSeq = AtomicLong(0L)
 
     private val connectivityCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -2300,8 +2301,6 @@ class NativeFirebaseBridge(
         val codeQuery = localDb.collection("access_codes")
             .orderBy("createdAt", Query.Direction.DESCENDING)
         val studentsQuery = localDb.collection("students")
-            .orderBy("updatedAt", Query.Direction.DESCENDING)
-            .limit(25)
 
         activity.lifecycleScope.launch(Dispatchers.IO) {
             val payCache = runCatching { payQuery.get(Source.CACHE).awaitResult() }.getOrNull()
@@ -2325,11 +2324,8 @@ class NativeFirebaseBridge(
 
             val stCache = runCatching { studentsQuery.get(Source.CACHE).awaitResult() }.getOrNull()
             if (stCache != null && !stCache.isEmpty) {
-                val arr = JSONArray()
-                stCache.documents.forEach { arr.put(serializeStudent(it)) }
-                val jsonStr = arr.toString()
-                saveAdminListBackup("all_students", jsonStr)
-                emitToJs("window.__onNativeAllStudents", jsonStr)
+                val seq = studentSnapshotSeq.incrementAndGet()
+                emitAllStudentsChunked(stCache.documents, seq)
             } else {
                 emitToJs("window.__onNativeAllStudents", loadAdminListBackup("all_students"))
             }
@@ -2569,8 +2565,6 @@ class NativeFirebaseBridge(
             adminListeners.add(codeReg)
 
             val studentsQuery = localDb.collection("students")
-                .orderBy("updatedAt", Query.Direction.DESCENDING)
-                .limit(25)
             val studentsReg = studentsQuery
                 .addSnapshotListener { snap, error ->
                     if (error != null) {
@@ -2582,20 +2576,21 @@ class NativeFirebaseBridge(
                         }
                         return@addSnapshotListener
                     }
-                    val arr = JSONArray()
-                    snap?.documents?.forEach { arr.put(serializeStudent(it)) }
-                    val jsonStr = arr.toString()
-                    saveAdminListBackup("all_students", jsonStr)
-                    emitToJs("window.__onNativeAllStudents", jsonStr)
-                    if (snap != null && !snap.metadata.isFromCache) {
-                        emitNativeSyncState(
-                            serverConnected = true,
-                            liveSyncActive = adminListenersActive,
-                            lastSyncAtMs = System.currentTimeMillis(),
-                            errorKind = "none",
-                            quotaCooldownUntilMs = 0L,
-                            lastErrorMessage = ""
-                        )
+                    val docs = snap?.documents ?: emptyList()
+                    val isFromServer = snap != null && !snap.metadata.isFromCache
+                    val seq = studentSnapshotSeq.incrementAndGet()
+                    activity.lifecycleScope.launch(Dispatchers.IO) {
+                        emitAllStudentsChunked(docs, seq)
+                        if (isFromServer) {
+                            emitNativeSyncState(
+                                serverConnected = true,
+                                liveSyncActive = adminListenersActive,
+                                lastSyncAtMs = System.currentTimeMillis(),
+                                errorKind = "none",
+                                quotaCooldownUntilMs = 0L,
+                                lastErrorMessage = ""
+                            )
+                        }
                     }
                 }
             adminListeners.add(studentsReg)
@@ -5710,6 +5705,43 @@ class NativeFirebaseBridge(
         }
         if (!isAttached || streamSeq != codeSnapshotSeq.get()) return
         emitToJs("window.__onNativeAllCodesChunkEnd", "$streamSeq")
+    }
+
+    private fun emitAllStudentsChunked(docs: List<DocumentSnapshot>, streamSeq: Long) {
+        if (!isAttached || streamSeq != studentSnapshotSeq.get()) return
+        val sortedDocs = docs.sortedByDescending { doc ->
+            doc.getTimestamp("updatedAt")?.seconds
+                ?: doc.getTimestamp("createdAt")?.seconds
+                ?: 0L
+        }
+        val chunkSize = 350
+        if (sortedDocs.size <= chunkSize) {
+            val arr = JSONArray()
+            sortedDocs.forEach { arr.put(serializeStudent(it)) }
+            if (streamSeq != studentSnapshotSeq.get()) return
+            val jsonStr = arr.toString()
+            saveAdminListBackup("all_students", jsonStr)
+            emitToJs("window.__onNativeAllStudents", jsonStr)
+            return
+        }
+
+        val backupArr = JSONArray()
+        sortedDocs.take(chunkSize).forEach { backupArr.put(serializeStudent(it)) }
+        saveAdminListBackup("all_students", backupArr.toString())
+
+        if (streamSeq != studentSnapshotSeq.get()) return
+        emitToJs("window.__onNativeAllStudentsChunkStart", "$streamSeq, ${sortedDocs.size}")
+        for (start in sortedDocs.indices step chunkSize) {
+            if (!isAttached || streamSeq != studentSnapshotSeq.get()) return
+            val end = minOf(start + chunkSize, sortedDocs.size)
+            val chunkArr = JSONArray()
+            for (i in start until end) {
+                chunkArr.put(serializeStudent(sortedDocs[i]))
+            }
+            emitToJs("window.__onNativeAllStudentsChunk", "$streamSeq, ${chunkArr.toString()}")
+        }
+        if (!isAttached || streamSeq != studentSnapshotSeq.get()) return
+        emitToJs("window.__onNativeAllStudentsChunkEnd", "$streamSeq")
     }
 
     private fun emitToJs(fnPath: String, argsExpr: String) {

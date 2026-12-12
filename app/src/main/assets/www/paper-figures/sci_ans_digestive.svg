@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="500" height="320">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="500" height="320" fill="#ffffff"/>
+  <rect x="4" y="4" width="492" height="312" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="250.0" y="22" text-anchor="middle" class="t">માનવ પાચનતંત્ર</text>
+  <line x1="16" y1="29" x2="484" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Mouth & Esophagus -->
+  <path d="M210,56 Q236,52 246,70 L246,144" stroke="#b91c1c" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M210,56 Q236,52 246,70 L246,144" stroke="#fecaca" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- Liver (યકૃત) -->
+  <path d="M180,148 Q206,124 238,140 Q232,168 184,174 Q174,162 180,148 Z" fill="#991b1b" stroke="#450a0a" stroke-width="1.6"/>
+  <!-- Gall Bladder -->
+  <ellipse cx="212" cy="172" rx="9" ry="6" fill="#22c55e" stroke="#14532d" stroke-width="1.3"/>
+  <!-- Stomach (જઠર) -->
+  <path d="M246,142 C276,136 298,160 286,184 C272,202 240,194 238,176 C236,162 240,152 246,142 Z" fill="#fda4af" stroke="#881337" stroke-width="2"/>
+  <!-- Pancreas (સ્વાદુપિંડ) -->
+  <path d="M236,196 Q266,192 288,202 Q266,210 236,204 Z" fill="#fde047" stroke="#854d0e" stroke-width="1.4"/>
+  <!-- Large Intestine (મોટું આંતરડું) -->
+  <path d="M196,262 L196,216 L288,216 L288,266 Q286,282 244,282 L244,302" stroke="#d97706" stroke-width="12" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M196,262 L196,216 L288,216 L288,266 Q286,282 244,282 L244,302" stroke="#fef3c7" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Small Intestine coiled (નાનું આંતરડું) -->
+  <path d="M238,200 C210,224 274,226 212,240 C272,248 212,258 272,266 C230,274 220,264 210,254" stroke="#f97316" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- Labels Left -->
+  <line x1="210" y1="56" x2="124" y2="56" class="ptr"/><text x="120" y="60" text-anchor="end" class="l">મુખગુહા</text>
+  <line x1="184" y1="150" x2="124" y2="146" class="ptr"/><text x="120" y="150" text-anchor="end" class="l">યકૃત</text>
+  <line x1="204" y1="174" x2="124" y2="180" class="ptr"/><text x="120" y="184" text-anchor="end" class="l">પિત્તાશય</text>
+  <line x1="194" y1="234" x2="124" y2="234" class="ptr"/><text x="120" y="238" text-anchor="end" class="l">મોટું આંતરડું</text>
+  <line x1="242" y1="298" x2="124" y2="298" class="ptr"/><text x="120" y="302" text-anchor="end" class="l">મળદ્વાર</text>
+  <!-- Labels Right -->
+  <line x1="252" y1="104" x2="360" y2="104" class="ptr"/><text x="364" y="108" class="l">અન્નનળી</text>
+  <line x1="288" y1="166" x2="360" y2="162" class="ptr"/><text x="364" y="166" class="l">જઠર</text>
+  <line x1="286" y1="202" x2="360" y2="202" class="ptr"/><text x="364" y="206" class="l">સ્વાદુપિંડ</text>
+  <line x1="274" y1="252" x2="360" y2="252" class="ptr"/><text x="364" y="256" class="l">નાનું આંતરડું</text>
+
+</svg>

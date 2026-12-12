@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 310" width="500" height="310">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="500" height="310" fill="#ffffff"/>
+  <rect x="4" y="4" width="492" height="302" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="250.0" y="22" text-anchor="middle" class="t">માનવ હૃદયનો છેદ</text>
+  <line x1="16" y1="29" x2="484" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Aorta (red arch) & Pulmonary Artery (blue) -->
+  <path d="M236,118 C228,60 286,52 296,94" stroke="#dc2626" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <path d="M254,126 C264,84 202,74 176,94" stroke="#2563eb" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <!-- Vena Cava -->
+  <rect x="174" y="64" width="14" height="66" rx="4" fill="#60a5fa" stroke="#1e3a8a" stroke-width="1.6"/>
+  <!-- Heart outer contour -->
+  <path d="M180,126 C144,142 152,226 244,284 C328,236 336,144 294,120 C270,108 248,118 240,126 C224,114 198,116 180,126 Z" fill="#fee2e2" stroke="#991b1b" stroke-width="2.4"/>
+  <!-- Right Side (Deoxygenated - light blue tint) -->
+  <path d="M182,130 C156,144 162,216 236,272 L236,132 Z" fill="#dbeafe" stroke="#1e40af" stroke-width="1.4"/>
+  <!-- Left Side (Oxygenated - light red tint) -->
+  <path d="M244,132 L244,272 C316,226 322,148 288,126 Z" fill="#fecaca" stroke="#b91c1c" stroke-width="1.4"/>
+  <!-- Septum (વિભાજક પડદો) -->
+  <rect x="235" y="132" width="10" height="142" fill="#fca5a5" stroke="#7f1d1d" stroke-width="1.4"/>
+  <!-- Valves / Atria-Ventricle horizontal separation -->
+  <line x1="166" y1="184" x2="235" y2="184" stroke="#1e3a8a" stroke-width="2" stroke-dasharray="6,4"/>
+  <line x1="245" y1="184" x2="314" y2="184" stroke="#991b1b" stroke-width="2" stroke-dasharray="6,4"/>
+  <!-- Labels Left -->
+  <line x1="174" y1="78" x2="112" y2="68" class="ptr"/><text x="108" y="72" text-anchor="end" class="l">મહાશિરા</text>
+  <line x1="196" y1="154" x2="112" y2="148" class="ptr"/><text x="108" y="152" text-anchor="end" class="l">જમણું કર્ણક</text>
+  <line x1="198" y1="224" x2="112" y2="224" class="ptr"/><text x="108" y="228" text-anchor="end" class="l">જમણું ક્ષેપક</text>
+  <!-- Labels Right -->
+  <line x1="286" y1="68" x2="366" y2="62" class="ptr"/><text x="370" y="66" class="l">મહાધમની</text>
+  <line x1="266" y1="100" x2="366" y2="96" class="ptr"/><text x="370" y="100" class="l">ફુપ્ફુસીય ધમની</text>
+  <line x1="296" y1="154" x2="366" y2="148" class="ptr"/><text x="370" y="152" class="l">ડાબું કર્ણક</text>
+  <line x1="296" y1="220" x2="366" y2="218" class="ptr"/><text x="370" y="222" class="l">ડાબું ક્ષેપક</text>
+  <line x1="240" y1="256" x2="366" y2="274" class="ptr"/><text x="370" y="278" class="l">વિભાજક પડદો</text>
+
+</svg>

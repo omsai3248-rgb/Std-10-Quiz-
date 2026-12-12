@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 230" width="520" height="230">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="520" height="230" fill="#ffffff"/>
+  <rect x="4" y="4" width="512" height="222" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="260.0" y="22" text-anchor="middle" class="t">ખુલ્લું અને બંધ વાયુરંધ્ર છિદ્ર</text>
+  <line x1="16" y1="29" x2="504" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- (A) Open Stomata -->
+  <g transform="translate(145,122)">
+    <path d="M-4,-52 C-42,-48 -46,48 -4,52 C-20,32 -20,-32 -4,-52 Z" fill="#86efac" stroke="#166534" stroke-width="2"/>
+    <path d="M4,-52 C42,-48 46,48 4,52 C20,32 20,-32 4,-52 Z" fill="#86efac" stroke="#166534" stroke-width="2"/>
+    <ellipse cx="0" cy="0" rx="11" ry="34" fill="#ffffff" stroke="#166534" stroke-width="1.2"/>
+    <!-- Chloroplasts & Nuclei -->
+    <circle cx="-24" cy="-24" r="4" fill="#15803d"/><circle cx="-28" cy="2" r="5" fill="#1e40af"/>
+    <circle cx="-22" cy="26" r="4" fill="#15803d"/>
+    <circle cx="24" cy="-24" r="4" fill="#15803d"/><circle cx="28" cy="2" r="5" fill="#1e40af"/>
+    <circle cx="22" cy="26" r="4" fill="#15803d"/>
+    <text x="0" y="74" text-anchor="middle" class="l">(a) ખુલ્લું વાયુરંધ્ર</text>
+  </g>
+  <!-- (B) Closed Stomata -->
+  <g transform="translate(375,122)">
+    <path d="M-2,-50 C-30,-46 -32,46 -2,50 L-2,-50 Z" fill="#bbf7d0" stroke="#166534" stroke-width="2"/>
+    <path d="M2,-50 C30,-46 32,46 2,50 L2,-50 Z" fill="#bbf7d0" stroke="#166534" stroke-width="2"/>
+    <circle cx="-15" cy="-20" r="3.5" fill="#15803d"/><circle cx="-17" cy="2" r="4.5" fill="#1e40af"/>
+    <circle cx="-14" cy="24" r="3.5" fill="#15803d"/>
+    <circle cx="15" cy="-20" r="3.5" fill="#15803d"/><circle cx="17" cy="2" r="4.5" fill="#1e40af"/>
+    <circle cx="14" cy="24" r="3.5" fill="#15803d"/>
+    <text x="0" y="74" text-anchor="middle" class="l">(b) બંધ વાયુરંધ્ર</text>
+  </g>
+  <!-- Shared labels -->
+  <line x1="115" y1="98" x2="72" y2="76" class="ptr"/><text x="68" y="80" text-anchor="end" class="l">રક્ષક કોષો</text>
+  <line x1="145" y1="122" x2="245" y2="96" class="ptr"/><text x="260" y="92" text-anchor="middle" class="l">વાયુરંધ્ર છિદ્ર</text>
+  <line x1="172" y1="124" x2="246" y2="132" class="ptr"/><text x="262" y="136" text-anchor="middle" class="l">કોષકેન્દ્ર</text>
+  <line x1="168" y1="148" x2="246" y2="162" class="ptr"/><text x="262" y="166" text-anchor="middle" class="l">હરિતકણ</text>
+
+</svg>

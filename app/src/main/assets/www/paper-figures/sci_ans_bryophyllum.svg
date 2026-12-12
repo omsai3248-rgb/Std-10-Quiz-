@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 230" width="480" height="230">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="480" height="230" fill="#ffffff"/>
+  <rect x="4" y="4" width="472" height="222" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="240.0" y="22" text-anchor="middle" class="t">પાનફૂટીના પર્ણ દ્વારા વાનસ્પતિક પ્રજનન</text>
+  <line x1="16" y1="29" x2="464" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Leaf body with notched margin -->
+  <path d="M120,136 C134,88 188,68 242,74 C296,68 352,92 366,134 C350,176 296,196 242,188 C188,196 134,174 120,136 Z" fill="#bbf7d0" stroke="#166534" stroke-width="2"/>
+  <!-- Midrib & veins -->
+  <path d="M96,136 L354,134" stroke="#15803d" stroke-width="2.4"/>
+  <path d="M170,135 L196,98 M220,135 L248,92 M274,134 L302,98 M174,135 L202,172 M228,135 L254,174 M280,134 L306,168" stroke="#15803d" stroke-width="1.2"/>
+  <!-- Leaf buds with tiny leaves & roots at notches -->
+  <g transform="translate(182,80)">
+    <ellipse cx="-6" cy="-10" rx="7" ry="4" transform="rotate(-35 -6 -10)" fill="#4ade80" stroke="#166534" stroke-width="1.2"/>
+    <ellipse cx="6" cy="-10" rx="7" ry="4" transform="rotate(35 6 -10)" fill="#4ade80" stroke="#166534" stroke-width="1.2"/>
+    <path d="M0,0 L-4,10 M0,0 L0,12 M0,0 L4,10" stroke="#92400e" stroke-width="1.2"/>
+  </g>
+  <g transform="translate(268,75)">
+    <ellipse cx="-6" cy="-10" rx="7" ry="4" transform="rotate(-35 -6 -10)" fill="#4ade80" stroke="#166534" stroke-width="1.2"/>
+    <ellipse cx="6" cy="-10" rx="7" ry="4" transform="rotate(35 6 -10)" fill="#4ade80" stroke="#166534" stroke-width="1.2"/>
+    <path d="M0,0 L-4,10 M0,0 L0,12 M0,0 L4,10" stroke="#92400e" stroke-width="1.2"/>
+  </g>
+  <g transform="translate(328,168)">
+    <ellipse cx="-6" cy="10" rx="7" ry="4" transform="rotate(35 -6 10)" fill="#4ade80" stroke="#166534" stroke-width="1.2"/>
+    <ellipse cx="6" cy="10" rx="7" ry="4" transform="rotate(-35 6 10)" fill="#4ade80" stroke="#166534" stroke-width="1.2"/>
+    <path d="M0,0 L-4,-8 M0,0 L4,-8" stroke="#92400e" stroke-width="1.2"/>
+  </g>
+  <!-- Labels -->
+  <line x1="274" y1="64" x2="364" y2="54" class="ptr"/><text x="368" y="58" class="l">પર્ણકિનારીની કલિકા</text>
+  <line x1="336" y1="180" x2="378" y2="196" class="ptr"/><text x="382" y="200" class="l">નવો છોડ &amp; મૂળ</text>
+  <line x1="150" y1="168" x2="100" y2="192" class="ptr"/><text x="96" y="196" text-anchor="end" class="l">પાનફૂટીનું પર્ણ</text>
+
+</svg>

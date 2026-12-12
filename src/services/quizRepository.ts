@@ -2630,19 +2630,21 @@ export function observeAllStudents(
   }
   setLiveSyncState('active');
   const colRef = collection(db, COLLECTION_STUDENTS);
-  const q = query(colRef, orderBy('updatedAt', 'desc'), limit(ADMIN_PAGE_SIZE));
   return onSnapshot(
-    q,
+    colRef,
     (snap) => {
       const items = snap.docs.map((docSnap) => mapStudentDoc(docSnap.id, docSnap.data()));
-      const merged = mergeRecordsByIdNewer(loadCachedAdminStudents(), items);
-      merged.sort((a, b) => timestampSortValue(b.updatedAt) - timestampSortValue(a.updatedAt));
-      saveCachedAdminStudents(merged);
+      items.sort(
+        (a, b) =>
+          (timestampSortValue(b.updatedAt) || timestampSortValue(b.createdAt)) -
+          (timestampSortValue(a.updatedAt) || timestampSortValue(a.createdAt))
+      );
+      saveCachedAdminStudents(items);
       if (!snap.metadata.fromCache) {
         markServerSyncSuccess();
         saveCollectionLastSyncMs(COLLECTION_STUDENTS, Date.now());
       }
-      onData(merged);
+      onData(items);
     },
     (error) => {
       markServerSyncError(error);

@@ -1335,7 +1335,7 @@ const AppContent: React.FC = () => {
 
       observeAllStudents((list) => {
         setAllStudents(list);
-        setHasMoreStudents(list.length >= ADMIN_PAGE_SIZE);
+        setHasMoreStudents(false);
       }, onAdminListenerError),
 
       observeAllPaymentRequests((items) => {

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 240" width="500" height="240">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 11px; font-weight: 600; fill: #1e293b; }
+      .ls { font-family: "Anek Gujarati", "Noto Sans Gujarati", sans-serif; font-size: 9.8px; font-weight: 600; fill: #334155; }
+      .ptr { stroke: #475569; stroke-width: 1.1; fill: none; }
+      .ink { stroke: #0f172a; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="500" height="240" fill="#ffffff"/>
+  <rect x="4" y="4" width="492" height="232" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="250.0" y="22" text-anchor="middle" class="t">વરસાદના ટીપામાં મેઘધનુષ્યની રચના</text>
+  <line x1="16" y1="29" x2="484" y2="29" stroke="#e2e8f0" stroke-width="1"/>
+  
+  <!-- Sun icon -->
+  <circle cx="62" cy="68" r="18" fill="#fde047" stroke="#ca8a04" stroke-width="1.8"/>
+  <text x="62" y="102" text-anchor="middle" class="l">સૂર્યપ્રકાશ</text>
+  <!-- Raindrop -->
+  <circle cx="310" cy="126" r="56" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.2"/>
+  <text x="310" y="202" text-anchor="middle" class="l">વરસાદનું પાણીનું ટીપું</text>
+  <!-- Incident Ray -->
+  <line x1="82" y1="74" x2="264" y2="94" stroke="#0f172a" stroke-width="2.4" marker-end="url(#arr)"/>
+  <!-- Refraction & Dispersion inside drop -->
+  <line x1="264" y1="94" x2="364" y2="118" stroke="#dc2626" stroke-width="2"/>
+  <line x1="264" y1="94" x2="362" y2="132" stroke="#7c3aed" stroke-width="2"/>
+  <!-- Internal Reflection inside drop -->
+  <line x1="364" y1="118" x2="262" y2="152" stroke="#dc2626" stroke-width="2"/>
+  <line x1="362" y1="132" x2="268" y2="162" stroke="#7c3aed" stroke-width="2"/>
+  <!-- Emerging rays toward observer -->
+  <line x1="262" y1="152" x2="108" y2="210" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arrRed)"/>
+  <line x1="268" y1="162" x2="134" y2="220" stroke="#7c3aed" stroke-width="2.2"/>
+  <text x="90" y="208" text-anchor="end" class="ls" fill="#dc2626">લાલ</text>
+  <text x="120" y="228" text-anchor="end" class="ls" fill="#6d28d9">જાંબલી</text>
+  <!-- Annotations -->
+  <text x="234" y="64" text-anchor="middle" class="ls">વક્રીભવન &amp; વિભાજન</text>
+  <line x1="246" y1="68" x2="264" y2="90" class="ptr"/>
+  <text x="434" y="122" text-anchor="middle" class="ls">આંતરિક</text>
+  <text x="434" y="136" text-anchor="middle" class="ls">પરાવર્તન</text>
+  <line x1="396" y1="126" x2="368" y2="126" class="ptr"/>
+
+</svg>
