@@ -2570,6 +2570,7 @@ const VALID_PAPER_DEMO_IDS = new Set([
   'social_science',
   'gujarati',
   'english',
+  'hindi',
   'sanskrit',
   'tst_paper_1',
   'tst_paper_2',

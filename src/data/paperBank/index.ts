@@ -135,6 +135,7 @@ export async function loadSubjectPaperBank(subjectId: PaperSubjectId): Promise<S
     subjectId === 'gujarati' ||
     subjectId === 'english' ||
     subjectId === 'sanskrit' ||
+    subjectId === 'hindi' ||
     subjectId === 'tst_paper_1' ||
     subjectId === 'tst_paper_2';
 
@@ -150,11 +151,13 @@ export async function loadSubjectPaperBank(subjectId: PaperSubjectId): Promise<S
             ? import('./englishPaperBank').then((m) => m.ENGLISH_BOOK_POOLS)
             : subjectId === 'sanskrit'
               ? import('./sanskritPaperBank').then((m) => m.SANSKRIT_BOOK_POOLS)
-              : subjectId === 'tst_paper_1'
-                ? import('./tstPaper1Bank').then((m) => m.TST1_BOOK_POOLS)
-                : subjectId === 'tst_paper_2'
-                  ? import('./tstPaper2Bank').then((m) => m.TST2_BOOK_POOLS)
-                  : import('./socialPaperBank').then((m) => m.SOCIAL_BOOK_POOLS),
+              : subjectId === 'hindi'
+                ? import('./hindiPaperBank').then((m) => m.HINDI_BOOK_POOLS)
+                : subjectId === 'tst_paper_1'
+                  ? import('./tstPaper1Bank').then((m) => m.TST1_BOOK_POOLS)
+                  : subjectId === 'tst_paper_2'
+                    ? import('./tstPaper2Bank').then((m) => m.TST2_BOOK_POOLS)
+                    : import('./socialPaperBank').then((m) => m.SOCIAL_BOOK_POOLS),
   ]);
 
   const pools: Record<string, PaperQuestionItem[]> = { ...bcdPools };

@@ -411,6 +411,45 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
         addFrom(kC, remaining);
         addFrom(kE, remaining);
       }
+    } else if (blueprint.subjectId === 'hindi') {
+      // Hindi (SL - 14) blueprint: A (गद्य 18M), B (पद्य 18M), C (व्याकरण 18M), D (लेखन 26M)
+      const hA1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks === 1)
+      );
+      const hA24 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.A).filter((e) => e.marks >= 2)
+      );
+      const hB1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.B).filter((e) => e.marks === 1)
+      );
+      const hB24 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.B).filter((e) => e.marks >= 2)
+      );
+      const hC1 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.C).filter((e) => e.marks === 1)
+      );
+      const hC2 = shuffleFreshFirst(
+        filterByChapter(catalogBySection.C).filter((e) => e.marks >= 2)
+      );
+      const hD = shuffleFreshFirst(filterByChapter(catalogBySection.D));
+
+      if (target >= 30) addFrom(hD, Math.max(1, Math.floor((target * 0.25) / 5)));
+      addFrom(hA24, Math.max(1, Math.floor((target * 0.2) / 2.5)));
+      addFrom(hB24, Math.max(1, Math.floor((target * 0.18) / 2.5)));
+      addFrom(hC2, Math.max(1, Math.floor((target * 0.08) / 2)));
+      addFrom(hC1, Math.max(2, Math.floor(target * 0.2)));
+      addFrom(hA1, Math.max(1, Math.floor(remaining / 2)));
+      addFrom(hB1, remaining);
+
+      if (remaining > 0) {
+        addFrom(hC1, remaining);
+        addFrom(hA1, remaining);
+        addFrom(hB1, remaining);
+        addFrom(hC2, remaining);
+        addFrom(hA24, remaining);
+        addFrom(hB24, remaining);
+        addFrom(hD, remaining);
+      }
     } else if (
       blueprint.subjectId === 'tst_paper_1' ||
       blueprint.subjectId === 'tst_paper_2'

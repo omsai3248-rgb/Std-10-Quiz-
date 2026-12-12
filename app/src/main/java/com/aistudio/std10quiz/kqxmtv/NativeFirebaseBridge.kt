@@ -1670,7 +1670,7 @@ class NativeFirebaseBridge(
         val obj = runCatching { JSONObject(payloadJson) }.getOrNull()
         val studentId = obj?.optString("studentId", "").orEmpty().trim()
         val paperSubjectId = obj?.optString("paperSubjectId", "").orEmpty().trim().lowercase()
-        val validPaperIds = listOf("maths", "science", "social_science", "gujarati", "english", "sanskrit", "tst_paper_1", "tst_paper_2")
+        val validPaperIds = listOf("maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit", "tst_paper_1", "tst_paper_2")
         if (studentId.isBlank() || paperSubjectId !in validPaperIds) {
             resolveCallSuccess(callId, "false")
             return
@@ -1896,7 +1896,7 @@ class NativeFirebaseBridge(
                     val upperCode = cleanCode.trim().uppercase()
                     val validPaperScopes = listOf(
                         "paper_maths", "paper_science", "paper_social_science",
-                        "paper_gujarati", "paper_english", "paper_sanskrit", "paper_tst_9", "paper_all"
+                        "paper_gujarati", "paper_english", "paper_hindi", "paper_sanskrit", "paper_tst_9", "paper_all"
                     )
                     val codeSub = when {
                         rawSub in validPaperScopes -> rawSub
@@ -1907,6 +1907,7 @@ class NativeFirebaseBridge(
                         upperCode.startsWith("PSS") -> "paper_social_science"
                         upperCode.startsWith("PGJ") -> "paper_gujarati"
                         upperCode.startsWith("PEN") -> "paper_english"
+                        upperCode.startsWith("PHN") -> "paper_hindi"
                         upperCode.startsWith("PSK") -> "paper_sanskrit"
                         upperCode.startsWith("TST") -> "paper_tst_9"
                         upperCode.startsWith("PAL") -> "paper_all"
@@ -1982,8 +1983,8 @@ class NativeFirebaseBridge(
                     val std10CoreBundle = listOf("maths", "science", "social_science")
                     if (canSyncStudent && stSnap != null && stSnap.exists()) {
                         if (codeIsPaper) {
-                            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "sanskrit", "tst_9")
-                            val std10PaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "sanskrit")
+                            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit", "tst_9")
+                            val std10PaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit")
                             val paperSet = linkedSetOf<String>()
                             val existingPapers = stSnap.get("unlockedPaperSubjects") as? List<*>
                             if (existingPapers != null) {
@@ -2085,8 +2086,8 @@ class NativeFirebaseBridge(
                             cleanMobile = cleanMobile
                         )
                         if (unlockedCodeSub.startsWith("paper_")) {
-                            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "sanskrit", "tst_9")
-                            val std10PaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "sanskrit")
+                            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit", "tst_9")
+                            val std10PaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit")
                             val paperSet = linkedSetOf<String>()
                             val existingPaperArr = existingBackup.optJSONArray("unlockedPaperSubjects")
                             if (existingPaperArr != null) {
@@ -3090,7 +3091,7 @@ class NativeFirebaseBridge(
                 val validScopes = listOf(
                     "maths", "science", "social_science", "english", "gujarati", "hindi", "sanskrit", "tst_quiz", "all",
                     "paper_maths", "paper_science", "paper_social_science",
-                    "paper_gujarati", "paper_english", "paper_sanskrit", "paper_tst_9", "paper_all"
+                    "paper_gujarati", "paper_english", "paper_hindi", "paper_sanskrit", "paper_tst_9", "paper_all"
                 )
                 val subjectId = if (rawSub in validScopes) rawSub else "all"
                 val amountRupees = when {
@@ -3106,6 +3107,7 @@ class NativeFirebaseBridge(
                     "paper_social_science" -> "ધો.10 સા.વિ. પેપર"
                     "paper_gujarati" -> "ધો.10 ગુજરાતી પેપર"
                     "paper_english" -> "ધો.10 English પેપર"
+                    "paper_hindi" -> "ધો.10 હિન્દી પેપર"
                     "paper_sanskrit" -> "ધો.10 સંસ્કૃત પેપર"
                     "paper_tst_9" -> "ધો.9 TST પેપર (1 અને 2)"
                     "paper_all" -> "બધા પેપર (ધો.10 + TST)"
@@ -3635,7 +3637,7 @@ class NativeFirebaseBridge(
             val studentId = obj.getString("studentId")
             val grantAccess = obj.getBoolean("grantAccess")
             val ref = localDb.collection("students").document(studentId)
-            val allPaperKeys = listOf("all", "maths", "science", "social_science", "gujarati", "english", "sanskrit", "tst_9")
+            val allPaperKeys = listOf("all", "maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit", "tst_9")
             try {
                 ref.update(
                     mapOf(
@@ -3667,7 +3669,7 @@ class NativeFirebaseBridge(
             val studentId = obj.getString("studentId")
             val paperKey = obj.getString("paperKey").trim().lowercase()
             val grantAccess = obj.getBoolean("grantAccess")
-            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "sanskrit", "tst_9")
+            val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit", "tst_9")
             if (paperKey !in allPaperKeys) {
                 resolveCallError(callId, "Invalid paper key")
                 return@launch
@@ -5462,6 +5464,7 @@ class NativeFirebaseBridge(
             "paper_social_science" -> "PSS"
             "paper_gujarati" -> "PGJ"
             "paper_english" -> "PEN"
+            "paper_hindi" -> "PHN"
             "paper_sanskrit" -> "PSK"
             "paper_tst_9" -> "TST"
             "paper_all" -> "PAL"

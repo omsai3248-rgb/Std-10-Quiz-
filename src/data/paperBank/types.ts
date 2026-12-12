@@ -5,6 +5,7 @@ export type PaperSubjectId =
   | 'gujarati'
   | 'english'
   | 'sanskrit'
+  | 'hindi'
   | 'tst_paper_1'
   | 'tst_paper_2';
 

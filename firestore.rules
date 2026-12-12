@@ -167,8 +167,8 @@ service cloud.firestore {
              data.totalQuizzesTaken is int && data.totalQuizzesTaken >= 0 && data.totalQuizzesTaken <= 100000 &&
              data.bestScorePercent is int && data.bestScorePercent >= 0 && data.bestScorePercent <= 100 &&
              (!('unlockedSubjects' in data) || (data.unlockedSubjects is list && data.unlockedSubjects.size() <= 12)) &&
-             (!('unlockedPaperSubjects' in data) || (data.unlockedPaperSubjects is list && data.unlockedPaperSubjects.size() <= 10 && data.unlockedPaperSubjects.hasOnly(['all', 'maths', 'science', 'social_science', 'gujarati', 'english', 'sanskrit', 'tst_9']))) &&
-             (!('paperDemoUsed' in data) || (data.paperDemoUsed is list && data.paperDemoUsed.size() <= 10 && data.paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'sanskrit', 'tst_paper_1', 'tst_paper_2']))) &&
+             (!('unlockedPaperSubjects' in data) || (data.unlockedPaperSubjects is list && data.unlockedPaperSubjects.size() <= 10 && data.unlockedPaperSubjects.hasOnly(['all', 'maths', 'science', 'social_science', 'gujarati', 'english', 'hindi', 'sanskrit', 'tst_9']))) &&
+             (!('paperDemoUsed' in data) || (data.paperDemoUsed is list && data.paperDemoUsed.size() <= 10 && data.paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'hindi', 'sanskrit', 'tst_paper_1', 'tst_paper_2']))) &&
              (!('freeMockUsedSubjects' in data) || (data.freeMockUsedSubjects is list && data.freeMockUsedSubjects.size() <= 10 && data.freeMockUsedSubjects.hasOnly(['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_paper_1', 'tst_paper_2']))) &&
              (!('paymentRequestIds' in data) || (data.paymentRequestIds is list && data.paymentRequestIds.size() <= 25)) &&
              (!('activeDeviceId' in data) || (data.activeDeviceId is string && data.activeDeviceId.size() <= 128)) &&
@@ -214,7 +214,7 @@ service cloud.firestore {
              data.usedByMobile is string && data.usedByMobile.size() <= 15 &&
              data.usedByName is string && data.usedByName.size() <= 60 &&
              data.source in ['book', 'upi_payment'] &&
-             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_sanskrit', 'paper_tst_9', 'paper_all']) &&
+             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_hindi', 'paper_sanskrit', 'paper_tst_9', 'paper_all']) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -246,7 +246,7 @@ service cloud.firestore {
              data.status in ['pending', 'approved', 'rejected'] &&
              data.assignedCode is string && data.assignedCode.size() <= 32 &&
              data.adminNote is string && data.adminNote.size() <= 200 &&
-             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_sanskrit', 'paper_tst_9', 'paper_all']) &&
+             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_hindi', 'paper_sanskrit', 'paper_tst_9', 'paper_all']) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -706,7 +706,7 @@ service cloud.firestore {
                                'paperDemoUsed' in incoming() &&
                                incoming().paperDemoUsed is list &&
                                incoming().paperDemoUsed.size() <= 10 &&
-                               incoming().paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'sanskrit', 'tst_paper_1', 'tst_paper_2']) &&
+                               incoming().paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'hindi', 'sanskrit', 'tst_paper_1', 'tst_paper_2']) &&
                                (!('paperDemoUsed' in existing()) || incoming().paperDemoUsed.hasAll(existing().paperDemoUsed)) &&
                                incoming().diff(existing()).affectedKeys().hasOnly(['paperDemoUsed', 'updatedAt'])
                              ) ||
@@ -1164,7 +1164,7 @@ service cloud.firestore {
                'payloadJson', 'createdAt', 'updatedAt'
              ]) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.subjectId in ['maths', 'science', 'social_science', 'gujarati', 'english', 'sanskrit', 'tst_paper_1', 'tst_paper_2'] &&
+             data.subjectId in ['maths', 'science', 'social_science', 'gujarati', 'english', 'hindi', 'sanskrit', 'tst_paper_1', 'tst_paper_2'] &&
              data.mode in ['board_80', 'custom_marks'] &&
              data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 250 &&
              data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 200 &&

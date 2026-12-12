@@ -232,17 +232,39 @@ export function buildBoardExamMockTestChapter(
   }
 
   if (subject.id === 'hindi') {
-    const eligibleChapters = subject.chapters.filter((c) => !c.isMockTest && c.questions.length > 0);
+    const hindiBlueprint: Array<{
+      chapterId: string;
+      slotNumbers: number[];
+      marksWeight?: number;
+    }> = [
+      { chapterId: 'hin_ch_01_03', slotNumbers: [1, 2, 3] },
+      { chapterId: 'hin_ch_04_06', slotNumbers: [4, 5, 6] },
+      { chapterId: 'hin_ch_07_09', slotNumbers: [7, 8, 9] },
+      { chapterId: 'hin_ch_15_17', slotNumbers: [15, 16, 17] },
+      { chapterId: 'hin_ch_18_20', slotNumbers: [18, 19, 20] },
+      { chapterId: 'hin_ch_21_23', slotNumbers: [21, 22, 23] },
+      { chapterId: 'hin_ch_29', slotNumbers: [29] },
+      { chapterId: 'hin_ch_30', slotNumbers: [30] },
+      { chapterId: 'hin_ch_31', slotNumbers: [31] },
+      { chapterId: 'hin_ch_32', slotNumbers: [32] },
+      { chapterId: 'hin_ch_33', slotNumbers: [33], marksWeight: 2 },
+      { chapterId: 'hin_ch_34_35', slotNumbers: [34, 35] },
+      { chapterId: 'hin_ch_36_37', slotNumbers: [36, 37] },
+      { chapterId: 'hin_ch_38_39', slotNumbers: [38, 39] },
+      { chapterId: 'hin_ch_40_41', slotNumbers: [40, 41] },
+      { chapterId: 'hin_ch_42_43', slotNumbers: [42, 43] },
+      { chapterId: 'hin_ch_44_45', slotNumbers: [44, 45] },
+    ];
+
+    const chapterById = new Map(subject.chapters.map((c) => [c.id, c]));
     const mockQuestions: QuizQuestion[] = [];
 
-    for (const chapter of eligibleChapters) {
-      const slotNumbers = (chapter.chapterNumber.match(/\d+/g) ?? [])
-        .map((n) => Number(n))
-        .filter((n) => Number.isInteger(n));
-      const slotsToPick = slotNumbers.length > 0 ? slotNumbers : [mockQuestions.length + 29];
+    for (const slot of hindiBlueprint) {
+      const chapter = chapterById.get(slot.chapterId);
+      if (!chapter || chapter.questions.length === 0) continue;
       const usedLocal = new Set<string>();
 
-      for (const slotNum of slotsToPick) {
+      for (const slotNum of slot.slotNumbers) {
         const unused = chapter.questions.filter((q) => !usedLocal.has(q.id));
         const pool = unused.length > 0 ? unused : chapter.questions;
         const pickedIdx = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
@@ -257,6 +279,7 @@ export function buildBoardExamMockTestChapter(
               options: [...picked.options],
               questionText: normalizeMockQuestionText(picked.questionText, slotNum),
               sourceLabel: `प्रश्न क्र. ${slotNum} • ${chapter.title}`,
+              ...(slot.marksWeight ? { marksWeight: slot.marksWeight } : {}),
             },
             chapter,
             rng
@@ -265,14 +288,16 @@ export function buildBoardExamMockTestChapter(
       }
     }
 
+    const totalMarks = mockQuestions.reduce((acc, q) => acc + (q.marksWeight ?? 1), 0);
+
     return {
       id: `mock_test_${subject.id}`,
       subjectId: subject.id,
-      chapterNumber: 'विभाग - C • प्रश्न क्र. 29 से 45',
-      title: 'બોર્ડ પરીક્ષા મોક ટેસ્ટ (विभाग - C व्याकरण)',
-      subtitle: `${subject.title} • દરેક વખતે પ્રશ્ન ક્ર. 29 થી 45 ક્રમમાં નવા રેન્ડમ વ્યાકરણ પ્રશ્નો (18 ગુણ)`,
+      chapterNumber: 'विभाग A, B व C • बोर्ड ब्लूप्रिंट',
+      title: 'બોર્ડ પરીક્ષા મોક ટેસ્ટ (હિન્દી)',
+      subtitle: `${subject.title} • દર વખતે ગદ્ય (પ્ર.1–9), પદ્ય (પ્ર.15–23) અને વ્યાકરણ (પ્ર.29–45)ના નવા રેન્ડમ પ્રશ્નો`,
       questions: mockQuestions,
-      questionTypeLabel: `બોર્ડ મોક ટેસ્ટ (${mockQuestions.length} પ્રશ્નો • 18 ગુણ)`,
+      questionTypeLabel: `બોર્ડ મોક ટેસ્ટ (${mockQuestions.length} પ્રશ્નો • ${totalMarks} ગુણ)`,
       isFreeUnlocked: false,
       isMockTest: true,
     };

@@ -142,10 +142,11 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
       : 'max-w-[720px] px-3 sm:px-4';
   const isTstPractice = isTstPracticeSubjectId(subject.id);
   const isSanskrit = subject.id === 'sanskrit';
-  const isMockUnlocked = isSanskrit ? hasQuizAccess : hasQuizAccess || !hasUsedFreeMock;
   const isGujarati = subject.id === 'gujarati';
   const isHindi = subject.id === 'hindi';
   const isEnglish = subject.id === 'english';
+  const isStrictLocked = isSanskrit || isHindi;
+  const isMockUnlocked = isStrictLocked ? hasQuizAccess : hasQuizAccess || !hasUsedFreeMock;
 
   const handleHeaderBack = () => {
     if (hasSubFolders && selectedFolderGroupId !== null) {
@@ -286,7 +287,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                         : isGujarati
                           ? 'વિભાગ A, B, C'
                           : isHindi
-                            ? 'વિભાગ C (29–45)'
+                            ? 'વિભાગ A, B, C'
                             : isEnglish
                               ? 'Section A, C & D'
                               : isSanskrit
@@ -303,7 +304,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                   >
                     {hasQuizAccess
                       ? 'અનલિમિટેડ'
-                      : isSanskrit
+                      : isStrictLocked
                         ? `લૉક • ₹${PRICE_SINGLE_SUBJECT}`
                         : !hasUsedFreeMock
                           ? isTstPractice

@@ -23,6 +23,7 @@ export type PaperUnlockKey =
   | 'social_science'
   | 'gujarati'
   | 'english'
+  | 'hindi'
   | 'sanskrit'
   | 'tst_9';
 
@@ -32,6 +33,7 @@ export type PaperCodeScopeId =
   | 'paper_social_science'
   | 'paper_gujarati'
   | 'paper_english'
+  | 'paper_hindi'
   | 'paper_sanskrit'
   | 'paper_tst_9'
   | 'paper_all';
@@ -428,6 +430,7 @@ export const ALL_PAPER_UNLOCK_KEYS: PaperUnlockKey[] = [
   'social_science',
   'gujarati',
   'english',
+  'hindi',
   'sanskrit',
   'tst_9',
 ];
@@ -438,6 +441,7 @@ export const STD10_PAPER_UNLOCK_KEYS: PaperUnlockKey[] = [
   'social_science',
   'gujarati',
   'english',
+  'hindi',
   'sanskrit',
 ];
 
@@ -447,6 +451,7 @@ export const ALL_PAPER_CODE_SCOPES: PaperCodeScopeId[] = [
   'paper_social_science',
   'paper_gujarati',
   'paper_english',
+  'paper_hindi',
   'paper_sanskrit',
   'paper_tst_9',
   'paper_all',
@@ -490,6 +495,8 @@ export function paperCodeScopeToUnlockKey(scope: PaperCodeScopeId): PaperUnlockK
       return 'gujarati';
     case 'paper_english':
       return 'english';
+    case 'paper_hindi':
+      return 'hindi';
     case 'paper_sanskrit':
       return 'sanskrit';
     case 'paper_tst_9':
@@ -510,6 +517,7 @@ export function getPaperUnlockKeyForSubject(paperSubjectId: string): PaperUnlock
     clean === 'social_science' ||
     clean === 'gujarati' ||
     clean === 'english' ||
+    clean === 'hindi' ||
     clean === 'sanskrit'
   ) {
     return clean;
@@ -544,6 +552,8 @@ export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu
         return 'Std 10 Gujarati Paper';
       case 'english':
         return 'Std 10 English Paper';
+      case 'hindi':
+        return 'Std 10 Hindi Paper';
       case 'sanskrit':
         return 'Std 10 Sanskrit Paper';
       case 'tst_9':
@@ -563,6 +573,8 @@ export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu
       return 'ધો.10 ગુજરાતી પેપર';
     case 'english':
       return 'ધો.10 English પેપર';
+    case 'hindi':
+      return 'ધો.10 હિન્દી પેપર';
     case 'sanskrit':
       return 'ધો.10 સંસ્કૃત પેપર';
     case 'tst_9':
@@ -590,6 +602,7 @@ export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu
   if (clean === 'paper_social_science') return getPaperUnlockDisplayName('social_science', lang);
   if (clean === 'paper_gujarati') return getPaperUnlockDisplayName('gujarati', lang);
   if (clean === 'paper_english') return getPaperUnlockDisplayName('english', lang);
+  if (clean === 'paper_hindi') return getPaperUnlockDisplayName('hindi', lang);
   if (clean === 'paper_sanskrit') return getPaperUnlockDisplayName('sanskrit', lang);
   if (clean === 'paper_tst_9' || clean === 'tst_9') return getPaperUnlockDisplayName('tst_9', lang);
   if (clean === 'paper_all') return getPaperUnlockDisplayName('all', lang);
@@ -651,6 +664,8 @@ export function getDefaultPrefix(subjectId: string): string {
       return 'PGJ';
     case 'paper_english':
       return 'PEN';
+    case 'paper_hindi':
+      return 'PHN';
     case 'paper_sanskrit':
       return 'PSK';
     case 'paper_tst_9':
@@ -716,6 +731,7 @@ export function resolveCodeSubjectId(
   if (upperCode.startsWith('PSS')) return 'paper_social_science';
   if (upperCode.startsWith('PGJ')) return 'paper_gujarati';
   if (upperCode.startsWith('PEN')) return 'paper_english';
+  if (upperCode.startsWith('PHN')) return 'paper_hindi';
   if (upperCode.startsWith('PSK')) return 'paper_sanskrit';
   if (upperCode.startsWith('TST')) return 'paper_tst_9';
   if (upperCode.startsWith('PAL')) return 'paper_all';
