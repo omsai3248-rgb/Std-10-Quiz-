@@ -144,15 +144,15 @@ function getCustomSectionInstruction(
   if (subjectId === 'sanskrit') {
     switch (sectionId) {
       case 'A':
-        return `વિભાગ – A (गद्यविभागः) : નીચે આપેલા ગદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+        return `विभाग – A (गद्य विभागः) : નીચે આપેલા ગદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
       case 'B':
-        return `વિભાગ – B (पद्यविभागः) : નીચે આપેલા પદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+        return `विभाग – B (पद्य विभागः) : નીચે આપેલા પદ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
       case 'C':
-        return `વિભાગ – C (नाट्यविभागः) : નીચે આપેલા નાટ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
+        return `विभाग – C (नाट्य विभागः) : નીચે આપેલા નાટ્ય વિભાગના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (કુલ ${sectionMarks} ગુણ)`;
       case 'D':
-        return `વિભાગ – D (व्याकरणविभागः) : નીચે આપેલા વ્યાકરણના પ્રશ્નોના માગ્યા મુજબ ઉત્તર લખો. (દરેકનો 1 ગુણ • કુલ ${sectionMarks} ગુણ)`;
+        return `विभाग – D (व्याकरण विभागः) : નીચે આપેલા વ્યાકરણના પ્રશ્નોના સૂચના મુજબ ઉત્તર લખો. (દરેકનો 1 ગુણ • કુલ ${sectionMarks} ગુણ)`;
       case 'E':
-        return `વિભાગ – E (संयुक्तविभागः) : કથાનકક્રમ, અપઠિત ગદ્ય, કર્તા-કૃતિ, ગદ્યશુદ્ધિ અને અર્થવિસ્તાર. (કુલ ${sectionMarks} ગુણ)`;
+        return `विभाग – E (संयुक्त विभागः) : કથાનકક્રમ, અપઠિત ગદ્ય, કર્તા-કૃતિ, ગદ્યશુદ્ધિ અને અર્થવિસ્તાર. (કુલ ${sectionMarks} ગુણ)`;
     }
   }
   if (subjectId === 'hindi') {
@@ -1002,99 +1002,30 @@ class A4CanvasPager {
     this.beginColumnsBelowCurrentY();
   }
 
-  drawSectionHeader(
-    section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>
-  ): void {
-    const instPt = this.columns === 2 ? 9.8 : BODY_PT;
-    const instLineH = this.columns === 2 ? 12.6 : BODY_LINE_H;
-    const instLines = wrapRichParagraph(
-      this.ctx,
-      this.scale,
-      section.instruction,
-      this.colW - 4,
-      this.colW - 4,
-      instPt,
-      instLineH,
-      600
-    );
-    const bannerH = 17.5;
-    const instH = instLines.reduce((s, l) => s + l.heightPt, 0);
-    // Keep only banner + instruction + ~2 lines of first item together so ZERO large blank gaps form
-    const totalNeeded = bannerH + 2.5 + instH + 26;
-    this.ensureSpace(Math.min(totalNeeded, MAX_CONTENT_Y - MARGIN_TOP));
-
-    const drawCtx = this.ctx;
-    const x0 = this.colX;
-    const top = this.y;
-
-    drawCtx.fillStyle = '#E2E8F0';
-    drawCtx.fillRect(this.pt(x0), this.pt(top), this.pt(this.colW), this.pt(bannerH));
-    drawCtx.strokeStyle = '#334155';
-    drawCtx.lineWidth = this.pt(0.75);
-    drawCtx.beginPath();
-    drawCtx.moveTo(this.pt(x0), this.pt(top));
-    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top));
-    drawCtx.moveTo(this.pt(x0), this.pt(top + bannerH));
-    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top + bannerH));
-    drawCtx.stroke();
-
-    this.drawPlainTextLine(section.title, x0 + this.colW / 2, top + 2.8, 11, 700, '#0F172A', 'center');
-    this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3, 10.5, 700, '#0F172A', 'right');
-
-    this.y = top + bannerH + 2.5;
-    for (const line of instLines) {
-      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 2, this.y, instPt, 600, '#1E293B');
-      this.y += line.heightPt;
-    }
-    this.y += 1.5;
-    this.trackY();
-  }
-
-  drawGroupHeading(heading: string): void {
+  measureGroupHeadingHeight(heading: string): number {
     const hPt = this.columns === 2 ? 10 : BODY_PT;
     const hLineH = this.columns === 2 ? 13 : BODY_LINE_H;
-    const lines = wrapRichParagraph(this.ctx, this.scale, heading, this.colW - 2, this.colW - 2, hPt, hLineH, 700);
-    const h = lines.reduce((s, l) => s + l.heightPt, 0);
-    this.ensureSpace(h + 20);
-
-    const drawCtx = this.ctx;
-    const x0 = this.colX;
-    this.y += 2;
-    for (const line of lines) {
-      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 1, this.y, hPt, 700, '#0F172A');
-      this.y += line.heightPt;
-    }
-    this.y += 1;
-    this.trackY();
-  }
-
-  private drawChoiceSeparator(label: string, color = '#0F172A'): void {
-    this.ensureSpace(28);
-    this.y += 1;
-    this.drawPlainTextLine(
-      `— ${label} —`,
-      this.colX + this.colW / 2,
-      this.y,
-      10,
-      700,
-      color,
-      'center'
+    const lines = wrapRichParagraph(
+      this.ctx,
+      this.scale,
+      heading,
+      this.colW - 2,
+      this.colW - 2,
+      hPt,
+      hLineH,
+      700
     );
-    this.y += 13;
-    this.trackY();
+    return 2 + lines.reduce((s, l) => s + l.heightPt, 0) + 1;
   }
 
-  drawSlotQuestion(
+  private measureSlotQuestionInternal(
     slot: PaperSlotSpec,
     question: PaperQuestionItem,
     showYearTags: boolean,
     figureImages?: Map<string, HTMLImageElement>
-  ): void {
-    const isOrChoice = slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા';
-    if (isOrChoice && slot.choiceLabel) {
-      this.drawChoiceSeparator(slot.choiceLabel);
-    }
-
+  ) {
+    const isOrChoice =
+      slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા' || slot.choiceLabel === 'अथवा';
     const measureCtx = this.ctx;
     const qPt = BODY_PT;
     const qLineH = BODY_LINE_H;
@@ -1127,7 +1058,6 @@ class A4CanvasPager {
     const promptH = promptLines.reduce((s, l) => s + l.heightPt, 0);
     let blockH = promptH;
 
-    // Measure question diagram/figure proportionally inside active column width
     let figureBox: { img: HTMLImageElement; wPt: number; hPt: number } | null = null;
     if (question.figureUrl && figureImages) {
       const loadedImg = figureImages.get(question.figureUrl);
@@ -1239,11 +1169,6 @@ class A4CanvasPager {
     }
 
     const gapAfter = slot.format === 'matching_table' || question.dataTable || figureBox ? 3.5 : 2.4;
-
-    // Smart anti-gap space check:
-    // - Short questions (<= 68pt) stay atomic
-    // - Diagram questions keep prompt + figure attached when reasonably sized (<= 175pt)
-    // - Tall questions, passages, matching tables & data tables start right away and flow line/row-by-row with ZERO empty column holes
     const firstTwoLinesH =
       promptLines.length > 0
         ? promptLines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 3
@@ -1267,8 +1192,172 @@ class A4CanvasPager {
       minStartSpace = firstTwoLinesH;
     }
 
-    this.ensureSpace(Math.min(minStartSpace, MAX_CONTENT_Y - MARGIN_TOP));
+    // For keeping a section/group heading attached to its very first question:
+    // If the entire first question fits comfortably (<= 115pt), keep the whole first question with the heading;
+    // for larger passages/tables/diagrams, ensure at least minStartSpace (and >= 3 lines for long prose) fits.
+    const headingKeepWithH =
+      (isOrChoice ? 14 : 0) +
+      (blockH <= 115
+        ? blockH + gapAfter
+        : Math.max(
+            minStartSpace,
+            promptLines.length >= 3
+              ? promptLines.slice(0, 3).reduce((s, l) => s + l.heightPt, 0) + 4
+              : minStartSpace
+          ));
 
+    return {
+      isOrChoice,
+      qPt,
+      qLineH,
+      prefix,
+      prefixW,
+      indentPt,
+      textW,
+      promptLines,
+      promptH,
+      blockH,
+      figureBox,
+      mcqLayout,
+      matchingMeasured,
+      dataTableMeasured,
+      subItemTwoCol,
+      subItemLines,
+      gapAfter,
+      minStartSpace,
+      headingKeepWithH,
+    };
+  }
+
+  measureSlotQuestionKeepHeight(
+    slot: PaperSlotSpec,
+    question: PaperQuestionItem,
+    showYearTags: boolean,
+    figureImages?: Map<string, HTMLImageElement>
+  ): number {
+    return this.measureSlotQuestionInternal(slot, question, showYearTags, figureImages)
+      .headingKeepWithH;
+  }
+
+  drawSectionHeader(
+    section: Pick<PaperSectionSpec, 'title' | 'marksBadge' | 'instruction'>,
+    firstItemRequiredH = 26
+  ): void {
+    const instPt = this.columns === 2 ? 9.8 : BODY_PT;
+    const instLineH = this.columns === 2 ? 12.6 : BODY_LINE_H;
+    const instLines = wrapRichParagraph(
+      this.ctx,
+      this.scale,
+      section.instruction,
+      this.colW - 4,
+      this.colW - 4,
+      instPt,
+      instLineH,
+      600
+    );
+    const bannerH = 17.5;
+    const instH = instLines.reduce((s, l) => s + l.heightPt, 0);
+    // Keep section banner + instruction together with at least the first sub-group heading & first question
+    // so a section heading NEVER sits orphaned at the bottom of a column/page with zero questions below it.
+    const totalNeeded = bannerH + 2.5 + instH + 1.5 + Math.max(26, firstItemRequiredH);
+    this.ensureSpace(Math.min(totalNeeded, MAX_CONTENT_Y - MARGIN_TOP - 8));
+
+    const drawCtx = this.ctx;
+    const x0 = this.colX;
+    const top = this.y;
+
+    drawCtx.fillStyle = '#E2E8F0';
+    drawCtx.fillRect(this.pt(x0), this.pt(top), this.pt(this.colW), this.pt(bannerH));
+    drawCtx.strokeStyle = '#334155';
+    drawCtx.lineWidth = this.pt(0.75);
+    drawCtx.beginPath();
+    drawCtx.moveTo(this.pt(x0), this.pt(top));
+    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top));
+    drawCtx.moveTo(this.pt(x0), this.pt(top + bannerH));
+    drawCtx.lineTo(this.pt(x0 + this.colW), this.pt(top + bannerH));
+    drawCtx.stroke();
+
+    this.drawPlainTextLine(section.title, x0 + this.colW / 2, top + 2.8, 11, 700, '#0F172A', 'center');
+    this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3, 10.5, 700, '#0F172A', 'right');
+
+    this.y = top + bannerH + 2.5;
+    for (const line of instLines) {
+      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 2, this.y, instPt, 600, '#1E293B');
+      this.y += line.heightPt;
+    }
+    this.y += 1.5;
+    this.trackY();
+  }
+
+  drawGroupHeading(heading: string, nextItemRequiredH = 22): void {
+    const hPt = this.columns === 2 ? 10 : BODY_PT;
+    const hLineH = this.columns === 2 ? 13 : BODY_LINE_H;
+    const lines = wrapRichParagraph(this.ctx, this.scale, heading, this.colW - 2, this.colW - 2, hPt, hLineH, 700);
+    const h = lines.reduce((s, l) => s + l.heightPt, 0);
+    const totalNeeded = 2 + h + 1 + Math.max(22, nextItemRequiredH);
+    this.ensureSpace(Math.min(totalNeeded, MAX_CONTENT_Y - MARGIN_TOP - 8));
+
+    const drawCtx = this.ctx;
+    const x0 = this.colX;
+    this.y += 2;
+    for (const line of lines) {
+      drawMeasuredRichLine(drawCtx, this.scale, line, x0 + 1, this.y, hPt, 700, '#0F172A');
+      this.y += line.heightPt;
+    }
+    this.y += 1;
+    this.trackY();
+  }
+
+  private drawChoiceSeparator(label: string, color = '#0F172A', skipEnsureSpace = false): void {
+    if (!skipEnsureSpace) {
+      this.ensureSpace(28);
+    }
+    this.y += 1;
+    this.drawPlainTextLine(
+      `— ${label} —`,
+      this.colX + this.colW / 2,
+      this.y,
+      10,
+      700,
+      color,
+      'center'
+    );
+    this.y += 13;
+    this.trackY();
+  }
+
+  drawSlotQuestion(
+    slot: PaperSlotSpec,
+    question: PaperQuestionItem,
+    showYearTags: boolean,
+    figureImages?: Map<string, HTMLImageElement>
+  ): void {
+    const measured = this.measureSlotQuestionInternal(slot, question, showYearTags, figureImages);
+    const {
+      isOrChoice,
+      qPt,
+      qLineH,
+      prefix,
+      prefixW,
+      indentPt,
+      textW,
+      promptLines,
+      figureBox,
+      mcqLayout,
+      matchingMeasured,
+      dataTableMeasured,
+      subItemTwoCol,
+      subItemLines,
+      gapAfter,
+      minStartSpace,
+    } = measured;
+
+    const totalStartSpace = (isOrChoice && slot.choiceLabel ? 14 : 0) + minStartSpace;
+    this.ensureSpace(Math.min(totalStartSpace, MAX_CONTENT_Y - MARGIN_TOP));
+
+    if (isOrChoice && slot.choiceLabel) {
+      this.drawChoiceSeparator(slot.choiceLabel, '#0F172A', true);
+    }
     // Draw question number prefix aligned to baseline of line 1 on active column/page
     if (prefix) {
       const firstLine = promptLines[0];
@@ -1619,9 +1708,14 @@ class A4CanvasPager {
     this.beginColumnsBelowCurrentY();
   }
 
-  drawAnswerKeySectionBanner(section: ResolvedRenderSection, isEnglish = false): void {
+  drawAnswerKeySectionBanner(
+    section: ResolvedRenderSection,
+    isEnglish = false,
+    firstAnswerRequiredH = 28
+  ): void {
     const bannerH = 18;
-    this.ensureSpace(bannerH + 28);
+    const totalNeeded = bannerH + 4 + Math.max(28, firstAnswerRequiredH);
+    this.ensureSpace(Math.min(totalNeeded, MAX_CONTENT_Y - MARGIN_TOP - 8));
     const drawCtx = this.ctx;
     const x0 = this.colX;
     const top = this.y;
@@ -1648,13 +1742,65 @@ class A4CanvasPager {
     );
     this.drawPlainTextLine(section.marksBadge, x0 + this.colW - 5, top + 3.2, 10, 700, '#065F46', 'right');
     this.y = top + bannerH + 4;
+    this.trackY();
+  }
+
+  measureAnswerItemKeepHeight(slot: PaperSlotSpec, question: PaperQuestionItem): number {
+    const isOrChoice =
+      slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા' || slot.choiceLabel === 'अथवा';
+    const measureCtx = this.ctx;
+    const aPt = ANS_PT;
+    const aLineH = ANS_LINE_H;
+    const prefix = isOrChoice
+      ? ''
+      : slot.choiceLabel && slot.isOptionalAlternative
+        ? slot.choiceLabel
+        : formatSlotNumberLabel(slot);
+    setFontScaled(measureCtx, this.scale, aPt, 700);
+    const prefixW = prefix ? measureCtx.measureText(prefix).width / this.scale : 0;
+    const indentPt = Math.max(20, Math.ceil(prefixW + 4.5));
+    const textW = this.colW - indentPt;
+
+    const rawAnswer = (question.answer ?? '').trim() || '—';
+    const firstPara = rawAnswer
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l.length > 0) ?? '—';
+    const parsedFirst = classifyAnswerLine(firstPara);
+    const lines = wrapRichParagraph(
+      measureCtx,
+      this.scale,
+      parsedFirst.body,
+      textW,
+      textW,
+      aPt,
+      aLineH,
+      parsedFirst.kind === 'heading' ? 700 : 400
+    );
+    const firstLinesH = lines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 4;
+
+    if (question.answerTable && question.answerTable.rows.length > 0 && (question.dataTable || slot.poolId.startsWith('m_'))) {
+      const tblPt = this.columns === 2 ? 8.8 : 9.6;
+      const measuredTbl = measureRichDataTable(
+        measureCtx,
+        this.scale,
+        question.answerTable,
+        textW,
+        tblPt,
+        tblPt + 2.6
+      );
+      const headingH = parsedFirst.kind === 'heading' ? lines.reduce((s, l) => s + l.heightPt, 0) + 2 : 0;
+      const tblKeepH = (measuredTbl.rowHeights[0] ?? 15) + (measuredTbl.rowHeights[1] ?? 15) + 4;
+      return (isOrChoice ? 14 : 0) + headingH + tblKeepH;
+    }
+
+    return (isOrChoice ? 14 : 0) + Math.max(aLineH + 4, firstLinesH);
   }
 
   drawAnswerItem(slot: PaperSlotSpec, question: PaperQuestionItem): void {
-    const isOrChoice = slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા';
-    if (isOrChoice && slot.choiceLabel) {
-      this.drawChoiceSeparator(slot.choiceLabel, '#065F46');
-    }
+    const isOrChoice =
+      slot.choiceLabel === 'OR' || slot.choiceLabel === 'અથવા' || slot.choiceLabel === 'अथवा';
 
     const measureCtx = this.ctx;
     const aPt = ANS_PT;
@@ -1778,19 +1924,24 @@ class A4CanvasPager {
     const firstBlock = blocks[0];
     const hasLeadingHeading = Boolean(firstBlock && firstBlock.kind === 'heading');
 
-    // Keep prefix + first lines (or heading + top rows of table) together cleanly
+    // Keep optional OR separator + prefix + first lines (or heading + top rows of table) together cleanly
+    const orSepH = isOrChoice && slot.choiceLabel ? 14 : 0;
     if (renderTableFirst && measuredAnswerTbl) {
       const headingH = hasLeadingHeading && firstBlock
         ? firstBlock.lines.reduce((s, l) => s + l.heightPt, 0) + 2
         : 0;
       const tblKeepH =
         (measuredAnswerTbl.rowHeights[0] ?? 15) + (measuredAnswerTbl.rowHeights[1] ?? 15) + 4;
-      this.ensureSpace(headingH + tblKeepH);
+      this.ensureSpace(Math.min(orSepH + headingH + tblKeepH, MAX_CONTENT_Y - MARGIN_TOP));
     } else {
       const firstTwoH = firstBlock
         ? firstBlock.lines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 4
         : aLineH + 4;
-      this.ensureSpace(firstTwoH);
+      this.ensureSpace(Math.min(orSepH + firstTwoH, MAX_CONTENT_Y - MARGIN_TOP));
+    }
+
+    if (isOrChoice && slot.choiceLabel) {
+      this.drawChoiceSeparator(slot.choiceLabel, '#065F46', true);
     }
 
     // Draw slot number prefix aligned to baseline of line 1 (or top of table if no leading heading)
@@ -1986,19 +2137,43 @@ async function renderPaperToCanvases(
   const pager = new A4CanvasPager(scale, columns);
   pager.drawHeader(blueprint, metadata, plan.totalMarks);
 
+  const showYearTags = Boolean(metadata.showYearTags);
+
   for (const section of plan.sections) {
-    pager.drawSectionHeader(section);
+    // Measure first sub-group heading (if any) + first question so Section Banner never orphans alone
+    const firstItem = section.items[0];
+    let firstItemRequiredH = 26;
+    if (firstItem) {
+      const firstHeadingH = firstItem.subGroupHeading
+        ? pager.measureGroupHeadingHeight(firstItem.subGroupHeading)
+        : 0;
+      const firstQuestionH = pager.measureSlotQuestionKeepHeight(
+        firstItem.slot,
+        firstItem.question,
+        showYearTags,
+        figureImages
+      );
+      firstItemRequiredH = firstHeadingH + firstQuestionH;
+    }
+
+    pager.drawSectionHeader(section, firstItemRequiredH);
     let lastGroupHeading = '';
 
     for (const item of section.items) {
       if (item.subGroupHeading && item.subGroupHeading !== lastGroupHeading) {
-        pager.drawGroupHeading(item.subGroupHeading);
+        const nextQuestionH = pager.measureSlotQuestionKeepHeight(
+          item.slot,
+          item.question,
+          showYearTags,
+          figureImages
+        );
+        pager.drawGroupHeading(item.subGroupHeading, nextQuestionH);
         lastGroupHeading = item.subGroupHeading;
       }
       pager.drawSlotQuestion(
         item.slot,
         item.question,
-        Boolean(metadata.showYearTags),
+        showYearTags,
         figureImages
       );
     }
@@ -2007,7 +2182,11 @@ async function renderPaperToCanvases(
   if (includeAnswers && plan.sections.length > 0) {
     pager.drawAnswerKeyHeader(blueprint, metadata, plan.totalMarks);
     for (const section of plan.sections) {
-      pager.drawAnswerKeySectionBanner(section, isEnglish);
+      const firstAnsItem = section.items[0];
+      const firstAnsKeepH = firstAnsItem
+        ? pager.measureAnswerItemKeepHeight(firstAnsItem.slot, firstAnsItem.question)
+        : 28;
+      pager.drawAnswerKeySectionBanner(section, isEnglish, firstAnsKeepH);
       for (const item of section.items) {
         pager.drawAnswerItem(item.slot, item.question);
       }

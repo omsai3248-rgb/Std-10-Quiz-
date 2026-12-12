@@ -6,7 +6,7 @@ import { hindiQuizVyakaranPart1 } from './hindiQuizVyakaran1';
 import { hindiQuizVyakaranPart2 } from './hindiQuizVyakaran2';
 
 // कक्षा-10 हिन्दी (द्वितीय भाषा - 14) — संपूर्ण Most IMP क्विज़ संग्रह
-// विभाग A (गद्य : 65 प्रश्न) + विभाग B (पद्य : 48 प्रश्न) + विभाग C (व्याकरण : 269 प्रश्न) = 17 अध्याय • 382 प्रश्न
+// विभाग A (गद्य : 65 प्रश्न) + विभाग B (पद्य : 61 प्रश्न) + विभाग C (व्याकरण : 269 प्रश्न) = 17 अध्याय • 395 प्रश्न
 // Strict Lock Policy: ALL 17 chapters are locked (isFreeUnlocked: false).
 
 const FOLDER_GADYA = {
@@ -18,7 +18,7 @@ const FOLDER_GADYA = {
 const FOLDER_PADYA = {
   folderGroupId: 'hin_folder_padya',
   folderGroupTitle: 'વિભાગ B : પદ્ય વિભાગ (પ્રશ્ન 15 થી 23)',
-  folderGroupSubtitle: 'પદ્ય MCQ • રિક્ત સ્થાન પૂર્તિ • વાક્ય પૂર્ણ કરો (48 પ્રશ્નો)',
+  folderGroupSubtitle: 'પદ્ય MCQ • રિક્ત સ્થાન પૂર્તિ • વાક્ય પૂર્ણ કરો (61 પ્રશ્નો)',
 };
 
 function resolveCorrectIndex(options: string[], rawAnswer: string): number {
@@ -108,7 +108,7 @@ export const hindiChapters: QuizChapter[] = [
   },
 
   // =========================================================================
-  // વિભાગ B : પદ્ય વિભાગ (પ્રશ્ન 15 થી 23 — 48 પ્રશ્નો)
+  // વિભાગ B : પદ્ય વિભાગ (પ્રશ્ન 15 થી 23 — 61 પ્રશ્નો)
   // =========================================================================
   {
     id: 'hin_ch_15_17',

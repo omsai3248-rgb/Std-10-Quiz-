@@ -77,7 +77,7 @@ export const std10SubjectMetas: SubjectMeta[] = [
     imageUrl: '/images/img_subject_hindi.jpg',
     accentHex: '#C2410C',
     chapterCount: 17,
-    questionCount: 382,
+    questionCount: 395,
   },
   {
     id: 'sanskrit',

@@ -479,30 +479,33 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
     <div className="min-h-screen bg-[#FAF9F5] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col">
       {/* Sticky Live Admin Header */}
       <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
-        <div className={`${containerMaxWidth} mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2`}>
-          <div className="flex items-center gap-2 min-w-0">
+        <div
+          className={`${containerMaxWidth} mx-auto px-3 sm:px-5 py-2 md:py-0 md:min-h-[64px] flex flex-col md:flex-row md:items-center md:justify-between gap-2`}
+        >
+          {/* Row 1: Back + Title + Live Badge + Stats */}
+          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             <button
               type="button"
               onClick={onBackToPublic}
-              className="min-h-[48px] min-w-[48px] p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] md:min-h-[48px] md:min-w-[48px] p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 flex items-center justify-center"
               aria-label={t.backToPublic}
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-base font-extrabold truncate">
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-sm sm:text-base font-extrabold truncate min-w-0">
                   {t.adminPanelTitle}
                 </h1>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0 ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0 whitespace-nowrap ${
                     syncStatus.liveSyncState === 'active'
                       ? 'bg-[#D1FAE5] dark:bg-[#064E3B] text-[#064E3B] dark:text-[#D1FAE5]'
                       : 'bg-[#FEF3C7] dark:bg-[#451A03] text-[#92400E] dark:text-[#FDE68A]'
                   }`}
                 >
                   <Radio
-                    className={`h-3 w-3 ${
+                    className={`h-3 w-3 shrink-0 ${
                       syncStatus.liveSyncState === 'active' ? 'animate-pulse' : ''
                     }`}
                   />
@@ -518,93 +521,96 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onOpenDisplaySettings && (
-              <button
-                type="button"
-                data-testid="admin_display_settings_btn"
-                onClick={onOpenDisplaySettings}
-                title={t.displaySettingsBtn}
-                aria-label={t.displaySettingsBtn}
-                className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3' : 'h-10 px-2.5'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center gap-1.5 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
-              >
-                <Monitor className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD]" />
-                {isLargeScreen && <span className="hidden lg:inline">{t.displaySettingsBtn}</span>}
-              </button>
-            )}
-
-            {/* Live Notification Bell */}
-            <button
-              type="button"
-              onClick={() => setShowAlertsDrawer((prev) => !prev)}
-              aria-label={t.alertsLabel}
-              className={`relative ${isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'h-10 w-10'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
-            >
-              <Bell className="h-4 w-4" />
-              {(liveAlerts.length > 0 || pendingCount > 0) && (
-                <span className="absolute -top-1 -right-1 rounded-full bg-[#DC2626] text-white text-[10px] font-extrabold px-1.5 min-w-[18px] h-[18px] flex items-center justify-center tabular-nums">
-                  {liveAlerts.length || pendingCount}
-                </span>
-              )}
-            </button>
-
+          {/* Row 2 on mobile / Right actions on tablet & desktop */}
+          <div className="flex items-center justify-between md:justify-end gap-1.5 shrink-0 pt-1.5 md:pt-0 border-t border-slate-100 dark:border-slate-800/80 md:border-t-0">
             {onOpenPaperGenerator && (
               <button
                 type="button"
                 data-testid="admin_open_paper_generator_btn"
                 onClick={onOpenPaperGenerator}
                 title={lang === 'en' ? 'Open Paper Generator' : 'પેપર જનરેટર ખોલો'}
-                className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3.5 text-sm' : 'h-10 px-2.5 text-xs'} rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer`}
+                className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3.5 text-sm' : 'h-9 sm:h-10 px-2.5 sm:px-3 text-xs'} rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap`}
               >
                 <FileText className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">
-                  {lang === 'en' ? 'Paper Gen' : 'પેપર બનાવો'}
-                </span>
+                <span>{lang === 'en' ? 'Paper Gen' : 'પેપર બનાવો'}</span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onToggleSound}
-              title={isSoundEnabled ? t.soundOn : t.soundMuted}
-              aria-label={isSoundEnabled ? t.soundOn : t.soundMuted}
-              className={`${isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'h-10 w-10'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
-            >
-              {isSoundEnabled ? (
-                <Volume2 className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
-              ) : (
-                <VolumeX className="h-4 w-4 text-slate-400" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onOpenDisplaySettings && (
+                <button
+                  type="button"
+                  data-testid="admin_display_settings_btn"
+                  onClick={onOpenDisplaySettings}
+                  title={t.displaySettingsBtn}
+                  aria-label={t.displaySettingsBtn}
+                  className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3' : 'h-9 w-9 sm:h-10 sm:w-auto sm:px-2.5'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center gap-1.5 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0`}
+                >
+                  <Monitor className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD] shrink-0" />
+                  {isLargeScreen && <span className="hidden lg:inline">{t.displaySettingsBtn}</span>}
+                </button>
               )}
-            </button>
 
-            <button
-              type="button"
-              onClick={toggleLang}
-              aria-label="Toggle language"
-              className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3' : 'h-10 px-2.5'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-xs font-bold hidden sm:flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
-            >
-              <Languages className="h-3.5 w-3.5" />
-              <span>{lang === 'gu' ? 'EN' : 'GU'}</span>
-            </button>
+              {/* Live Notification Bell */}
+              <button
+                type="button"
+                onClick={() => setShowAlertsDrawer((prev) => !prev)}
+                aria-label={t.alertsLabel}
+                className={`relative ${isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'h-9 w-9 sm:h-10 sm:w-10'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0`}
+              >
+                <Bell className="h-4 w-4" />
+                {(liveAlerts.length > 0 || pendingCount > 0) && (
+                  <span className="absolute -top-1 -right-1 rounded-full bg-[#DC2626] text-white text-[10px] font-extrabold px-1.5 min-w-[18px] h-[18px] flex items-center justify-center tabular-nums">
+                    {liveAlerts.length || pendingCount}
+                  </span>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={onForceSync}
-              className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3' : 'h-10 px-2.5'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-xs font-bold flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t.syncBtn}</span>
-            </button>
+              <button
+                type="button"
+                onClick={onToggleSound}
+                title={isSoundEnabled ? t.soundOn : t.soundMuted}
+                aria-label={isSoundEnabled ? t.soundOn : t.soundMuted}
+                className={`${isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'h-9 w-9 sm:h-10 sm:w-10'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0`}
+              >
+                {isSoundEnabled ? (
+                  <Volume2 className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-slate-400" />
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={onSignOut}
-              title={t.signOutBtn}
-              aria-label={t.signOutBtn}
-              className={`${isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'h-10 w-10'} rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 flex items-center justify-center hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer`}
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={toggleLang}
+                aria-label="Toggle language"
+                className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3' : 'h-9 sm:h-10 px-2.5'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-xs font-bold hidden sm:flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0`}
+              >
+                <Languages className="h-3.5 w-3.5" />
+                <span>{lang === 'gu' ? 'EN' : 'GU'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onForceSync}
+                title={t.syncBtn}
+                aria-label={t.syncBtn}
+                className={`${isTvOrSmartBoard ? 'min-h-[48px] px-3' : 'h-9 w-9 sm:h-10 sm:w-auto sm:px-2.5'} rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-xs font-bold flex items-center justify-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0`}
+              >
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">{t.syncBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={t.signOutBtn}
+                aria-label={t.signOutBtn}
+                className={`${isTvOrSmartBoard ? 'min-h-[48px] min-w-[48px]' : 'h-9 w-9 sm:h-10 sm:w-10'} rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 flex items-center justify-center hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer shrink-0`}
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
