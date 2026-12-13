@@ -1436,14 +1436,6 @@ class A4CanvasPager {
       );
       drawCtx.imageSmoothingEnabled = prevSmooth;
       drawCtx.imageSmoothingQuality = prevQuality;
-      drawCtx.strokeStyle = '#CBD5E1';
-      drawCtx.lineWidth = this.pt(0.5);
-      drawCtx.strokeRect(
-        this.pt(figX - pad),
-        this.pt(this.y - pad),
-        this.pt(figureBox.wPt + pad * 2),
-        this.pt(figureBox.hPt + pad * 2)
-      );
       this.y += figureBox.hPt + 4;
       this.trackY();
     }
@@ -2043,10 +2035,22 @@ class A4CanvasPager {
 
     let isVeryFirstLine = true;
 
-    // ALWAYS draw the solution diagram / annotated India Map FIRST (right at top of solution)
+    // ALWAYS draw the solution diagram FIRST (clean borderless book figure, guaranteed never clipped by page bottom)
     if (answerFigureBox) {
+      if (this.y + answerFigureBox.hPt + 7 > MAX_CONTENT_Y && this.y > this.colTopY + 4) {
+        this.nextColumnOrPage();
+      }
+      const maxAvailFigH = Math.max(40, MAX_CONTENT_Y - this.y - 8);
+      let drawFigW = answerFigureBox.wPt;
+      let drawFigH = answerFigureBox.hPt;
+      if (drawFigH > maxAvailFigH) {
+        const fitRatio = maxAvailFigH / drawFigH;
+        drawFigW *= fitRatio;
+        drawFigH = maxAvailFigH;
+      }
+
       const drawCtx = this.ctx;
-      const figX = this.colX + indentPt + Math.max(0, (textW - answerFigureBox.wPt) / 2);
+      const figX = this.colX + indentPt + Math.max(0, (textW - drawFigW) / 2);
       const figY = this.y + 1.5;
 
       if (answerFigureBox.isAnnotatedMap) {
@@ -2055,8 +2059,8 @@ class A4CanvasPager {
           answerFigureBox.img,
           figX,
           figY,
-          answerFigureBox.wPt,
-          answerFigureBox.hPt,
+          drawFigW,
+          drawFigH,
           this.scale,
           question.subItems,
           question.answer
@@ -2065,10 +2069,10 @@ class A4CanvasPager {
         drawCtx.save();
         drawCtx.fillStyle = '#FFFFFF';
         drawCtx.fillRect(
-          this.pt(figX - 1.5),
-          this.pt(figY - 1),
-          this.pt(answerFigureBox.wPt + 3),
-          this.pt(answerFigureBox.hPt + 2)
+          this.pt(figX),
+          this.pt(figY),
+          this.pt(drawFigW),
+          this.pt(drawFigH)
         );
         drawCtx.imageSmoothingEnabled = true;
         drawCtx.imageSmoothingQuality = 'high';
@@ -2076,21 +2080,13 @@ class A4CanvasPager {
           answerFigureBox.img,
           this.pt(figX),
           this.pt(figY),
-          this.pt(answerFigureBox.wPt),
-          this.pt(answerFigureBox.hPt)
-        );
-        drawCtx.strokeStyle = '#CBD5E1';
-        drawCtx.lineWidth = this.pt(0.6);
-        drawCtx.strokeRect(
-          this.pt(figX - 1.5),
-          this.pt(figY - 1),
-          this.pt(answerFigureBox.wPt + 3),
-          this.pt(answerFigureBox.hPt + 2)
+          this.pt(drawFigW),
+          this.pt(drawFigH)
         );
         drawCtx.restore();
       }
 
-      this.y = figY + answerFigureBox.hPt + 5.5;
+      this.y = figY + drawFigH + 5.5;
       this.trackY();
       isVeryFirstLine = false;
     }
@@ -2220,8 +2216,8 @@ class A4CanvasPager {
     const qNumLabel = slot.questionNumbers.length > 0 ? `પ્રશ્ન ${slot.questionNumbers[0]}` : slot.label;
     const yearSuffix = question.yearTag && question.yearTag !== 'Quick Book' ? ` (${question.yearTag})` : '';
     const titleText = `${section.title} • ${qNumLabel} — ભારતનો નકશો (ઉત્તરવહી)${yearSuffix}`;
-    this.drawPlainTextLine(titleText, A4_WIDTH_PT / 2, bannerTop + 5.5, 11.8, 700, '#065F46', 'center');
-    this.drawPlainTextLine(`[${slot.marks} ગુણ]`, MARGIN_X + FULL_CONTENT_W - 8, bannerTop + 6.5, 10.2, 700, '#065F46', 'right');
+    this.drawPlainTextLine(titleText, MARGIN_X + 10, bannerTop + 5.8, 11.2, 700, '#065F46', 'left');
+    this.drawPlainTextLine(`[${slot.marks} ગુણ]`, MARGIN_X + FULL_CONTENT_W - 10, bannerTop + 6.2, 10.2, 700, '#065F46', 'right');
 
     // 2) Pre-measure compact 4-point text key strip at bottom of the dedicated page
     const answerLinesRaw = (question.answer ?? '')
@@ -2248,10 +2244,10 @@ class A4CanvasPager {
         : 0;
     const keyBoxY = keyBoxH > 0 ? MAX_CONTENT_Y - keyBoxH - 4 : MAX_CONTENT_Y;
 
-    // 3) Draw the full-page India Map centered with exact natural book proportions
+    // 3) Draw the full-page India Map centered with exact natural book proportions (no outer border)
     const mapAreaTop = bannerTop + bannerH + 8;
     const mapAreaBottom = keyBoxY - 8;
-    const availW = FULL_CONTENT_W - 8;
+    const availW = FULL_CONTENT_W - 4;
     const availH = Math.max(240, mapAreaBottom - mapAreaTop);
 
     const hasPrecomposedBookMap = Boolean(
@@ -2270,11 +2266,50 @@ class A4CanvasPager {
 
       ctx.save();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(this.pt(drawX - 2), this.pt(drawY - 2), this.pt(drawW + 4), this.pt(drawH + 4));
+      ctx.fillRect(this.pt(drawX), this.pt(drawY), this.pt(drawW), this.pt(drawH));
       if (hasPrecomposedBookMap) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(mapImg, this.pt(drawX), this.pt(drawY), this.pt(drawW), this.pt(drawH));
+
+        // For composite Quick Book maps (ss_map_ans_04..07), render crisp vector Gujarati legend labels
+        // right beside the stamped book icons so ZERO letters or matras are ever clipped or overlapped.
+        const isCompositeIconOnlyMap = /ss_map_ans_0[4-7]\.png$/.test(question.answerFigureUrl ?? '');
+        if (isCompositeIconOnlyMap && question.subItems && question.subItems.length > 0) {
+          const sx = this.pt(drawW) / 1020;
+          const sy = this.pt(drawH) / 1065;
+          const x0 = this.pt(drawX);
+          const y0 = this.pt(drawY);
+          const textStartX = x0 + 544 * sx;
+          const maxLabelW = x0 + 1008 * sx - textStartX;
+          const rowCentersY = [818, 868, 918, 968];
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+
+          question.subItems.slice(0, 4).forEach((rawItem, idx) => {
+            const label = rawItem
+              .replace(/^\(\d+\)\s*/, '')
+              .replace(/\s*[–—]\s*/g, ' - ')
+              .trim();
+            const yc = y0 + rowCentersY[idx] * sy;
+            let fontPx = Math.max(10 * this.scale, 25 * sx);
+            ctx.font = `700 ${fontPx}px ${GUJARATI_FONT_FAMILY}`;
+            const measuredW = ctx.measureText(label).width;
+            if (measuredW > maxLabelW && measuredW > 0) {
+              fontPx = fontPx * (maxLabelW / measuredW);
+              ctx.font = `700 ${fontPx}px ${GUJARATI_FONT_FAMILY}`;
+            }
+            // Crisp white halo prevents Andaman & Nicobar outlines from cutting through text
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = Math.max(3, 3.6 * this.scale);
+            ctx.strokeText(label, textStartX, yc + 0.5 * this.scale);
+            ctx.fillStyle = '#0F172A';
+            ctx.fillText(label, textStartX, yc + 0.5 * this.scale);
+          });
+        }
       } else {
         drawAnnotatedIndiaMapOnCanvas(
           ctx,
@@ -2288,9 +2323,6 @@ class A4CanvasPager {
           question.answer
         );
       }
-      ctx.strokeStyle = '#CBD5E1';
-      ctx.lineWidth = this.pt(0.75);
-      ctx.strokeRect(this.pt(drawX - 2), this.pt(drawY - 2), this.pt(drawW + 4), this.pt(drawH + 4));
       ctx.restore();
     }
 
