@@ -26,7 +26,7 @@ import { drawAnnotatedIndiaMapOnCanvas } from './indiaMapPlotter';
 const INDIA_MAP_BLANK_URL = '/paper-figures/ss_india_map_book_blank.png';
 const PAPER_BRAND_LOGO_URL = '/images/ic_paper_logo.png';
 export const QUICK_QUIZ_APP_DOWNLOAD_URL =
-  'https://github.com/omsai3248-rgb/Std-10-Quiz-/releases/latest/download/Quick-Quiz-Latest.apk';
+  'https://anantahir7721-sudo.github.io/quick-book-site/';
 
 // A4 geometry in PostScript points (1pt = 1/72 inch; A4 = 210mm x 297mm)
 const A4_WIDTH_PT = 595.28;
