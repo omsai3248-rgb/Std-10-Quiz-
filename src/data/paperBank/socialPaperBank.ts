@@ -1552,9 +1552,7 @@ export const SOCIAL_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
   "ss_54": [
     {
       "id": "ss_54_01",
-      "figureUrl": "/paper-figures/ss_india_map_blank.svg",
-      "figureAlt": "ભારતનો રેખાંકિત નકશો",
-      "figureMaxHeightPt": 168,
+      "answerFigureUrl": "/paper-figures/ss_map_ans_01.png",
       "text": "તમને આપેલ ભારતના રેખાંકિત નકશામાં નીચેની વિગતો યોગ્ય સંજ્ઞાઓ વડે યોગ્ય સ્થાને દર્શાવો :",
       "yearTag": "માર્ચ-2024",
       "subItems": [
@@ -1567,9 +1565,7 @@ export const SOCIAL_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "ss_54_02",
-      "figureUrl": "/paper-figures/ss_india_map_blank.svg",
-      "figureAlt": "ભારતનો રેખાંકિત નકશો",
-      "figureMaxHeightPt": 168,
+      "answerFigureUrl": "/paper-figures/ss_map_ans_02.png",
       "text": "તમને આપેલ ભારતના રેખાંકિત નકશામાં નીચેની વિગતો યોગ્ય સંજ્ઞાઓ વડે યોગ્ય સ્થાને દર્શાવો :",
       "yearTag": "માર્ચ-2025",
       "subItems": [
@@ -1582,9 +1578,7 @@ export const SOCIAL_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "ss_54_03",
-      "figureUrl": "/paper-figures/ss_india_map_blank.svg",
-      "figureAlt": "ભારતનો રેખાંકિત નકશો",
-      "figureMaxHeightPt": 168,
+      "answerFigureUrl": "/paper-figures/ss_map_ans_03.png",
       "text": "તમને આપેલ ભારતના રેખાંકિત નકશામાં નીચેની વિગતો યોગ્ય સંજ્ઞાઓ વડે યોગ્ય સ્થાને દર્શાવો :",
       "yearTag": "માર્ચ-2026",
       "subItems": [
@@ -1597,9 +1591,7 @@ export const SOCIAL_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "ss_54_04",
-      "figureUrl": "/paper-figures/ss_india_map_blank.svg",
-      "figureAlt": "ભારતનો રેખાંકિત નકશો",
-      "figureMaxHeightPt": 168,
+      "answerFigureUrl": "/paper-figures/ss_map_ans_04.png",
       "text": "તમને આપેલ ભારતના રેખાંકિત નકશામાં નીચેની વિગતો યોગ્ય સંજ્ઞાઓ વડે યોગ્ય સ્થાને દર્શાવો :",
       "yearTag": "Quick Book",
       "subItems": [
@@ -1612,9 +1604,7 @@ export const SOCIAL_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "ss_54_05",
-      "figureUrl": "/paper-figures/ss_india_map_blank.svg",
-      "figureAlt": "ભારતનો રેખાંકિત નકશો",
-      "figureMaxHeightPt": 168,
+      "answerFigureUrl": "/paper-figures/ss_map_ans_05.png",
       "text": "તમને આપેલ ભારતના રેખાંકિત નકશામાં નીચેની વિગતો યોગ્ય સંજ્ઞાઓ વડે યોગ્ય સ્થાને દર્શાવો :",
       "yearTag": "Quick Book",
       "subItems": [
@@ -1627,9 +1617,7 @@ export const SOCIAL_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "ss_54_06",
-      "figureUrl": "/paper-figures/ss_india_map_blank.svg",
-      "figureAlt": "ભારતનો રેખાંકિત નકશો",
-      "figureMaxHeightPt": 168,
+      "answerFigureUrl": "/paper-figures/ss_map_ans_06.png",
       "text": "તમને આપેલ ભારતના રેખાંકિત નકશામાં નીચેની વિગતો યોગ્ય સંજ્ઞાઓ વડે યોગ્ય સ્થાને દર્શાવો :",
       "yearTag": "Quick Book",
       "subItems": [
@@ -1642,9 +1630,7 @@ export const SOCIAL_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "ss_54_07",
-      "figureUrl": "/paper-figures/ss_india_map_blank.svg",
-      "figureAlt": "ભારતનો રેખાંકિત નકશો",
-      "figureMaxHeightPt": 168,
+      "answerFigureUrl": "/paper-figures/ss_map_ans_07.png",
       "text": "તમને આપેલ ભારતના રેખાંકિત નકશામાં નીચેની વિગતો યોગ્ય સંજ્ઞાઓ વડે યોગ્ય સ્થાને દર્શાવો :",
       "yearTag": "Quick Book",
       "subItems": [

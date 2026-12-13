@@ -601,6 +601,8 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "m_30_07",
+      "answerFigureUrl": "/paper-figures/m_ans_30_07.png",
+      "answerFigureMaxHeightPt": 94,
       "text": "રેખાખંડ AB નું મધ્યબિંદુ P(2, −3) છે અને જો B(1, 4) હોય તો બિંદુ A ના યામ શોધો.",
       "answer": "ઉકેલ :\nધારો કે બિંદુ A ના યામ (x, y) છે. અહીં B(1, 4) અને મધ્યબિંદુ P(2, −3).\nમધ્યબિંદુ સૂત્ર : P(2, −3) = (\\frac{x + 1}{2}, \\frac{y + 4}{2})\n∴ \\frac{x + 1}{2} = 2 અને \\frac{y + 4}{2} = −3\n∴ x + 1 = 4 અને y + 4 = −6\n∴ x = 3 અને y = −10\nઆમ, બિંદુ A ના યામ (3, −10) છે."
     },
@@ -663,6 +665,8 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
   "m_32": [
     {
       "id": "m_32_01",
+      "answerFigureUrl": "/paper-figures/m_ans_32_01.png",
+      "answerFigureMaxHeightPt": 94,
       "text": "∆ABC માં ∠B કાટખૂણો છે, AB = 24 સેમી અને BC = 7 સેમી છે. નીચેના ગુણોત્તરોનું મૂલ્ય શોધો :",
       "subItems": [
         "(i) sin A, cos A",
@@ -680,24 +684,32 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "m_32_03",
+      "answerFigureUrl": "/paper-figures/m_ans_32_03.png",
+      "answerFigureMaxHeightPt": 88,
       "text": "જો sin A = \\frac{3}{4} હોય, તો cos A અને tan A ની ગણતરી કરો.",
       "yearTag": "March-2026",
       "answer": "ઉકેલ :\nઅહીં, sin A = \\frac{3}{4} = \\frac{સામેની બાજુ}{કર્ણ}\nધારો કે BC = 3k અને AC = 4k\nપાયથાગોરસ પ્રમેય મુજબ :\nAB^{2} = AC^{2} − BC^{2} = (4k)^{2} − (3k)^{2} = 16k^{2} − 9k^{2} = 7k^{2}\n∴ AB = \\sqrt{7}k\n∴ cos A = \\frac{AB}{AC} = \\frac{\\sqrt{7}k}{4k} = \\frac{\\sqrt{7}}{4}\n∴ tan A = \\frac{BC}{AB} = \\frac{3k}{\\sqrt{7}k} = \\frac{3}{\\sqrt{7}}"
     },
     {
       "id": "m_32_04",
+      "answerFigureUrl": "/paper-figures/m_ans_32_04.png",
+      "answerFigureMaxHeightPt": 88,
       "text": "જો sin θ = \\frac{4}{5} હોય, તો cos θ અને tan θ ની ગણતરી કરો.",
       "yearTag": "March-2024",
       "answer": "ઉકેલ :\nઅહીં, sin θ = \\frac{4}{5} = \\frac{સામેની બાજુ}{કર્ણ}\nધારો કે સામેની બાજુ = 4k અને કર્ણ = 5k\nપાસેની બાજુ = \\sqrt{(5k)^{2} − (4k)^{2}} = \\sqrt{25k^{2} − 16k^{2}} = \\sqrt{9k^{2}} = 3k\n∴ cos θ = \\frac{3k}{5k} = \\frac{3}{5}\n∴ tan θ = \\frac{4k}{3k} = \\frac{4}{3}"
     },
     {
       "id": "m_32_05",
+      "answerFigureUrl": "/paper-figures/m_ans_32_05.png",
+      "answerFigureMaxHeightPt": 88,
       "text": "જો 4 tan θ = 3 હોય, તો sin θ અને cos θ શોધો.",
       "yearTag": "June-2025",
       "answer": "ઉકેલ :\nઅહીં, 4 tan θ = 3 ∴ tan θ = \\frac{3}{4} = \\frac{સામેની બાજુ}{પાસેની બાજુ}\nધારો કે સામેની બાજુ = 3k, પાસેની બાજુ = 4k\nકર્ણ = \\sqrt{(3k)^{2} + (4k)^{2}} = \\sqrt{9k^{2} + 16k^{2}} = \\sqrt{25k^{2}} = 5k\n∴ sin θ = \\frac{3k}{5k} = \\frac{3}{5}\n∴ cos θ = \\frac{4k}{5k} = \\frac{4}{5}"
     },
     {
       "id": "m_32_06",
+      "answerFigureUrl": "/paper-figures/m_ans_32_06.png",
+      "answerFigureMaxHeightPt": 88,
       "text": "જો 3 cot θ = 4 હોય, તો sin θ અને cos θ શોધો.",
       "yearTag": "June-2026",
       "answer": "ઉકેલ :\nઅહીં, 3 cot θ = 4 ∴ cot θ = \\frac{4}{3} = \\frac{પાસેની બાજુ}{સામેની બાજુ}\nધારો કે પાસેની બાજુ = 4k, સામેની બાજુ = 3k\nકર્ણ = \\sqrt{(4k)^{2} + (3k)^{2}} = \\sqrt{16k^{2} + 9k^{2}} = 5k\n∴ sin θ = \\frac{3}{5} અને cos θ = \\frac{4}{5}"
@@ -709,11 +721,15 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "m_32_08",
+      "answerFigureUrl": "/paper-figures/m_ans_32_08.png",
+      "answerFigureMaxHeightPt": 88,
       "text": "જો tan A = \\frac{4}{3} હોય, તો બાકીના બધા જ ત્રિકોણમિતીય ગુણોત્તરો શોધો.",
       "answer": "ઉકેલ :\nઅહીં, tan A = \\frac{4}{3} = \\frac{સામેની બાજુ}{પાસેની બાજુ}\nધારો કે BC = 4k અને AB = 3k\nAC = \\sqrt{(4k)^{2} + (3k)^{2}} = \\sqrt{16k^{2} + 9k^{2}} = 5k\n∴ sin A = \\frac{4}{5},   cos A = \\frac{3}{5},   cot A = \\frac{3}{4}\n∴ cosec A = \\frac{5}{4},   sec A = \\frac{5}{3}"
     },
     {
       "id": "m_32_09",
+      "answerFigureUrl": "/paper-figures/m_ans_32_09.png",
+      "answerFigureMaxHeightPt": 88,
       "text": "કાટકોણ ત્રિકોણ ABC માં ખૂણો B કાટખૂણો છે. જો tan A = 1 તો ચકાસો કે 2 sin A cos A = 1.",
       "answer": "ઉકેલ :\nકાટકોણ ∆ABC માં ∠B = 90° અને tan A = 1 = \\frac{BC}{AB}\nધારો કે BC = k અને AB = k\n∴ AC = \\sqrt{k^{2} + k^{2}} = \\sqrt{2}k\n∴ sin A = \\frac{k}{\\sqrt{2}k} = \\frac{1}{\\sqrt{2}},   cos A = \\frac{k}{\\sqrt{2}k} = \\frac{1}{\\sqrt{2}}\nડા.બા. = 2 sin A · cos A = 2 × \\frac{1}{\\sqrt{2}} × \\frac{1}{\\sqrt{2}} = \\frac{2}{2} = 1 = જ.બા."
     },
@@ -775,22 +791,30 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
   "m_34": [
     {
       "id": "m_34_01",
+      "answerFigureUrl": "/paper-figures/m_ans_34_01.png",
+      "answerFigureMaxHeightPt": 96,
       "text": "સર્કસના તંબુમાં, જમીન સાથે શિરોલંબ સ્થિતિમાં રહેલા થાંભલાની ટોચથી જમીન સાથે ખેંચીને બાંધેલા 20 મી લાંબા દોરડા પર એક કલાકાર ચડી રહ્યો છે. જો દોરડું જમીન સાથે 30° માપનો ખૂણો બનાવે, તો થાંભલાની ઊંચાઈ શોધો.",
       "yearTag": "March-2026",
       "answer": "ઉકેલ :\nધારો કે થાંભલાની ઊંચાઈ AB છે અને દોરડાની લંબાઈ AC = 20 મી, ∠ACB = 30°.\nકાટકોણ ∆ABC માં :\nsin 30° = \\frac{AB}{AC}\n∴ \\frac{1}{2} = \\frac{AB}{20}\n∴ AB = \\frac{20}{2} = 10 મી\nઆમ, થાંભલાની ઊંચાઈ 10 મી છે."
     },
     {
       "id": "m_34_02",
+      "answerFigureUrl": "/paper-figures/m_ans_34_02.png",
+      "answerFigureMaxHeightPt": 96,
       "text": "ટાવરના પાયાથી 30 મી દૂર રહેલા જમીન પરના એક બિંદથી ટાવરની ટોચના ઉસેધકોણનું માપ 30° છે, તો ટાવરની ઊંચાઈ શોધો.",
       "answer": "ઉકેલ :\nધારો કે ટાવરની ઊંચાઈ AB છે. BC = 30 મી અને ∠ACB = 30°.\nકાટકોણ ∆ABC માં :\ntan 30° = \\frac{AB}{BC}\n∴ \\frac{1}{\\sqrt{3}} = \\frac{AB}{30}\n∴ AB = \\frac{30}{\\sqrt{3}} = \\frac{30\\sqrt{3}}{3} = 10\\sqrt{3} મી\nઆમ, ટાવરની ઊંચાઈ 10\\sqrt{3} મી છે."
     },
     {
       "id": "m_34_03",
+      "answerFigureUrl": "/paper-figures/m_ans_34_03.png",
+      "answerFigureMaxHeightPt": 98,
       "text": "જમીન પર એક ટાવર શિરોલંબ સ્થિતિમાં છે. તેના પાયાથી 15 મીટર દૂર રહેલા જમીન પરના એક બિંદુ થી ટાવરની ટોચના ઉત્સેધકોણનું માપ 60° છે, તો ટાવરની ઊંચાઈ શોધો.",
       "answer": "ઉકેલ :\nધારો કે ટાવરની ઊંચાઈ AB છે. BC = 15 મી અને ∠ACB = 60°.\nકાટકોણ ∆ABC માં :\ntan 60° = \\frac{AB}{BC}\n∴ \\sqrt{3} = \\frac{AB}{15}\n∴ AB = 15\\sqrt{3} મી\nઆમ, ટાવરની ઊંચાઈ 15\\sqrt{3} મી છે."
     },
     {
       "id": "m_34_04",
+      "answerFigureUrl": "/paper-figures/m_ans_34_04.png",
+      "answerFigureMaxHeightPt": 102,
       "text": "1.5 મી ઊંચાઈવાળી એક નિરીક્ષક એક ચીમનીથી 28.5 મી દૂર ઉભેળ છે. તેની આંખથી ચીમનીની ટોંચના ઉત્સેધકોણનું માપ 45° છે. ચીમનીની ઊંચાઈ કેટલી હશે?",
       "answer": "ઉકેલ :\nનિરીક્ષકની ઊંચાઈ CD = 1.5 મી, ચીમનીથી અંતર DE = 28.5 મી, ∠ADE = 45°.\nકાટકોણ ∆ADE માં :\ntan 45° = \\frac{AE}{DE} ⇒ 1 = \\frac{AE}{28.5} ⇒ AE = 28.5 મી\nચીમનીની કુલ ઊંચાઈ AB = AE + EB = 28.5 + 1.5 = 30 મી\nઆમ, ચીમનીની ઊંચાઈ 30 મી છે."
     }
@@ -1171,11 +1195,15 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
   "m_43": [
     {
       "id": "m_43_01",
+      "answerFigureUrl": "/paper-figures/m_ans_43_01.png",
+      "answerFigureMaxHeightPt": 98,
       "text": "વર્તુળના કોઈ બિંદુએ દોરેલ સ્પર્શક, સ્પર્શબિંદુમાંથી પસાર થતી ત્રિજ્યાને લંબ હોય છે.",
       "answer": "પક્ષ : O કેન્દ્રવાળા વર્તુળના બિંદુ P આગળ સ્પર્શક XY દોરેલ છે અને OP ત્રિજ્યા છે.\nસાધ્ય : OP ⊥ XY.\nસાબિતી :\n• સ્પર્શક XY પર P સિવાયનું કોઈ બિંદુ Q લો અને OQ જોડો.\n• બિંદુ Q વર્તુળની બહારના ભાગમાં આવેલું છે (જો Q વર્તુળની અંદર હોય તો XY છેદિકા બની જાય).\n• તેથી, OQ > OP (જ્યાં OP વર્તુળની ત્રિજ્યા છે).\n• આમ, P સિવાયના XY પરના દરેક બિંદુ Q માટે OQ > OP છે.\n• એટલે કે કેન્દ્ર O થી રેખા XY પરનું લઘુતમ અંતર OP છે.\n• લઘુતમ અંતર હંમેશા લંબ હોય છે.\n∴ OP ⊥ XY (સાબિત થાય છે)."
     },
     {
       "id": "m_43_02",
+      "answerFigureUrl": "/paper-figures/m_ans_43_02.png",
+      "answerFigureMaxHeightPt": 96,
       "text": "વર્તુળની બહારના બિંદુમાંથી વર્તુળને દોરેલા સ્પર્શકોની લંબાઈ સમાન હોય છે.",
       "answer": "પક્ષ : O કેન્દ્રવાળા વર્તુળની બહારના બિંદુ P માંથી વર્તુળને બે સ્પર્શકો PQ અને PR દોરેલા છે.\nસાધ્ય : PQ = PR.\nસાબિતી :\n• OP, OQ અને OR જોડો.\n• ત્રિજ્યા સ્પર્શકને લંબ હોવાથી ∠OQP = ∠ORP = 90°.\n• હવે કાટકોણ ∆OQP અને ∆ORP માં :\n  (1) ∠OQP = ∠ORP = 90°\n  (2) OQ = OR (એક જ વર્તુળની ત્રિજ્યાઓ)\n  (3) OP = OP (સામાન્ય કર્ણ)\n• તેથી, કાકબા (RHS) શરત મુજબ ∆OQP ≅ ∆ORP.\n• ∴ PQ = PR (CPCT — સાબિત થાય છે)."
     }
@@ -1183,43 +1211,59 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
   "m_44": [
     {
       "id": "m_44_01",
+      "answerFigureUrl": "/paper-figures/m_ans_44_01.png",
+      "answerFigureMaxHeightPt": 94,
       "text": "5 સેમી ત્રિજ્યાવાળા વર્તુળના કોઈ બિંદુ P આગળ દોરેલ એક સ્પર્શક PQ, કેન્દ્ર O માંથી પસાર થતી રેખાને બિંદુએ છેદે છે. OQ = 12 સેમી હોય, તો PQ ની લંબાઈ શોધો.",
       "answer": "ઉકેલ :\nઅહીં, ત્રિજ્યા OP = 5 સેમી, OQ = 12 સેમી, ∠OPQ = 90°.\nકાટકોણ ∆OPQ માં પાયથાગોરસ પ્રમેય મુજબ :\nOQ^{2} = OP^{2} + PQ^{2}\n∴ (12)^{2} = (5)^{2} + PQ^{2}\n∴ 144 = 25 + PQ^{2}\n∴ PQ^{2} = 144 − 25 = 119\n∴ PQ = \\sqrt{119} સેમી."
     },
     {
       "id": "m_44_03",
+      "answerFigureUrl": "/paper-figures/m_ans_44_03.png",
+      "answerFigureMaxHeightPt": 94,
       "text": "વર્તુળના કેન્દ્રથી 5 સેમી અંતરે આવેલા બિંદુ થી દોરેલા સ્પર્શકની લંબાઈ 4 સેમી છે. વર્તુળની ત્રિજ્યા શોધો.",
       "answer": "ઉકેલ :\nઅહીં, કેન્દ્રથી અંતર OA = 5 સેમી, સ્પર્શકની લંબાઈ AB = 4 સેમી, ∠OBA = 90°.\nકાટકોણ ∆OBA માં પાયથાગોરસ પ્રમેય મુજબ :\nOA^{2} = OB^{2} + AB^{2}\n∴ (5)^{2} = OB^{2} + (4)^{2}\n∴ OB^{2} = 25 − 16 = 9\n∴ ત્રિજ્યા OB = 3 સેમી."
     },
     {
       "id": "m_44_05",
+      "answerFigureUrl": "/paper-figures/m_ans_44_05.png",
+      "answerFigureMaxHeightPt": 96,
       "text": "બે સમકેન્દ્રી વર્તુળોની ત્રિજ્યા 5 સેમી અને 3 સેમી છે. મોટા વર્તુળની જીવા નાના વર્તુળને સ્પર્શે છે, તો તેની લંબાઈ શોધો.",
       "yearTag": "March-2025",
       "answer": "ઉકેલ :\nઅહીં, મોટા વર્તુળની ત્રિજ્યા OA = 5 સેમી, નાના વર્તુળની ત્રિજ્યા OP = 3 સેમી અને OP ⊥ AB.\nકાટકોણ ∆OPA માં પાયથાગોરસ પ્રમેય મુજબ :\nOA^{2} = OP^{2} + AP^{2}\n∴ (5)^{2} = (3)^{2} + AP^{2}\n∴ AP^{2} = 25 − 9 = 16\n∴ AP = \\sqrt{16} = 4 સેમી\nજીવાની લંબાઈ AB = 2 × AP = 2 × 4 = 8 સેમી."
     },
     {
       "id": "m_44_06",
+      "answerFigureUrl": "/paper-figures/m_ans_44_06.png",
+      "answerFigureMaxHeightPt": 96,
       "text": "બે સમકેન્દ્રીય વર્તુળની ત્રિજયાઓ 25 સેમી અને 7 સેમી છે. મોટા વર્તુળની જીવા કે જે નાના વર્તુળનો સ્પર્શક છે તેની લંબાઈ શોધો.",
       "answer": "ઉકેલ :\nઅહીં, મોટા વર્તુળની ત્રિજ્યા OA = 25 સેમી, નાના વર્તુળની ત્રિજ્યા OP = 7 સેમી અને OP ⊥ AB.\nકાટકોણ ∆OPA માં પાયથાગોરસ પ્રમેય મુજબ :\nOA^{2} = OP^{2} + AP^{2}\n∴ (25)^{2} = (7)^{2} + AP^{2}\n∴ AP^{2} = 625 − 49 = 576\n∴ AP = \\sqrt{576} = 24 સેમી\nજીવાની લંબાઈ AB = 2 × AP = 2 × 24 = 48 સેમી."
     },
     {
       "id": "m_44_07",
+      "answerFigureUrl": "/paper-figures/m_ans_44_07.png",
+      "answerFigureMaxHeightPt": 96,
       "text": "બે સમકેન્દ્રીય વર્તુળની ત્રિજયાઓ 40 સેમી અને 41 સેમી છે. મોટા વર્તુળની જીવા કે જે નાના વર્તુળનો સ્પર્શક છે તેની લંબાઈ શોધો.",
       "answer": "ઉકેલ :\nઅહીં, મોટા વર્તુળની ત્રિજ્યા OA = 41 સેમી, નાના વર્તુળની ત્રિજ્યા OP = 40 સેમી અને OP ⊥ AB.\nકાટકોણ ∆OPA માં પાયથાગોરસ પ્રમેય મુજબ :\nOA^{2} = OP^{2} + AP^{2}\n∴ (41)^{2} = (40)^{2} + AP^{2}\n∴ AP^{2} = 1681 − 1600 = 81\n∴ AP = \\sqrt{81} = 9 સેમી\nજીવાની લંબાઈ AB = 2 × AP = 2 × 9 = 18 સેમી."
     },
     {
       "id": "m_44_08",
+      "answerFigureUrl": "/paper-figures/m_ans_44_08.png",
+      "answerFigureMaxHeightPt": 94,
       "text": "એક વર્તુળની બહારના બિંદુ Q માંથી દોરેલ સ્પર્શકની લંબાઈ 24 સેમી અને બિંદુ Q નું વર્તુળના કેન્દ્રથી અંતર 25 સેમી છે. તે વર્તુળની ત્રિજ્યા શોધો.",
       "answer": "ઉકેલ :\nઅહીં, OQ = 25 સેમી, સ્પર્શક PQ = 24 સેમી, ∠OPQ = 90°.\nપાયથાગોરસ પ્રમેય મુજબ : OQ^{2} = OP^{2} + PQ^{2}\n∴ (25)^{2} = OP^{2} + (24)^{2}\n∴ OP^{2} = 625 − 576 = 49\n∴ વર્તુળની ત્રિજ્યા OP = 7 સેમી."
     },
     {
       "id": "m_44_10",
+      "answerFigureUrl": "/paper-figures/m_ans_44_10.png",
+      "answerFigureMaxHeightPt": 104,
       "text": "ચતુષ્કોણ ABCD એક વર્તુળને પરિગત છે. સાબિત કરો કે, AB + CD = AD + BC",
       "yearTag": "June -2025",
       "answer": "સાબિતી :\nધારો કે ચતુષ્કોણ ABCD ની બાજુઓ AB, BC, CD અને DA વર્તુળને અનુક્રમે P, Q, R અને S બિંદુઓમાં સ્પર્શે છે.\nવર્તુળની બહારના બિંદુમાંથી દોરેલા સ્પર્શકો સમાન હોવાથી :\nAP = AS ... (1),   BP = BQ ... (2)\nCR = CQ ... (3),   DR = DS ... (4)\nસમીકરણ (1), (2), (3), (4) નો સરવાળો કરતાં :\n(AP + BP) + (CR + DR) = (AS + DS) + (BQ + CQ)\n∴ AB + CD = AD + BC (સાબિત થાય છે)."
     },
     {
       "id": "m_44_11",
+      "answerFigureUrl": "/paper-figures/m_ans_44_11.png",
+      "answerFigureMaxHeightPt": 96,
       "text": "બે સમકેન્દ્રીય વર્તુળની ત્રિજયાઓ 13 સેમી અને 12 સેમી છે. મોટા વર્તુળની જીવા કે જે નાના વર્તુળનો સ્પર્શક છે તેની લંબાઈ શોધો.",
       "answer": "ઉકેલ :\nઅહીં, મોટા વર્તુળની ત્રિજ્યા OA = 13 સેમી, નાના વર્તુળની ત્રિજ્યા OP = 12 સેમી અને OP ⊥ AB.\nકાટકોણ ∆OPA માં પાયથાગોરસ પ્રમેય મુજબ :\nOA^{2} = OP^{2} + AP^{2}\n∴ (13)^{2} = (12)^{2} + AP^{2}\n∴ AP^{2} = 169 − 144 = 25\n∴ AP = \\sqrt{25} = 5 સેમી\nજીવાની લંબાઈ AB = 2 × AP = 2 × 5 = 10 સેમી."
     }
@@ -1960,6 +2004,8 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
   "m_47": [
     {
       "id": "m_47_01",
+      "answerFigureUrl": "/paper-figures/m_ans_47_01.png",
+      "answerFigureMaxHeightPt": 112,
       "text": "પ્રમેય (સમપ્રમાણતાનું મૂળભૂત પ્રમેય / થેલ્સનું પ્રમેય) સાબિત કરો : જો ત્રિકોણની કોઈ એક બાજુને સમાંતર દોરેલી રેખા બાકીની બે બાજુઓને ભિન્ન બિંદુઓમાં છેદે, તો તે બાજુઓ પર કપાતા રેખાખંડો તે બાજુઓનું સમપ્રમાણમાં વિભાજન કરે છે.",
       "yearTag": "March-2024, 2025",
       "answer": "પક્ષ : ∆ABC માં BC ને સમાંતર રેખા l બાજુઓ AB અને AC ને અનુક્રમે D અને E બિંદુમાં છેદે છે.\nસાધ્ય : \\frac{AD}{DB} = \\frac{AE}{EC}\nસાબિતી :\n• BE અને CD જોડો. DM ⊥ AC અને EN ⊥ AB દોરો.\n• ત્રિકોણનું ક્ષેત્રફળ = \\frac{1}{2} × પાયો × વેધ\n• \\frac{ar(ADE)}{ar(BDE)} = \\frac{\\frac{1}{2} × AD × EN}{\\frac{1}{2} × DB × EN} = \\frac{AD}{DB}   ... (1)\n• \\frac{ar(ADE)}{ar(DEC)} = \\frac{\\frac{1}{2} × AE × DM}{\\frac{1}{2} × EC × DM} = \\frac{AE}{EC}   ... (2)\n• ∆BDE અને ∆DEC એક જ પાયા DE પર અને બે સમાંતર રેખાઓ BC ∥ DE વચ્ચે આવેલા છે.\n∴ ar(BDE) = ar(DEC)   ... (3)\n• સમીકરણ (1), (2) અને (3) પરથી :\n\\frac{AD}{DB} = \\frac{AE}{EC} (સાબિત થાય છે)."
@@ -2003,6 +2049,8 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "m_48_03",
+      "answerFigureUrl": "/paper-figures/m_ans_48_03.png",
+      "answerFigureMaxHeightPt": 98,
       "text": "∆ABC ~ ∆PQR છે તથા AB = 2 સેમી, BC = 3 સેમી, PQ = 4 સેમી, PR = 8 સેમી અને ∠C = 70° હોય તો નીચેના પ્રશ્નોના જવાબ આપો :",
       "answer": "ઉકેલ :\n∆ABC ~ ∆PQR હોવાથી અનુરૂપ બાજુઓ સમપ્રમાણમાં છે :\n\\frac{AB}{PQ} = \\frac{BC}{QR} = \\frac{AC}{PR} ⇒ \\frac{2}{4} = \\frac{3}{QR} = \\frac{AC}{8}\n(i) \\frac{2}{4} = \\frac{AC}{8} ⇒ AC = \\frac{2 × 8}{4} = 4 સેમી\n(ii) \\frac{2}{4} = \\frac{3}{QR} ⇒ QR = \\frac{3 × 4}{2} = 6 સેમી\n(iii) ∆ABC ની પરિમિતિ = AB + BC + AC = 2 + 3 + 4 = 9 સેમી\n(iv) અનુરૂપ ખૂણા સમાન હોવાથી ∠R = ∠C = 70°.",
       "subItems": [
@@ -2014,6 +2062,8 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "m_48_04",
+      "answerFigureUrl": "/paper-figures/m_ans_48_04.png",
+      "answerFigureMaxHeightPt": 98,
       "text": "બિંદુઓ E અને F એ ∆PQR ની બાજુઓ અનુક્રમે PQ અને PR પર આવેલ છે. નીચેના દરેક વિકલ્પમાં EF ∥ QR છે કે કેમ તે જણાવો :",
       "yearTag": "March– 2025",
       "subItems": [
@@ -2033,6 +2083,8 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "m_48_06",
+      "answerFigureUrl": "/paper-figures/m_ans_48_06.png",
+      "answerFigureMaxHeightPt": 116,
       "text": "90 સે.મી. ઊંચાઈવાળી એક છોકરી વીજળીના થાંભલાના તળીયેથી 1.2 મી/સે ની ઝડપથી દૂર જઈ રહી છે. જો વીજળીનો ગોળો જમીનના સમતલથી 3.6 મીટર ઊંચે હોય તો ચાર સેકન્ડ પછી તેના પડછાયાની લંબાઈ શોધો",
       "yearTag": "March - 2024",
       "answer": "ઉકેલ :\nવીજળીના થાંભલાની ઊંચાઈ AB = 3.6 મી, છોકરીની ઊંચાઈ CD = 90 સેમી = 0.9 મી.\n4 સેકન્ડમાં છોકરીએ કાપેલું અંતર BD = 1.2 × 4 = 4.8 મી.\nધારો કે પડછાયાની લંબાઈ DE = x મી.\n∆ABE ~ ∆CDE (ખૂખૂ શરત) હોવાથી :\n\\frac{BE}{DE} = \\frac{AB}{CD} ⇒ \\frac{4.8 + x}{x} = \\frac{3.6}{0.9} = 4\n∴ 4.8 + x = 4x ⇒ 3x = 4.8 ⇒ x = 1.6 મી\nઆમ, 4 સેકન્ડ પછી પડછાયાની લંબાઈ 1.6 મી છે."
@@ -2078,6 +2130,8 @@ export const MATHS_BOOK_POOLS: Record<string, PaperQuestionItem[]> = {
     },
     {
       "id": "m_49_08",
+      "answerFigureUrl": "/paper-figures/m_ans_49_08.png",
+      "answerFigureMaxHeightPt": 94,
       "text": "એક કાટકોણ ત્રિકોણનો વેધ તેના પાયા કરતાં 7 સેમી નાનો છે. જો કર્ણની લંબાઈ 13 સેમી હોય, તો બાકીની બે બાજુઓના માપ શોધો.",
       "answer": "ઉકેલ :\nધારો કે કાટકોણ ત્રિકોણનો પાયો = x સેમી અને વેધ = (x − 7) સેમી.\nપાયથાગોરસ પ્રમેય મુજબ : x^{2} + (x − 7)^{2} = (13)^{2}\n∴ x^{2} + x^{2} − 14x + 49 = 169\n∴ 2x^{2} − 14x − 120 = 0 ⇒ x^{2} − 7x − 60 = 0\n∴ (x − 12)(x + 5) = 0 ⇒ x = 12 (ધન લંબાઈ)\n∴ પાયો = 12 સેમી અને વેધ = 12 − 7 = 5 સેમી."
     }

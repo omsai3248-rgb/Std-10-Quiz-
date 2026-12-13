@@ -23,7 +23,7 @@ import {
 } from './paperMathRenderer';
 import { drawAnnotatedIndiaMapOnCanvas } from './indiaMapPlotter';
 
-const INDIA_MAP_BLANK_URL = '/paper-figures/ss_india_map_blank.svg';
+const INDIA_MAP_BLANK_URL = '/paper-figures/ss_india_map_book_blank.png';
 
 // A4 geometry in PostScript points (1pt = 1/72 inch; A4 = 210mm x 297mm)
 const A4_WIDTH_PT = 595.28;
@@ -465,14 +465,15 @@ async function preloadPlanFigures(
   const urls = new Set<string>();
   for (const section of plan.sections) {
     for (const item of section.items) {
-      if (item.question.figureUrl) {
+      // Never load or show India map inside the Question Paper; maps belong exclusively in the Answer Key.
+      if (item.slot.format !== 'map_question' && item.question.figureUrl) {
         urls.add(item.question.figureUrl);
       }
       if (includeAnswers && item.question.answerFigureUrl) {
         urls.add(item.question.answerFigureUrl);
       }
-      if (item.slot.format === 'map_question') {
-        urls.add(item.question.figureUrl || INDIA_MAP_BLANK_URL);
+      if (includeAnswers && item.slot.format === 'map_question') {
+        urls.add(item.question.answerFigureUrl || INDIA_MAP_BLANK_URL);
       }
     }
   }
@@ -775,6 +776,7 @@ class A4CanvasPager {
   pageColTopY: number[] = [];
   pageMaxY: number[] = [];
   pageHasRightCol: boolean[] = [];
+  pageIsFullWidth: boolean[] = [];
   ctx!: CanvasRenderingContext2D;
   col = 0; // 0 = left (or single), 1 = right
   colTopY = MARGIN_TOP;
@@ -825,6 +827,7 @@ class A4CanvasPager {
     this.pageColTopY.push(MARGIN_TOP);
     this.pageMaxY.push(MARGIN_TOP);
     this.pageHasRightCol.push(false);
+    this.pageIsFullWidth.push(false);
     this.ctx = ctx;
     this.col = 0;
     this.colTopY = MARGIN_TOP;
@@ -1069,7 +1072,7 @@ class A4CanvasPager {
     let blockH = promptH;
 
     let figureBox: { img: HTMLImageElement; wPt: number; hPt: number } | null = null;
-    if (question.figureUrl && figureImages) {
+    if (slot.format !== 'map_question' && question.figureUrl && figureImages) {
       const loadedImg = figureImages.get(question.figureUrl);
       if (loadedImg && loadedImg.naturalWidth > 0 && loadedImg.naturalHeight > 0) {
         const maxWPt = Math.min(textW - 6, this.columns === 2 ? 236 : 265);
@@ -1764,7 +1767,7 @@ class A4CanvasPager {
     if (!figureImages) return null;
     const isMap = slot.format === 'map_question';
     const figUrl = isMap
-      ? (question.figureUrl || INDIA_MAP_BLANK_URL)
+      ? (question.answerFigureUrl || INDIA_MAP_BLANK_URL)
       : (question.answerFigureUrl ?? (slot.poolId !== 'eng_58' ? question.figureUrl : undefined));
     if (!figUrl) return null;
 
@@ -2189,6 +2192,140 @@ class A4CanvasPager {
     this.trackY();
   }
 
+  /**
+   * Renders the Social Science India Map Answer Key on its own dedicated single full A4 page
+   * (full width, proper undistorted book proportions, exact symbols/markings, no center divider).
+   */
+  drawFullPageAnswerMap(
+    section: ResolvedRenderSection,
+    slot: PaperSlotSpec,
+    question: PaperQuestionItem,
+    figureImages?: Map<string, HTMLImageElement>
+  ): void {
+    this.newPage();
+    const pageIdx = this.pages.length - 1;
+    this.pageIsFullWidth[pageIdx] = true;
+
+    const ctx = this.ctx;
+    const bannerTop = MARGIN_TOP;
+    const bannerH = 26;
+
+    // 1) Full-width Emerald Header Banner
+    ctx.fillStyle = '#ECFDF5';
+    ctx.fillRect(this.pt(MARGIN_X), this.pt(bannerTop), this.pt(FULL_CONTENT_W), this.pt(bannerH));
+    ctx.strokeStyle = '#047857';
+    ctx.lineWidth = this.pt(1.0);
+    ctx.strokeRect(this.pt(MARGIN_X), this.pt(bannerTop), this.pt(FULL_CONTENT_W), this.pt(bannerH));
+
+    const qNumLabel = slot.questionNumbers.length > 0 ? `પ્રશ્ન ${slot.questionNumbers[0]}` : slot.label;
+    const yearSuffix = question.yearTag && question.yearTag !== 'Quick Book' ? ` (${question.yearTag})` : '';
+    const titleText = `${section.title} • ${qNumLabel} — ભારતનો નકશો (ઉત્તરવહી)${yearSuffix}`;
+    this.drawPlainTextLine(titleText, A4_WIDTH_PT / 2, bannerTop + 5.5, 11.8, 700, '#065F46', 'center');
+    this.drawPlainTextLine(`[${slot.marks} ગુણ]`, MARGIN_X + FULL_CONTENT_W - 8, bannerTop + 6.5, 10.2, 700, '#065F46', 'right');
+
+    // 2) Pre-measure compact 4-point text key strip at bottom of the dedicated page
+    const answerLinesRaw = (question.answer ?? '')
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    const keyPt = 9.6;
+    const keyLineH = 12.8;
+    const keyColW = (FULL_CONTENT_W - 22) / 2;
+    const keyPairs: Array<{ left: MeasuredRichLine[]; right: MeasuredRichLine[]; rowH: number }> = [];
+    for (let i = 0; i < answerLinesRaw.length; i += 2) {
+      const lLines = wrapRichParagraph(ctx, this.scale, answerLinesRaw[i], keyColW, keyColW, keyPt, keyLineH, 500);
+      const rLines = answerLinesRaw[i + 1]
+        ? wrapRichParagraph(ctx, this.scale, answerLinesRaw[i + 1], keyColW, keyColW, keyPt, keyLineH, 500)
+        : [];
+      const lH = lLines.reduce((s, l) => s + l.heightPt, 0);
+      const rH = rLines.reduce((s, l) => s + l.heightPt, 0);
+      keyPairs.push({ left: lLines, right: rLines, rowH: Math.max(lH, rH) + 2 });
+    }
+    const keyBoxH =
+      keyPairs.length > 0
+        ? 8 + keyPairs.reduce((acc, p) => acc + p.rowH, 0) + 5
+        : 0;
+    const keyBoxY = keyBoxH > 0 ? MAX_CONTENT_Y - keyBoxH - 4 : MAX_CONTENT_Y;
+
+    // 3) Draw the full-page India Map centered with exact natural book proportions
+    const mapAreaTop = bannerTop + bannerH + 8;
+    const mapAreaBottom = keyBoxY - 8;
+    const availW = FULL_CONTENT_W - 8;
+    const availH = Math.max(240, mapAreaBottom - mapAreaTop);
+
+    const hasPrecomposedBookMap = Boolean(
+      question.answerFigureUrl && figureImages?.get(question.answerFigureUrl)
+    );
+    const mapImg = hasPrecomposedBookMap
+      ? figureImages!.get(question.answerFigureUrl!)!
+      : figureImages?.get(INDIA_MAP_BLANK_URL);
+
+    if (mapImg && mapImg.naturalWidth > 0 && mapImg.naturalHeight > 0) {
+      const ratio = Math.min(availW / mapImg.naturalWidth, availH / mapImg.naturalHeight);
+      const drawW = mapImg.naturalWidth * ratio;
+      const drawH = mapImg.naturalHeight * ratio;
+      const drawX = MARGIN_X + (FULL_CONTENT_W - drawW) / 2;
+      const drawY = mapAreaTop + Math.max(0, (availH - drawH) / 2);
+
+      ctx.save();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(this.pt(drawX - 2), this.pt(drawY - 2), this.pt(drawW + 4), this.pt(drawH + 4));
+      if (hasPrecomposedBookMap) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(mapImg, this.pt(drawX), this.pt(drawY), this.pt(drawW), this.pt(drawH));
+      } else {
+        drawAnnotatedIndiaMapOnCanvas(
+          ctx,
+          mapImg,
+          drawX,
+          drawY,
+          drawW,
+          drawH,
+          this.scale,
+          question.subItems,
+          question.answer
+        );
+      }
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = this.pt(0.75);
+      ctx.strokeRect(this.pt(drawX - 2), this.pt(drawY - 2), this.pt(drawW + 4), this.pt(drawH + 4));
+      ctx.restore();
+    }
+
+    // 4) Draw crisp 2-column summary answer strip at bottom above footer
+    if (keyBoxH > 0) {
+      ctx.save();
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillRect(this.pt(MARGIN_X), this.pt(keyBoxY), this.pt(FULL_CONTENT_W), this.pt(keyBoxH));
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = this.pt(0.65);
+      ctx.strokeRect(this.pt(MARGIN_X), this.pt(keyBoxY), this.pt(FULL_CONTENT_W), this.pt(keyBoxH));
+      ctx.restore();
+
+      let ky = keyBoxY + 6;
+      const leftX = MARGIN_X + 7;
+      const rightX = MARGIN_X + 7 + keyColW + 8;
+      for (const pair of keyPairs) {
+        let ly = ky;
+        for (const ln of pair.left) {
+          drawMeasuredRichLine(ctx, this.scale, ln, leftX, ly, keyPt, 500, '#0F172A');
+          ly += ln.heightPt;
+        }
+        let ry = ky;
+        for (const ln of pair.right) {
+          drawMeasuredRichLine(ctx, this.scale, ln, rightX, ry, keyPt, 500, '#0F172A');
+          ry += ln.heightPt;
+        }
+        ky += pair.rowH;
+      }
+    }
+
+    this.y = MAX_CONTENT_Y;
+    this.trackY();
+  }
+
   stampFootersAndDividers(): void {
     this.trackY();
     const centerX = MARGIN_X + this.colW + COL_GAP / 2;
@@ -2197,8 +2334,8 @@ class A4CanvasPager {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Draw crisp center vertical column divider rule on every 2-column page down to content bottom
-      if (this.columns === 2) {
+      // Draw crisp center vertical column divider rule on every 2-column page (skip full-width map pages)
+      if (this.columns === 2 && !this.pageIsFullWidth[idx]) {
         const divTop = this.pageColTopY[idx] ?? MARGIN_TOP;
         const divBottom = this.pageHasRightCol[idx]
           ? MAX_CONTENT_Y
@@ -2300,15 +2437,41 @@ async function renderPaperToCanvases(
   }
 
   if (includeAnswers && plan.sections.length > 0) {
-    pager.drawAnswerKeyHeader(blueprint, metadata, plan.totalMarks);
+    const hasAnyNonMapAnswer = plan.sections.some((sec) =>
+      sec.items.some((it) => it.slot.format !== 'map_question')
+    );
+    if (hasAnyNonMapAnswer) {
+      pager.drawAnswerKeyHeader(blueprint, metadata, plan.totalMarks);
+    }
+    let prevWasFullPageMap = false;
+
     for (const section of plan.sections) {
-      const firstAnsItem = section.items[0];
-      const firstAnsKeepH = firstAnsItem
-        ? pager.measureAnswerItemKeepHeight(firstAnsItem.slot, firstAnsItem.question, figureImages)
-        : 28;
-      pager.drawAnswerKeySectionBanner(section, isEnglish, firstAnsKeepH);
+      const nonMapItems = section.items.filter((it) => it.slot.format !== 'map_question');
+      if (nonMapItems.length > 0) {
+        if (prevWasFullPageMap) {
+          pager.newPage();
+          prevWasFullPageMap = false;
+        }
+        const firstAnsItem = nonMapItems[0];
+        const firstAnsKeepH = pager.measureAnswerItemKeepHeight(
+          firstAnsItem.slot,
+          firstAnsItem.question,
+          figureImages
+        );
+        pager.drawAnswerKeySectionBanner(section, isEnglish, firstAnsKeepH);
+      }
+
       for (const item of section.items) {
-        pager.drawAnswerItem(item.slot, item.question, figureImages);
+        if (item.slot.format === 'map_question') {
+          pager.drawFullPageAnswerMap(section, item.slot, item.question, figureImages);
+          prevWasFullPageMap = true;
+        } else {
+          if (prevWasFullPageMap) {
+            pager.newPage();
+            prevWasFullPageMap = false;
+          }
+          pager.drawAnswerItem(item.slot, item.question, figureImages);
+        }
       }
     }
   }
