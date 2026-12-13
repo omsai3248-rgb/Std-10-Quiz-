@@ -298,18 +298,23 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
                   </div>
 
                   {order.totalCombos > 0 && (
-                    <p className="text-[11px] font-bold text-[#1E3A8A] dark:text-[#93C5FD] flex items-center gap-1.5">
-                      <Package className="h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        કુલ કોમ્બો: {order.totalCombos}
-                        {order.autoComboCount > 0
-                          ? ` (${order.autoComboCount} ઓટો કોમ્બો: ગણિત+વિજ્ઞાન+સા.વિ.)`
-                          : ''}
-                        {order.remainingMaths > 0 ? ` • +${order.remainingMaths} ગણિત` : ''}
-                        {order.remainingScience > 0 ? ` • +${order.remainingScience} વિજ્ઞાન` : ''}
-                        {order.remainingSs > 0 ? ` • +${order.remainingSs} સા.વિ.` : ''}
-                      </span>
-                    </p>
+                    <div className="space-y-0.5">
+                      <p className="text-[11px] font-bold text-[#1E3A8A] dark:text-[#93C5FD] flex items-center gap-1.5">
+                        <Package className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          કુલ કોમ્બો: {order.totalCombos}
+                          {order.autoComboCount > 0
+                            ? ` (${order.autoComboCount} ઓટો કોમ્બો: ગણિત+વિજ્ઞાન+સા.વિ.)`
+                            : ''}
+                          {order.remainingMaths > 0 ? ` • +${order.remainingMaths} ગણિત` : ''}
+                          {order.remainingScience > 0 ? ` • +${order.remainingScience} વિજ્ઞાન` : ''}
+                          {order.remainingSs > 0 ? ` • +${order.remainingSs} સા.વિ.` : ''}
+                        </span>
+                      </p>
+                      <p className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
+                        🎁 ફ્રી કુરિયર + {order.totalCombos} ફ્રી ગુજ. વ્યાકરણ બુકલેટ + ફ્રી એપ એક્સેસ
+                      </p>
+                    </div>
                   )}
                 </div>
 

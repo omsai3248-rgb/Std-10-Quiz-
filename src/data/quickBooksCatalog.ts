@@ -10,6 +10,7 @@ export interface QuickDemoBookInfo {
   coverUrl: string;
   pdfUrl: string;
   fileName: string;
+  priceInr: number;
   accentHex: string;
   accentBgClass: string;
 }
@@ -17,9 +18,20 @@ export interface QuickDemoBookInfo {
 export const QUICK_BOOKS_WHATSAPP_NUMBER = '919099592283';
 
 export const QUICK_BOOK_PRICES = {
-  singleBook: 120,
-  vyakaranBooklet: 60,
-  comboPack: 320,
+  maths: 130,
+  science: 120,
+  social_science: 100,
+  vyakaranBooklet: 30,
+  comboPack: 350,
+} as const;
+
+export const QUICK_GUJARATI_GRAMMAR_BOOKLET = {
+  id: 'gujarati_grammar',
+  titleGu: 'ગુજરાતી વ્યાકરણ બુકલેટ (Quick Gujarati Grammar)',
+  subtitleGu: 'ધોરણ 10 • 600+ હેતુલક્ષી પ્રશ્નો (કોમ્બો સાથે ફ્રી મળે છે)',
+  coverUrl: '/quick-books/cover_gujarati_grammar.jpg',
+  priceInr: QUICK_BOOK_PRICES.vyakaranBooklet,
+  accentHex: '#111827',
 } as const;
 
 export const QUICK_BOOKS_CATALOG: QuickDemoBookInfo[] = [
@@ -30,37 +42,55 @@ export const QUICK_BOOKS_CATALOG: QuickDemoBookInfo[] = [
     subtitleGu: 'ધોરણ 10 • બોર્ડ બ્લુપ્રિન્ટ મુજબ 400+ હેતુલક્ષી પ્રશ્નો',
     subtitleEn: 'Std 10 • 400+ Blueprint Objective Questions & Solutions',
     badgeText: 'Quick Maths 2027',
-    coverUrl: '/quick-books/cover_maths.png',
+    coverUrl: '/quick-books/cover_maths.jpg',
     pdfUrl: '/quick-books/quick_maths_demo.pdf',
     fileName: 'Quick_Maths_Demo_Book.pdf',
-    accentHex: '#15803D',
-    accentBgClass: 'from-emerald-900 to-teal-950',
+    priceInr: QUICK_BOOK_PRICES.maths,
+    accentHex: '#0F766E',
+    accentBgClass: 'from-slate-900 to-teal-950',
   },
   {
     id: 'science',
     titleGu: 'Quick Science (વિજ્ઞાન)',
     titleEn: 'Quick Science',
-    subtitleGu: 'ધોરણ 10 • આકૃતિ સહિત 400+ સચોટ પ્રશ્નો અને જવાબો',
-    subtitleEn: 'Std 10 • 400+ Illustrated Questions & Board Solutions',
+    subtitleGu: 'ધોરણ 10 • બોર્ડ બ્લુપ્રિન્ટ મુજબ 600+ હેતુલક્ષી પ્રશ્નો',
+    subtitleEn: 'Std 10 • 600+ Illustrated Questions & Board Solutions',
     badgeText: 'Quick Science 2027',
-    coverUrl: '/quick-books/cover_science.png',
+    coverUrl: '/quick-books/cover_science.jpg',
     pdfUrl: '/quick-books/quick_science_demo.pdf',
     fileName: 'Quick_Science_Demo_Book.pdf',
-    accentHex: '#1D4ED8',
-    accentBgClass: 'from-blue-900 to-slate-950',
+    priceInr: QUICK_BOOK_PRICES.science,
+    accentHex: '#0F294A',
+    accentBgClass: 'from-blue-950 to-slate-950',
   },
   {
     id: 'social_science',
     titleGu: 'Quick Social Science (સામાજિક વિજ્ઞાન)',
     titleEn: 'Quick Social Science',
-    subtitleGu: 'ધોરણ 10 • નકશા, તારીખો અને 400+ હેતુલક્ષી પ્રશ્નો',
+    subtitleGu: 'ધોરણ 10 • નકશા અને 400+ હેતુલક્ષી પ્રશ્નો',
     subtitleEn: 'Std 10 • Maps, Timelines & 400+ Blueprint Objective Q&A',
     badgeText: 'Quick SS 2027',
-    coverUrl: '/quick-books/cover_social_science.png',
+    coverUrl: '/quick-books/cover_social_science.jpg',
     pdfUrl: '/quick-books/quick_social_science_demo.pdf',
     fileName: 'Quick_Social_Science_Demo_Book.pdf',
-    accentHex: '#B45309',
-    accentBgClass: 'from-amber-900 to-stone-950',
+    priceInr: QUICK_BOOK_PRICES.social_science,
+    accentHex: '#78350F',
+    accentBgClass: 'from-amber-950 to-stone-950',
+  },
+];
+
+export const QUICK_BOOK_ALL_COVERS = [
+  ...QUICK_BOOKS_CATALOG.map((book) => ({
+    id: book.id,
+    titleGu: book.titleGu,
+    coverUrl: book.coverUrl,
+    accentHex: book.accentHex,
+  })),
+  {
+    id: QUICK_GUJARATI_GRAMMAR_BOOKLET.id,
+    titleGu: QUICK_GUJARATI_GRAMMAR_BOOKLET.titleGu,
+    coverUrl: QUICK_GUJARATI_GRAMMAR_BOOKLET.coverUrl,
+    accentHex: QUICK_GUJARATI_GRAMMAR_BOOKLET.accentHex,
   },
 ];
 
@@ -83,7 +113,10 @@ export interface QuickBookOrderCalculation extends QuickBookQuantities {
   singlesSubtotal: number;
   vyakaranSubtotal: number;
   totalAmount: number;
-  autoComboSavings: number;
+  freeGujaratiBookletCount: number;
+  freeCourier: boolean;
+  freeAppAccess: boolean;
+  comboPerksValueSavings: number;
 }
 
 function clampQty(value: number): number {
@@ -92,8 +125,9 @@ function clampQty(value: number): number {
 }
 
 /**
- * Automatically groups Maths + Science + SS sets into Combos (1 + 1 + 1 = 1 Combo)
- * alongside any explicitly added Combo packs, plus Gujarati Vyakaran Booklet.
+ * Automatically groups Maths + Science + SS sets into Combos (1 + 1 + 1 = 1 Combo @ ₹350)
+ * alongside any explicitly added Combo packs, plus Gujarati Vyakaran Booklet (₹30).
+ * Every Combo includes Free Courier + Free Gujarati Vyakaran Booklet + Free App Access.
  */
 export function calculateCustomerBookOrder(
   raw: QuickBookQuantities
@@ -112,14 +146,18 @@ export function calculateCustomerBookOrder(
 
   const comboSubtotal = totalCombos * QUICK_BOOK_PRICES.comboPack;
   const singlesSubtotal =
-    (remainingMaths + remainingScience + remainingSs) * QUICK_BOOK_PRICES.singleBook;
+    remainingMaths * QUICK_BOOK_PRICES.maths +
+    remainingScience * QUICK_BOOK_PRICES.science +
+    remainingSs * QUICK_BOOK_PRICES.social_science;
   const vyakaranSubtotal = gujaratiVyakaranQty * QUICK_BOOK_PRICES.vyakaranBooklet;
   const totalAmount = comboSubtotal + singlesSubtotal + vyakaranSubtotal;
 
   const totalBookUnits =
     mathsQty + scienceQty + ssQty + gujaratiVyakaranQty + comboQty * 3;
-  const autoComboSavings =
-    autoComboCount * (QUICK_BOOK_PRICES.singleBook * 3 - QUICK_BOOK_PRICES.comboPack);
+  const freeGujaratiBookletCount = totalCombos;
+  const freeCourier = totalCombos > 0;
+  const freeAppAccess = totalCombos > 0;
+  const comboPerksValueSavings = totalCombos * QUICK_BOOK_PRICES.vyakaranBooklet;
 
   return {
     mathsQty,
@@ -137,7 +175,10 @@ export function calculateCustomerBookOrder(
     singlesSubtotal,
     vyakaranSubtotal,
     totalAmount,
-    autoComboSavings,
+    freeGujaratiBookletCount,
+    freeCourier,
+    freeAppAccess,
+    comboPerksValueSavings,
   };
 }
 
@@ -159,11 +200,11 @@ export function buildCustomerOrderWhatsAppHref(params: {
     calc.scienceQty > 0 ? `• વિજ્ઞાન (Science): ${calc.scienceQty}` : '',
     calc.ssQty > 0 ? `• સામાજિક વિજ્ઞાન (SS): ${calc.ssQty}` : '',
     calc.gujaratiVyakaranQty > 0
-      ? `• ગુજરાતી વ્યાકરણ બુકલેટ: ${calc.gujaratiVyakaranQty} (₹${calc.vyakaranSubtotal})`
+      ? `• ગુજરાતી વ્યાકરણ બુકલેટ (અલગ): ${calc.gujaratiVyakaranQty} × ₹${QUICK_BOOK_PRICES.vyakaranBooklet} = ₹${calc.vyakaranSubtotal}`
       : '',
     calc.comboQty > 0 ? `• ડાયરેક્ટ કોમ્બો (Direct Combo): ${calc.comboQty}` : '',
     '',
-    '*ઓટો કોમ્બો ગણતરી (Maths + Science + SS = 1 Combo):*',
+    '*ઓટો કોમ્બો અને કિંમત ગણતરી (Maths + Science + SS = 1 Combo):*',
     calc.autoComboCount > 0
       ? `• ઓટો કોમ્બો બન્યા: ${calc.autoComboCount}`
       : '',
@@ -171,14 +212,23 @@ export function buildCustomerOrderWhatsAppHref(params: {
       ? `• કુલ કોમ્બો (Maths+Sci+SS): ${calc.totalCombos} × ₹${QUICK_BOOK_PRICES.comboPack} = ₹${calc.comboSubtotal}`
       : '',
     calc.remainingMaths > 0
-      ? `• વધારાની ગણિત બુક: ${calc.remainingMaths} × ₹${QUICK_BOOK_PRICES.singleBook} = ₹${calc.remainingMaths * QUICK_BOOK_PRICES.singleBook}`
+      ? `• ગણિત બુક: ${calc.remainingMaths} × ₹${QUICK_BOOK_PRICES.maths} = ₹${calc.remainingMaths * QUICK_BOOK_PRICES.maths}`
       : '',
     calc.remainingScience > 0
-      ? `• વધારાની વિજ્ઞાન બુક: ${calc.remainingScience} × ₹${QUICK_BOOK_PRICES.singleBook} = ₹${calc.remainingScience * QUICK_BOOK_PRICES.singleBook}`
+      ? `• વિજ્ઞાન બુક: ${calc.remainingScience} × ₹${QUICK_BOOK_PRICES.science} = ₹${calc.remainingScience * QUICK_BOOK_PRICES.science}`
       : '',
     calc.remainingSs > 0
-      ? `• વધારાની સા.વિ. બુક: ${calc.remainingSs} × ₹${QUICK_BOOK_PRICES.singleBook} = ₹${calc.remainingSs * QUICK_BOOK_PRICES.singleBook}`
+      ? `• સામાજિક વિજ્ઞાન બુક: ${calc.remainingSs} × ₹${QUICK_BOOK_PRICES.social_science} = ₹${calc.remainingSs * QUICK_BOOK_PRICES.social_science}`
       : '',
+    ...(calc.totalCombos > 0
+      ? [
+          '',
+          '*🎁 કોમ્બો સાથે ફ્રી ઓફર્સ:*',
+          '• ફ્રી કુરિયર ડિલિવરી (FREE Courier)',
+          `• ફ્રી ગુજરાતી વ્યાકરણ બુકલેટ (${calc.freeGujaratiBookletCount} નંગ)`,
+          '• ફ્રી એપ એક્સેસ (FREE App Access)',
+        ]
+      : []),
     `💰 *કુલ રકમ: ₹${calc.totalAmount}*`,
     '',
     '*ગ્રાહકની ડિલિવરી વિગતો:*',

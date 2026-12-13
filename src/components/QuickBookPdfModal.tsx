@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Download,
   Loader2,
+  Maximize2,
+  Minimize2,
   Share2,
   ShoppingBag,
   X,
@@ -33,22 +35,71 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
   onShare,
   onOrderBook,
 }) => {
+  const modalRootRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const renderTaskRef = useRef<pdfjsLib.RenderTask | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const [numPages, setNumPages] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
   const [zoomScale, setZoomScale] = useState(1);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [isBrowserFullscreen, setIsBrowserFullscreen] = useState(false);
+  const [viewportTick, setViewportTick] = useState(0);
   const [isLoadingDoc, setIsLoadingDoc] = useState(false);
   const [isRenderingPage, setIsRenderingPage] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const exitBrowserFullscreenIfActive = useCallback(() => {
+    try {
+      if (typeof document !== 'undefined' && document.fullscreenElement) {
+        void document.exitFullscreen?.();
+      }
+    } catch {
+      // Ignore fullscreen exit errors
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    exitBrowserFullscreenIfActive();
+    onClose();
+  }, [exitBrowserFullscreenIfActive, onClose]);
+
+  const toggleBrowserFullscreen = async () => {
+    try {
+      if (typeof document === 'undefined') return;
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.();
+      } else {
+        await modalRootRef.current?.requestFullscreen?.();
+      }
+    } catch {
+      // Fullscreen API optional (Android WebView already renders edge-to-edge full screen)
+    }
+  };
+
+  useEffect(() => {
+    if (!book) return;
+    const onFsChange = () => {
+      setIsBrowserFullscreen(Boolean(document.fullscreenElement));
+      setViewportTick((n) => n + 1);
+    };
+    const onResize = () => setViewportTick((n) => n + 1);
+    document.addEventListener('fullscreenchange', onFsChange);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [book]);
 
   useEffect(() => {
     if (!book) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        handleClose();
       } else if (e.key === 'ArrowRight') {
         setPageNumber((p) => (numPages > 0 ? Math.min(numPages, p + 1) : p));
       } else if (e.key === 'ArrowLeft') {
@@ -57,7 +108,7 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [book, numPages, onClose]);
+  }, [book, numPages, handleClose]);
 
   useEffect(() => {
     if (!book) {
@@ -74,6 +125,7 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
     setNumPages(0);
     setPageNumber(1);
     setZoomScale(1);
+    setControlsVisible(true);
 
     const loadingTask = pdfjsLib.getDocument({
       url: book.pdfUrl,
@@ -115,6 +167,7 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
   useEffect(() => {
     const doc = pdfDocRef.current;
     const canvas = canvasRef.current;
+    const container = viewportRef.current;
     if (!book || !doc || !canvas || numPages <= 0) return;
 
     let cancelled = false;
@@ -124,11 +177,18 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
       .getPage(pageNumber)
       .then((page) => {
         if (cancelled) return;
-        const containerWidth = canvas.parentElement?.clientWidth || window.innerWidth - 32;
+        const containerWidth = container?.clientWidth || window.innerWidth;
+        const containerHeight = container?.clientHeight || window.innerHeight;
         const baseViewport = page.getViewport({ scale: 1 });
-        const fitScale = Math.max(0.5, Math.min(1.8, (containerWidth - 24) / baseViewport.width));
+        const widthFit = containerWidth / baseViewport.width;
+        const heightFit = containerHeight / baseViewport.height;
+        const isLandscape = containerWidth > containerHeight;
+        const fitScale = Math.max(
+          0.4,
+          isLandscape ? Math.min(widthFit, heightFit) : widthFit
+        );
         const finalScale = fitScale * zoomScale;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
         const viewport = page.getViewport({ scale: finalScale });
         const outputViewport = page.getViewport({ scale: finalScale * dpr });
@@ -160,7 +220,11 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
       })
       .catch((err) => {
         if (cancelled) return;
-        if (err && typeof err === 'object' && (err as { name?: string }).name === 'RenderingCancelledException') {
+        if (
+          err &&
+          typeof err === 'object' &&
+          (err as { name?: string }).name === 'RenderingCancelledException'
+        ) {
           return;
         }
         setIsRenderingPage(false);
@@ -174,28 +238,74 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
         // Ignore
       }
     };
-  }, [book, numPages, pageNumber, zoomScale]);
+  }, [book, numPages, pageNumber, zoomScale, viewportTick]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      touchStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+      };
+    } else {
+      touchStartRef.current = null;
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || e.changedTouches.length !== 1 || zoomScale > 1.05 || numPages <= 1) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) {
+        setPageNumber((p) => Math.min(numPages, p + 1));
+      } else {
+        setPageNumber((p) => Math.max(1, p - 1));
+      }
+    }
+  };
 
   if (!book) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950/90 backdrop-blur-sm"
+      ref={modalRootRef}
+      className="fixed inset-0 z-50 w-screen h-[100dvh] flex flex-col bg-black overflow-hidden select-none"
       role="dialog"
       aria-modal="true"
-      aria-label={`${book.titleGu} Demo PDF`}
+      aria-label={`${book.titleGu} Full Screen Demo Preview`}
       data-testid="quick_book_pdf_modal"
     >
-      {/* Top Bar */}
-      <header className="pt-[env(safe-area-inset-top)] bg-[#0F172A] text-white border-b border-slate-800 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      {/* Floating Full-Screen Top Overlay Bar */}
+      <header
+        className={`fixed top-0 inset-x-0 z-20 pt-[env(safe-area-inset-top)] bg-slate-950/85 backdrop-blur-md text-white border-b border-white/10 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 transition-transform duration-200 ${
+          controlsVisible ? 'translate-y-0' : '-translate-y-full pointer-events-none'
+        }`}
+      >
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm sm:text-base font-extrabold truncate">{book.titleGu}</h3>
+          <h3 className="text-xs sm:text-sm font-extrabold truncate">{book.titleGu}</h3>
           <p className="text-[11px] text-slate-300 truncate">
-            {numPages > 0 ? `ડેમો PDF • પાન ${pageNumber} / ${numPages}` : 'ડેમો PDF લોડ થઈ રહ્યું છે...'}
+            {numPages > 0 ? `ફુલ સ્ક્રીન ડેમો • પાન ${pageNumber} / ${numPages}` : 'ડેમો PDF લોડ થઈ રહ્યું છે...'}
           </p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {typeof document !== 'undefined' && typeof modalRootRef.current?.requestFullscreen === 'function' && (
+            <button
+              type="button"
+              onClick={() => void toggleBrowserFullscreen()}
+              aria-label={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              className="min-h-[42px] min-w-[42px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white hidden sm:flex items-center justify-center cursor-pointer"
+            >
+              {isBrowserFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             disabled={isSharing}
@@ -214,17 +324,20 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
           <button
             type="button"
             data-testid="pdf_modal_order_btn"
-            onClick={() => onOrderBook(book)}
+            onClick={() => {
+              exitBrowserFullscreenIfActive();
+              onOrderBook(book);
+            }}
             className="min-h-[42px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ShoppingBag className="h-4 w-4" />
-            <span>ઓર્ડર</span>
+            <span>ઓર્ડર (₹{book.priceInr})</span>
           </button>
 
           <button
             type="button"
             data-testid="pdf_modal_close_btn"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="બંધ કરો"
             className="min-h-[42px] min-w-[42px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer"
           >
@@ -233,15 +346,24 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
         </div>
       </header>
 
-      {/* Canvas Viewport */}
-      <div className="flex-1 overflow-auto p-3 sm:p-5 flex flex-col items-center justify-start bg-slate-900">
+      {/* Edge-to-Edge Full-Screen Canvas Viewport (Tap page to toggle toolbars) */}
+      <div
+        ref={viewportRef}
+        onClick={() => setControlsVisible((prev) => !prev)}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="flex-1 w-full h-full overflow-auto flex items-center justify-center bg-black"
+      >
         {isLoadingDoc ? (
-          <div className="my-auto flex flex-col items-center gap-3 text-slate-200 py-12">
-            <Loader2 className="h-9 w-9 animate-spin text-amber-400" />
-            <p className="text-sm font-bold">ડેમો બુક PDF ખૂલી રહી છે...</p>
+          <div className="flex flex-col items-center gap-3 text-slate-200 p-6">
+            <Loader2 className="h-10 w-10 animate-spin text-amber-400" />
+            <p className="text-sm font-bold">ડેમો બુક ફુલ સ્ક્રીનમાં ખૂલી રહી છે...</p>
           </div>
         ) : loadError ? (
-          <div className="my-auto max-w-md rounded-2xl bg-slate-800 border border-slate-700 p-5 text-center space-y-3 text-white">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-5 text-center space-y-3 text-white mx-4"
+          >
             <p className="text-sm font-bold text-red-300">{loadError}</p>
             <a
               href={book.pdfUrl}
@@ -253,12 +375,12 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
             </a>
           </div>
         ) : (
-          <div className="relative flex flex-col items-center w-full">
-            <div className="relative rounded-xl overflow-hidden shadow-2xl bg-white">
+          <div className="relative m-auto flex items-center justify-center">
+            <div className="relative bg-white shadow-2xl">
               <canvas ref={canvasRef} className="block" />
               {isRenderingPage && (
-                <div className="absolute inset-0 bg-white/60 flex items-center justify-center">
-                  <Loader2 className="h-7 w-7 animate-spin text-[#1E3A8A]" />
+                <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-amber-400" />
                 </div>
               )}
             </div>
@@ -266,8 +388,19 @@ export const QuickBookPdfModal: React.FC<QuickBookPdfModalProps> = ({
         )}
       </div>
 
-      {/* Bottom Controls Bar */}
-      <footer className="pb-[env(safe-area-inset-bottom)] bg-[#0F172A] text-white border-t border-slate-800 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      {/* Subtle Page Indicator when toolbars are hidden */}
+      {!controlsVisible && numPages > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 rounded-full bg-black/70 text-white px-3 py-1 text-[11px] font-bold pointer-events-none">
+          {pageNumber} / {numPages} • ટચ કરો
+        </div>
+      )}
+
+      {/* Floating Full-Screen Bottom Controls Bar */}
+      <footer
+        className={`fixed bottom-0 inset-x-0 z-20 pb-[env(safe-area-inset-bottom)] bg-slate-950/85 backdrop-blur-md text-white border-t border-white/10 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 transition-transform duration-200 ${
+          controlsVisible ? 'translate-y-0' : 'translate-y-full pointer-events-none'
+        }`}
+      >
         <div className="flex items-center gap-1.5">
           <button
             type="button"

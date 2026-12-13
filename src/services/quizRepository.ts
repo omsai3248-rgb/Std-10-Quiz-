@@ -5242,7 +5242,7 @@ export async function submitCustomerBookOrder(
   }
 
   const summaryParts: string[] = [];
-  if (totalCombos > 0) summaryParts.push(`${totalCombos} કોમ્બો`);
+  if (totalCombos > 0) summaryParts.push(`${totalCombos} કોમ્બો (ફ્રી બુકલેટ+કુરિયર+એપ)`);
   if (remainingMaths > 0) summaryParts.push(`${remainingMaths} ગણિત`);
   if (remainingScience > 0) summaryParts.push(`${remainingScience} વિજ્ઞાન`);
   if (remainingSs > 0) summaryParts.push(`${remainingSs} સા.વિ.`);

@@ -24,7 +24,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
-import { QUICK_BOOKS_CATALOG } from '../data/quickBooksCatalog';
+import {
+  QUICK_BOOK_ALL_COVERS,
+  QUICK_BOOK_PRICES,
+} from '../data/quickBooksCatalog';
 import { std10SubjectMetas } from '../data/curriculum/std10Curriculum';
 import { AppUpdateFooterCard } from '../components/AppUpdateComponents';
 import { ProFolderGraphic } from '../components/ProFolderCard';
@@ -333,8 +336,8 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                     className="group w-full rounded-2xl bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/75 to-[#EFF6FF] dark:from-[#451A03]/60 dark:via-[#1E293B] dark:to-[#172554]/60 border border-amber-300/90 dark:border-amber-700/70 px-3.5 py-2.5 shadow-sm hover:shadow-md active:scale-[0.99] transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex items-center -space-x-3 pr-1 shrink-0">
-                        {QUICK_BOOKS_CATALOG.map((book) => (
+                      <div className="flex items-center -space-x-3.5 pr-1.5 shrink-0">
+                        {QUICK_BOOK_ALL_COVERS.map((book) => (
                           <QuickBookMockup
                             key={book.id}
                             coverUrl={book.coverUrl}
@@ -347,7 +350,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                       <div className="min-w-0 space-y-0.5">
                         <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[#B45309] dark:text-[#FCD34D]">
                           <Sparkles className="h-3 w-3 shrink-0" />
-                          <span>Quick Book Series</span>
+                          <span>કોમ્બો ₹{QUICK_BOOK_PRICES.comboPack} • ફ્રી કુરિયર + ગુજરાતી બુકલેટ + એપ એક્સેસ</span>
                         </div>
                         <p className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-[#F8FAFC] truncate">
                           Quick Book Series ની બુક્સ ઓર્ડર કરો

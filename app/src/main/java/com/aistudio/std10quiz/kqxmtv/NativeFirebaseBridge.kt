@@ -2926,7 +2926,7 @@ class NativeFirebaseBridge(
                     .awaitResult()
 
                 val summaryParts = mutableListOf<String>()
-                if (totalCombos > 0) summaryParts.add("$totalCombos કોમ્બો")
+                if (totalCombos > 0) summaryParts.add("$totalCombos કોમ્બો (ફ્રી બુકલેટ+કુરિયર+એપ)")
                 if (remainingMaths > 0) summaryParts.add("$remainingMaths ગણિત")
                 if (remainingScience > 0) summaryParts.add("$remainingScience વિજ્ઞાન")
                 if (remainingSs > 0) summaryParts.add("$remainingSs સા.વિ.")

@@ -17,6 +17,7 @@ import {
 import {
   QUICK_BOOKS_CATALOG,
   QUICK_BOOK_PRICES,
+  QUICK_GUJARATI_GRAMMAR_BOOKLET,
   buildCustomerOrderWhatsAppHref,
   calculateCustomerBookOrder,
   type QuickBookQuantities,
@@ -251,6 +252,7 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
     title: string;
     subtitle: string;
     priceLabel: string;
+    coverUrls: string[];
     badge?: string;
     accentCls: string;
   }> = [
@@ -258,35 +260,45 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
       key: 'mathsQty',
       title: 'ગણિત (Quick Maths)',
       subtitle: 'ધોરણ 10 • બેઝિક ગણિત બુક',
-      priceLabel: `₹${QUICK_BOOK_PRICES.singleBook}`,
+      priceLabel: `₹${QUICK_BOOK_PRICES.maths}`,
+      coverUrls: ['/quick-books/cover_maths.jpg'],
       accentCls: 'border-emerald-200 dark:border-emerald-900/60',
     },
     {
       key: 'scienceQty',
       title: 'વિજ્ઞાન (Quick Science)',
-      subtitle: 'ધોરણ 10 • આકૃતિ અને સચોટ ઉત્તરો',
-      priceLabel: `₹${QUICK_BOOK_PRICES.singleBook}`,
+      subtitle: 'ધોરણ 10 • આકૃતિ અને 600+ પ્રશ્નો',
+      priceLabel: `₹${QUICK_BOOK_PRICES.science}`,
+      coverUrls: ['/quick-books/cover_science.jpg'],
       accentCls: 'border-blue-200 dark:border-blue-900/60',
     },
     {
       key: 'ssQty',
       title: 'સામાજિક વિજ્ઞાન (Quick SS)',
-      subtitle: 'ધોરણ 10 • નકશા અને હેતુલક્ષી પ્રશ્નો',
-      priceLabel: `₹${QUICK_BOOK_PRICES.singleBook}`,
+      subtitle: 'ધોરણ 10 • નકશા અને 400+ પ્રશ્નો',
+      priceLabel: `₹${QUICK_BOOK_PRICES.social_science}`,
+      coverUrls: ['/quick-books/cover_social_science.jpg'],
       accentCls: 'border-amber-200 dark:border-amber-900/60',
     },
     {
       key: 'gujaratiVyakaranQty',
       title: 'ગુજરાતી વ્યાકરણ બુકલેટ (Booklet)',
-      subtitle: 'ધોરણ 10 • સંપૂર્ણ વ્યાકરણ રિવિઝન બુકલેટ',
+      subtitle: 'કોમ્બો સાથે ફ્રી મળે છે • અલગથી કિંમત ₹30',
       priceLabel: `₹${QUICK_BOOK_PRICES.vyakaranBooklet}`,
+      coverUrls: [QUICK_GUJARATI_GRAMMAR_BOOKLET.coverUrl],
       accentCls: 'border-rose-200 dark:border-rose-900/60',
     },
     {
       key: 'comboQty',
       title: 'કોમ્બો સેટ (Maths + Science + SS Combo)',
-      subtitle: 'ત્રણેય વિષયો (ગણિત + વિજ્ઞાન + સા.વિ.) નો કોમ્બો સેટ',
+      subtitle: 'ફ્રી કુરિયર + ફ્રી ગુજરાતી બુકલેટ + ફ્રી એપ એક્સેસ',
       priceLabel: `₹${QUICK_BOOK_PRICES.comboPack}`,
+      coverUrls: [
+        '/quick-books/cover_maths.jpg',
+        '/quick-books/cover_science.jpg',
+        '/quick-books/cover_social_science.jpg',
+        QUICK_GUJARATI_GRAMMAR_BOOKLET.coverUrl,
+      ],
       badge: 'બેસ્ટ ઓફર',
       accentCls: 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-indigo-950/20',
     },
@@ -365,7 +377,7 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                   ત્રણેય બુક્સની ફ્રી ડેમો PDF જુઓ અને શેર કરો
                 </h2>
                 <p className="text-xs sm:text-sm text-blue-100">
-                  દરેક બુકની નીચે Preview, Share અને Order નો વિકલ્પ આપેલ છે. ગણિત + વિજ્ઞાન + સા.વિ. = ઓટો કોમ્બો (₹{QUICK_BOOK_PRICES.comboPack})
+                  દરેક બુકની નીચે Preview (ફુલ સ્ક્રીન), Share અને Order વિકલ્પ છે. કોમ્બો માત્ર ₹{QUICK_BOOK_PRICES.comboPack} માં — <strong>ફ્રી કુરિયર + ગુજરાતી બુકલેટ ફ્રી + એપ એક્સેસ ફ્રી!</strong>
                 </p>
               </div>
               <button
@@ -410,7 +422,7 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                           {book.subtitleGu}
                         </p>
                         <p className="text-xs font-extrabold text-[#047857] dark:text-[#6EE7B7] pt-0.5">
-                          બુક કિંમત: ₹{QUICK_BOOK_PRICES.singleBook} • ડેમો PDF ફ્રી
+                          બુક કિંમત: ₹{book.priceInr} • ડેમો PDF ફ્રી
                         </p>
                       </div>
                     </div>
@@ -515,18 +527,30 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                           key={row.key}
                           className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${row.accentCls}`}
                         >
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="text-sm font-extrabold">{row.title}</p>
-                              {row.badge && (
-                                <span className="rounded-full bg-indigo-600 text-white px-2 py-0.5 text-[10px] font-extrabold">
-                                  {row.badge}
-                                </span>
-                              )}
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="flex items-center -space-x-5 shrink-0">
+                              {row.coverUrls.map((url, idx) => (
+                                <img
+                                  key={`${row.key}_cov_${idx}`}
+                                  src={url}
+                                  alt={row.title}
+                                  className="w-10 h-14 rounded object-cover border border-slate-300 dark:border-slate-600 shadow-sm bg-white"
+                                />
+                              ))}
                             </div>
-                            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                              {row.subtitle} • <strong className="text-[#0F172A] dark:text-white">{row.priceLabel}</strong>
-                            </p>
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-sm font-extrabold">{row.title}</p>
+                                {row.badge && (
+                                  <span className="rounded-full bg-indigo-600 text-white px-2 py-0.5 text-[10px] font-extrabold">
+                                    {row.badge}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                                {row.subtitle} • <strong className="text-[#0F172A] dark:text-white">{row.priceLabel}</strong>
+                              </p>
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -580,38 +604,46 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
 
                   {calc.totalBookUnits === 0 ? (
                     <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                      જ્યારે તમે ગણિત, વિજ્ઞાન અને સા.વિ. ત્રણેય બુક લેશો ત્યારે તે આપમેળે 1 કોમ્બો (₹{QUICK_BOOK_PRICES.comboPack}) તરીકે ગણાઈ જશે.
+                      જ્યારે તમે ગણિત (₹130), વિજ્ઞાન (₹120) અને સા.વિ. (₹100) ત્રણેય બુક લેશો ત્યારે તે આપમેળે 1 કોમ્બો (₹{QUICK_BOOK_PRICES.comboPack}) બની જશે — જેમાં ફ્રી કુરિયર + ગુજરાતી બુકલેટ ફ્રી + એપ એક્સેસ ફ્રી મળશે!
                     </p>
                   ) : (
                     <div className="text-xs space-y-1 text-[#334155] dark:text-[#CBD5E1]">
                       {calc.autoComboCount > 0 && (
                         <p className="font-bold text-[#047857] dark:text-[#6EE7B7]">
-                          ✓ {calc.autoComboCount} ઓટો કોમ્બો બન્યા (તમારી ₹{calc.autoComboSavings} ની બચત!)
+                          ✓ {calc.autoComboCount} ઓટો કોમ્બો બન્યા (ગણિત + વિજ્ઞાન + સા.વિ.)
                         </p>
                       )}
                       {calc.totalCombos > 0 && (
-                        <p>
-                          • કુલ કોમ્બો સેટ: {calc.totalCombos} × ₹{QUICK_BOOK_PRICES.comboPack} = ₹{calc.comboSubtotal}
-                        </p>
+                        <>
+                          <p>
+                            • કુલ કોમ્બો સેટ: {calc.totalCombos} × ₹{QUICK_BOOK_PRICES.comboPack} = ₹{calc.comboSubtotal}
+                          </p>
+                          <div className="mt-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7] space-y-0.5">
+                            <p>🎁 કોમ્બો સાથે ફ્રી લાભ સામેલ:</p>
+                            <p>• ફ્રી કુરિયર ડિલિવરી (FREE Courier)</p>
+                            <p>• ફ્રી ગુજરાતી વ્યાકરણ બુકલેટ ({calc.freeGujaratiBookletCount} નંગ • ₹{calc.comboPerksValueSavings} ની બચત)</p>
+                            <p>• ફ્રી એપ એક્સેસ (FREE App Access)</p>
+                          </div>
+                        </>
                       )}
                       {calc.remainingMaths > 0 && (
                         <p>
-                          • ગણિત (વધારાની બુક): {calc.remainingMaths} × ₹{QUICK_BOOK_PRICES.singleBook} = ₹{calc.remainingMaths * QUICK_BOOK_PRICES.singleBook}
+                          • ગણિત બુક: {calc.remainingMaths} × ₹{QUICK_BOOK_PRICES.maths} = ₹{calc.remainingMaths * QUICK_BOOK_PRICES.maths}
                         </p>
                       )}
                       {calc.remainingScience > 0 && (
                         <p>
-                          • વિજ્ઞાન (વધારાની બુક): {calc.remainingScience} × ₹{QUICK_BOOK_PRICES.singleBook} = ₹{calc.remainingScience * QUICK_BOOK_PRICES.singleBook}
+                          • વિજ્ઞાન બુક: {calc.remainingScience} × ₹{QUICK_BOOK_PRICES.science} = ₹{calc.remainingScience * QUICK_BOOK_PRICES.science}
                         </p>
                       )}
                       {calc.remainingSs > 0 && (
                         <p>
-                          • સા.વિ. (વધારાની બુક): {calc.remainingSs} × ₹{QUICK_BOOK_PRICES.singleBook} = ₹{calc.remainingSs * QUICK_BOOK_PRICES.singleBook}
+                          • સા.વિ. બુક: {calc.remainingSs} × ₹{QUICK_BOOK_PRICES.social_science} = ₹{calc.remainingSs * QUICK_BOOK_PRICES.social_science}
                         </p>
                       )}
                       {calc.gujaratiVyakaranQty > 0 && (
                         <p>
-                          • ગુજરાતી વ્યાકરણ બુકલેટ: {calc.gujaratiVyakaranQty} × ₹{QUICK_BOOK_PRICES.vyakaranBooklet} = ₹{calc.vyakaranSubtotal}
+                          • ગુજરાતી વ્યાકરણ બુકલેટ (અલગ): {calc.gujaratiVyakaranQty} × ₹{QUICK_BOOK_PRICES.vyakaranBooklet} = ₹{calc.vyakaranSubtotal}
                         </p>
                       )}
                     </div>
@@ -650,27 +682,34 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                 </div>
 
                 {/* Compact Order Summary Strip */}
-                <div className="rounded-2xl bg-[#EFF4FA] dark:bg-[#0F172A] p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <p className="font-extrabold">
-                      કુલ {calc.totalBookUnits} બુક્સ
-                      {calc.totalCombos > 0 ? ` (${calc.totalCombos} કોમ્બો)` : ''}
-                    </p>
-                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                      {[
-                        calc.mathsQty > 0 ? `ગણિત: ${calc.mathsQty}` : '',
-                        calc.scienceQty > 0 ? `વિજ્ઞાન: ${calc.scienceQty}` : '',
-                        calc.ssQty > 0 ? `સા.વિ.: ${calc.ssQty}` : '',
-                        calc.gujaratiVyakaranQty > 0 ? `વ્યાકરણ બુકલેટ: ${calc.gujaratiVyakaranQty}` : '',
-                        calc.comboQty > 0 ? `કોમ્બો: ${calc.comboQty}` : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' • ')}
-                    </p>
+                <div className="rounded-2xl bg-[#EFF4FA] dark:bg-[#0F172A] p-3 text-xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="font-extrabold">
+                        કુલ {calc.totalBookUnits} બુક્સ
+                        {calc.totalCombos > 0 ? ` (${calc.totalCombos} કોમ્બો)` : ''}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                        {[
+                          calc.mathsQty > 0 ? `ગણિત: ${calc.mathsQty}` : '',
+                          calc.scienceQty > 0 ? `વિજ્ઞાન: ${calc.scienceQty}` : '',
+                          calc.ssQty > 0 ? `સા.વિ.: ${calc.ssQty}` : '',
+                          calc.gujaratiVyakaranQty > 0 ? `વ્યાકરણ બુકલેટ: ${calc.gujaratiVyakaranQty}` : '',
+                          calc.comboQty > 0 ? `કોમ્બો: ${calc.comboQty}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </p>
+                    </div>
+                    <span className="text-base font-extrabold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
+                      ₹{calc.totalAmount}
+                    </span>
                   </div>
-                  <span className="text-base font-extrabold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
-                    ₹{calc.totalAmount}
-                  </span>
+                  {calc.totalCombos > 0 && (
+                    <p className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
+                      🎁 ફ્રી કુરિયર + {calc.freeGujaratiBookletCount} ફ્રી ગુજરાતી બુકલેટ + ફ્રી એપ એક્સેસ સામેલ
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-3">
