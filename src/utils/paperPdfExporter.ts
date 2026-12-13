@@ -2037,9 +2037,6 @@ class A4CanvasPager {
 
     // ALWAYS draw the solution diagram FIRST (clean borderless book figure, guaranteed never clipped by page bottom)
     if (answerFigureBox) {
-      if (this.y + answerFigureBox.hPt + 7 > MAX_CONTENT_Y && this.y > this.colTopY + 4) {
-        this.nextColumnOrPage();
-      }
       const maxAvailFigH = Math.max(40, MAX_CONTENT_Y - this.y - 8);
       let drawFigW = answerFigureBox.wPt;
       let drawFigH = answerFigureBox.hPt;
