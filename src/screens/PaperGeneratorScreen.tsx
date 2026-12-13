@@ -2077,12 +2077,12 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                         )}
                       </p>
                       {pickedQuestion.figureUrl && (
-                        <div className="rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-2 inline-flex items-center justify-center max-w-full">
+                        <div className="rounded-xl bg-white p-1.5 inline-flex items-center justify-center max-w-full">
                           <img
                             src={pickedQuestion.figureUrl}
                             alt={pickedQuestion.figureAlt || 'પ્રશ્નની આકૃતિ'}
                             loading="lazy"
-                            className="max-h-40 sm:max-h-48 w-auto max-w-full object-contain rounded"
+                            className="w-auto h-auto max-w-full max-h-[340px] object-contain"
                           />
                         </div>
                       )}
@@ -2276,12 +2276,12 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                       </p>
 
                       {item.figureUrl && (
-                        <div className="rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-2 inline-flex items-center justify-center max-w-full">
+                        <div className="rounded-xl bg-white p-1.5 inline-flex items-center justify-center max-w-full">
                           <img
                             src={item.figureUrl}
                             alt={item.figureAlt || 'પ્રશ્નની આકૃતિ'}
                             loading="lazy"
-                            className="max-h-40 sm:max-h-48 w-auto max-w-full object-contain rounded"
+                            className="w-auto h-auto max-w-full max-h-[340px] object-contain"
                           />
                         </div>
                       )}

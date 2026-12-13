@@ -1075,14 +1075,26 @@ class A4CanvasPager {
     if (slot.format !== 'map_question' && question.figureUrl && figureImages) {
       const loadedImg = figureImages.get(question.figureUrl);
       if (loadedImg && loadedImg.naturalWidth > 0 && loadedImg.naturalHeight > 0) {
-        const maxWPt = Math.min(textW - 6, this.columns === 2 ? 236 : 265);
-        const baseMaxH = question.figureMaxHeightPt ?? 108;
-        const maxHPt = Math.min(Math.max(this.columns === 2 ? baseMaxH * 0.92 : baseMaxH, 52), 178);
-        const ratio = Math.min(maxWPt / loadedImg.naturalWidth, maxHPt / loadedImg.naturalHeight);
+        const colMaxWPt = textW - 4;
+        const baseMaxH = question.figureMaxHeightPt;
+        const isCompactMcq = baseMaxH !== undefined && baseMaxH <= 75;
+        const pxToPt = this.columns === 2 ? 0.38 : 0.48;
+        const naturalCapWPt = loadedImg.naturalWidth * pxToPt;
+        const targetMaxWPt = isCompactMcq
+          ? colMaxWPt
+          : Math.min(colMaxWPt, this.columns === 2 ? colMaxWPt : 400, Math.max(88, naturalCapWPt));
+        const maxColAvailH = MAX_CONTENT_Y - MARGIN_TOP - 90;
+        const targetMaxHPt = isCompactMcq
+          ? (this.columns === 2 ? 84 : 104)
+          : maxColAvailH;
+        const ratio = Math.min(
+          targetMaxWPt / loadedImg.naturalWidth,
+          targetMaxHPt / loadedImg.naturalHeight
+        );
         figureBox = {
           img: loadedImg,
-          wPt: Math.max(28, loadedImg.naturalWidth * ratio),
-          hPt: Math.max(28, loadedImg.naturalHeight * ratio),
+          wPt: loadedImg.naturalWidth * ratio,
+          hPt: loadedImg.naturalHeight * ratio,
         };
         blockH += figureBox.hPt + 7;
       }
@@ -1189,8 +1201,11 @@ class A4CanvasPager {
 
     let minStartSpace: number;
     if (figureBox) {
+      const keepPromptAndFigH = promptH + figureBox.hPt + 9;
       minStartSpace =
-        promptH + figureBox.hPt + 8 <= 175 ? promptH + figureBox.hPt + 8 : firstTwoLinesH;
+        keepPromptAndFigH <= MAX_CONTENT_Y - MARGIN_TOP - 40
+          ? keepPromptAndFigH
+          : firstTwoLinesH;
     } else if (blockH <= 68) {
       minStartSpace = blockH + gapAfter;
     } else if (matchingMeasured && promptLines.length <= 2) {
@@ -1408,13 +1423,22 @@ class A4CanvasPager {
     }
 
     if (figureBox) {
-      if (this.y + figureBox.hPt + 7 > MAX_CONTENT_Y) {
+      if (this.y + figureBox.hPt + 7 > MAX_CONTENT_Y && this.y > this.colTopY + 4) {
         this.nextColumnOrPage();
       }
+      const maxAvailFigH = Math.max(40, MAX_CONTENT_Y - this.y - 7);
+      let drawFigW = figureBox.wPt;
+      let drawFigH = figureBox.hPt;
+      if (drawFigH > maxAvailFigH) {
+        const fitRatio = maxAvailFigH / drawFigH;
+        drawFigW *= fitRatio;
+        drawFigH = maxAvailFigH;
+      }
+
       const drawCtx = this.ctx;
       const x0 = this.colX;
       this.y += 2.2;
-      const figX = x0 + indentPt + Math.max(0, (textW - figureBox.wPt) / 2);
+      const figX = x0 + indentPt + Math.max(0, (textW - drawFigW) / 2);
       const pad = 2;
       const prevSmooth = drawCtx.imageSmoothingEnabled;
       const prevQuality = drawCtx.imageSmoothingQuality;
@@ -1422,8 +1446,8 @@ class A4CanvasPager {
       drawCtx.fillRect(
         this.pt(figX - pad),
         this.pt(this.y - pad),
-        this.pt(figureBox.wPt + pad * 2),
-        this.pt(figureBox.hPt + pad * 2)
+        this.pt(drawFigW + pad * 2),
+        this.pt(drawFigH + pad * 2)
       );
       drawCtx.imageSmoothingEnabled = true;
       drawCtx.imageSmoothingQuality = 'high';
@@ -1431,12 +1455,12 @@ class A4CanvasPager {
         figureBox.img,
         this.pt(figX),
         this.pt(this.y),
-        this.pt(figureBox.wPt),
-        this.pt(figureBox.hPt)
+        this.pt(drawFigW),
+        this.pt(drawFigH)
       );
       drawCtx.imageSmoothingEnabled = prevSmooth;
       drawCtx.imageSmoothingQuality = prevQuality;
-      this.y += figureBox.hPt + 4;
+      this.y += drawFigH + 4;
       this.trackY();
     }
 
@@ -1766,20 +1790,30 @@ class A4CanvasPager {
     const loadedImg = figureImages.get(figUrl);
     if (!loadedImg || loadedImg.naturalWidth <= 0 || loadedImg.naturalHeight <= 0) return null;
 
-    const maxWPt = isMap
-      ? Math.min(textW - 4, this.columns === 2 ? 236 : 290)
-      : Math.min(textW - 4, this.columns === 2 ? 236 : 280);
-    const baseMaxH = isMap
-      ? (this.columns === 2 ? 178 : 225)
-      : (question.answerFigureMaxHeightPt ?? question.figureMaxHeightPt ?? 126);
-    const maxHPt = isMap
-      ? baseMaxH
-      : Math.min(Math.max(this.columns === 2 ? baseMaxH * 0.94 : baseMaxH, 58), 174);
-    const ratio = Math.min(maxWPt / loadedImg.naturalWidth, maxHPt / loadedImg.naturalHeight);
+    const colMaxWPt = textW - 4;
+    const baseMaxH = question.answerFigureMaxHeightPt ?? question.figureMaxHeightPt;
+    const isCompactMcq = !isMap && baseMaxH !== undefined && baseMaxH <= 75;
+    const pxToPt = this.columns === 2 ? 0.38 : 0.48;
+    const naturalCapWPt = loadedImg.naturalWidth * pxToPt;
+    const targetMaxWPt = isMap
+      ? Math.min(colMaxWPt, this.columns === 2 ? colMaxWPt : 340)
+      : isCompactMcq
+        ? colMaxWPt
+        : Math.min(colMaxWPt, this.columns === 2 ? colMaxWPt : 400, Math.max(88, naturalCapWPt));
+    const maxColAvailH = MAX_CONTENT_Y - MARGIN_TOP - 90;
+    const targetMaxHPt = isMap
+      ? (this.columns === 2 ? 200 : 250)
+      : isCompactMcq
+        ? (this.columns === 2 ? 84 : 104)
+        : maxColAvailH;
+    const ratio = Math.min(
+      targetMaxWPt / loadedImg.naturalWidth,
+      targetMaxHPt / loadedImg.naturalHeight
+    );
     return {
       img: loadedImg,
-      wPt: Math.max(36, loadedImg.naturalWidth * ratio),
-      hPt: Math.max(36, loadedImg.naturalHeight * ratio),
+      wPt: loadedImg.naturalWidth * ratio,
+      hPt: loadedImg.naturalHeight * ratio,
       isAnnotatedMap: isMap,
     };
   }
@@ -1826,7 +1860,8 @@ class A4CanvasPager {
     const firstLinesH = lines.slice(0, 2).reduce((s, l) => s + l.heightPt, 0) + 4;
 
     if (answerFigureBox) {
-      return (isOrChoice ? 14 : 0) + answerFigureBox.hPt + 10 + Math.min(firstLinesH, aLineH + 6);
+      const figFirstLineH = Math.max(aLineH, lines[0]?.heightPt ?? aLineH);
+      return (isOrChoice ? 14 : 0) + answerFigureBox.hPt + 10 + figFirstLineH;
     }
 
     if (question.answerTable && question.answerTable.rows.length > 0 && (question.dataTable || slot.poolId.startsWith('m_'))) {
@@ -1983,9 +2018,9 @@ class A4CanvasPager {
     // Keep optional OR separator + prefix + solution diagram (if any) + first lines together cleanly
     const orSepH = isOrChoice && slot.choiceLabel ? 14 : 0;
     if (answerFigureBox) {
-      const figFirstLineH = firstBlock?.lines[0]?.heightPt ?? aLineH;
+      const figFirstLineH = Math.max(aLineH, firstBlock?.lines[0]?.heightPt ?? aLineH);
       this.ensureSpace(
-        Math.min(orSepH + answerFigureBox.hPt + 10 + figFirstLineH, MAX_CONTENT_Y - MARGIN_TOP)
+        Math.min(orSepH + answerFigureBox.hPt + 10 + figFirstLineH, MAX_CONTENT_Y - MARGIN_TOP - 8)
       );
     } else if (renderTableFirst && measuredAnswerTbl) {
       const headingH = hasLeadingHeading && firstBlock
