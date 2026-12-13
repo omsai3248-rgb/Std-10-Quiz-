@@ -24,7 +24,7 @@ import {
 import { drawAnnotatedIndiaMapOnCanvas } from './indiaMapPlotter';
 
 const INDIA_MAP_BLANK_URL = '/paper-figures/ss_india_map_book_blank.png';
-const APP_ICON_LOGO_URL = '/images/ic_app_logo.png';
+const PAPER_BRAND_LOGO_URL = '/images/ic_paper_logo.png';
 export const QUICK_QUIZ_APP_DOWNLOAD_URL =
   'https://github.com/omsai3248-rgb/Std-10-Quiz-/releases/latest/download/Quick-Quiz-Latest.apk';
 
@@ -480,7 +480,7 @@ async function preloadPlanFigures(
       }
     }
   }
-  urls.add(APP_ICON_LOGO_URL);
+  urls.add(PAPER_BRAND_LOGO_URL);
   const map = new Map<string, HTMLImageElement>();
 
   await Promise.all(
@@ -1095,7 +1095,7 @@ class A4CanvasPager {
         const targetMaxWPt = isCompactMcq
           ? colMaxWPt
           : Math.min(colMaxWPt, this.columns === 2 ? colMaxWPt : 400, Math.max(88, naturalCapWPt));
-        const maxColAvailH = MAX_CONTENT_Y - MARGIN_TOP - 90;
+        const maxColAvailH = MAX_CONTENT_Y - MARGIN_TOP - 24;
         const targetMaxHPt = isCompactMcq
           ? (this.columns === 2 ? 84 : 104)
           : maxColAvailH;
@@ -1435,7 +1435,7 @@ class A4CanvasPager {
     }
 
     if (figureBox) {
-      if (this.y + figureBox.hPt + 7 > MAX_CONTENT_Y && this.y > this.colTopY + 4) {
+      if (this.y + figureBox.hPt + 8 > MAX_CONTENT_Y && this.y > MARGIN_TOP + 6) {
         this.nextColumnOrPage();
       }
       const maxAvailFigH = Math.max(40, MAX_CONTENT_Y - this.y - 7);
@@ -1812,7 +1812,7 @@ class A4CanvasPager {
       : isCompactMcq
         ? colMaxWPt
         : Math.min(colMaxWPt, this.columns === 2 ? colMaxWPt : 400, Math.max(88, naturalCapWPt));
-    const maxColAvailH = MAX_CONTENT_Y - MARGIN_TOP - 90;
+    const maxColAvailH = MAX_CONTENT_Y - MARGIN_TOP - 24;
     const targetMaxHPt = isMap
       ? (this.columns === 2 ? 200 : 250)
       : isCompactMcq
@@ -2031,9 +2031,10 @@ class A4CanvasPager {
     const orSepH = isOrChoice && slot.choiceLabel ? 14 : 0;
     if (answerFigureBox) {
       const figFirstLineH = Math.max(aLineH, firstBlock?.lines[0]?.heightPt ?? aLineH);
-      this.ensureSpace(
-        Math.min(orSepH + answerFigureBox.hPt + 10 + figFirstLineH, MAX_CONTENT_Y - MARGIN_TOP - 8)
-      );
+      const figRequiredH = orSepH + answerFigureBox.hPt + 10 + figFirstLineH;
+      if (this.y + figRequiredH > MAX_CONTENT_Y && this.y > MARGIN_TOP + 6) {
+        this.nextColumnOrPage();
+      }
     } else if (renderTableFirst && measuredAnswerTbl) {
       const headingH = hasLeadingHeading && firstBlock
         ? firstBlock.lines.reduce((s, l) => s + l.heightPt, 0) + 2
@@ -2456,33 +2457,39 @@ class A4CanvasPager {
 
     ctx.save();
     drawRoundedRectPath(cardX, cardTop, cardW, cardH, radius);
-    ctx.fillStyle = '#F8FAFC';
+    ctx.fillStyle = '#FFFFFF';
     ctx.fill();
     ctx.strokeStyle = '#CBD5E1';
     ctx.lineWidth = this.pt(0.8);
     ctx.stroke();
 
-    // Left: App Icon Badge
-    const iconSize = 44;
-    const iconX = cardX + 8;
-    const iconY = cardTop + (cardH - iconSize) / 2;
-    ctx.save();
-    drawRoundedRectPath(iconX, iconY, iconSize, iconSize, 7);
-    ctx.clip();
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(this.pt(iconX), this.pt(iconY), this.pt(iconSize), this.pt(iconSize));
+    // Left: Transparent Quick Quiz & Paper Logo ONLY (no background box)
+    const logoSlotMaxW = 66;
+    const logoSlotMaxH = 46;
+    const logoStartX = cardX + 8;
+    let usedLogoW = logoSlotMaxW;
     if (appLogoImg && appLogoImg.naturalWidth > 0 && appLogoImg.naturalHeight > 0) {
+      const logoRatio = Math.min(
+        logoSlotMaxW / appLogoImg.naturalWidth,
+        logoSlotMaxH / appLogoImg.naturalHeight
+      );
+      const drawLogoW = appLogoImg.naturalWidth * logoRatio;
+      const drawLogoH = appLogoImg.naturalHeight * logoRatio;
+      const logoX = logoStartX + (logoSlotMaxW - drawLogoW) / 2;
+      const logoY = cardTop + (cardH - drawLogoH) / 2;
+      ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         appLogoImg,
-        this.pt(iconX),
-        this.pt(iconY),
-        this.pt(iconSize),
-        this.pt(iconSize)
+        this.pt(logoX),
+        this.pt(logoY),
+        this.pt(drawLogoW),
+        this.pt(drawLogoH)
       );
+      ctx.restore();
+      usedLogoW = logoSlotMaxW;
     }
-    ctx.restore();
 
     // Right: Download App CTA Pill Button
     const btnW = 92;
@@ -2503,7 +2510,7 @@ class A4CanvasPager {
     );
 
     // Middle: Attribution Text + Underlined Embedded Download Link
-    const textX = iconX + iconSize + 10;
+    const textX = logoStartX + usedLogoW + 10;
     const maxTextW = btnX - 10 - textX;
 
     this.drawPlainTextLine(
@@ -2714,7 +2721,7 @@ async function renderPaperToCanvases(
     }
   }
 
-  pager.drawLastPageAttributionBanner(figureImages.get(APP_ICON_LOGO_URL));
+  pager.drawLastPageAttributionBanner(figureImages.get(PAPER_BRAND_LOGO_URL));
   pager.stampFootersAndDividers();
   return { pager, plan };
 }

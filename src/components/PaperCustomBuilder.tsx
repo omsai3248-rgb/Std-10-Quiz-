@@ -763,7 +763,7 @@ export const PaperCustomBuilder: React.FC<PaperCustomBuilderProps> = ({
                               src={entry.question.figureUrl}
                               alt={entry.question.figureAlt || 'પ્રશ્નની આકૃતિ'}
                               loading="lazy"
-                              className="w-auto h-auto max-w-full max-h-[340px] object-contain"
+                              className="w-auto h-auto max-w-full object-contain"
                             />
                           </div>
                         )}

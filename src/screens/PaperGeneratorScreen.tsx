@@ -2082,7 +2082,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                             src={pickedQuestion.figureUrl}
                             alt={pickedQuestion.figureAlt || 'પ્રશ્નની આકૃતિ'}
                             loading="lazy"
-                            className="w-auto h-auto max-w-full max-h-[340px] object-contain"
+                            className="w-auto h-auto max-w-full object-contain"
                           />
                         </div>
                       )}
@@ -2281,7 +2281,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                             src={item.figureUrl}
                             alt={item.figureAlt || 'પ્રશ્નની આકૃતિ'}
                             loading="lazy"
-                            className="w-auto h-auto max-w-full max-h-[340px] object-contain"
+                            className="w-auto h-auto max-w-full object-contain"
                           />
                         </div>
                       )}

@@ -10,6 +10,7 @@ const CORE_PRECACHE_URLS = [
   '/fonts/anek_gujarati.ttf',
   '/images/ic_app_logo.png',
   '/images/ic_app_logo_192.png',
+  '/images/ic_paper_logo.png',
 ];
 
 self.addEventListener('install', (event) => {
