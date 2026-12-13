@@ -33,6 +33,7 @@ import {
   addNativeAdminInvite,
   deleteNativeAdminNotification,
   deleteNativeBookOrder,
+  deleteNativeCustomerBookOrder,
   deleteNativePushBroadcast,
   forceRefreshNativeAdminListeners,
   getActiveFirebaseSummary,
@@ -47,6 +48,7 @@ import {
   markAllNativeAdminNotificationsRead,
   markNativeAdminNotificationRead,
   markNativeChatMessagesRead,
+  markNativeCustomerBookOrderStatus,
   notifyNativeAuthUser,
   openNativeBatteryOptimizationSettings,
   openNativeNotificationSettings,
@@ -59,6 +61,7 @@ import {
   sendNativeAdminChatMessage,
   sendNativePushBroadcast,
   setNativeActiveStudentMobile,
+  submitNativeCustomerBookOrder,
   subscribeNativeAdminChatMessages,
   subscribeNativeAdminChats,
   subscribeNativeAdminDirectory,
@@ -72,6 +75,7 @@ import {
   subscribeNativeBookOrders,
   subscribeNativeBookStock,
   subscribeNativeBookStocksMap,
+  subscribeNativeCustomerBookOrders,
   subscribeNativeMyAttempts,
   subscribeNativeMyPayments,
   subscribeNativePushBroadcasts,
@@ -5062,4 +5066,258 @@ export async function updateBookStockAdmin(stock: {
   }
 }
 
+// ============================================================================
+// Customer Quick Book Series Orders (/customer_book_orders)
+// ============================================================================
 
+export const COLLECTION_CUSTOMER_BOOK_ORDERS = 'customer_book_orders';
+
+function mapCustomerBookOrderDoc(
+  id: string,
+  data: Record<string, unknown>
+): import('../types/models').CustomerBookOrder {
+  const mathsQty = Math.max(0, Math.round(Number(data.mathsQty ?? 0) || 0));
+  const scienceQty = Math.max(0, Math.round(Number(data.scienceQty ?? 0) || 0));
+  const ssQty = Math.max(0, Math.round(Number(data.ssQty ?? 0) || 0));
+  const gujaratiVyakaranQty = Math.max(0, Math.round(Number(data.gujaratiVyakaranQty ?? 0) || 0));
+  const comboQty = Math.max(0, Math.round(Number(data.comboQty ?? 0) || 0));
+  const autoComboCount = Math.min(mathsQty, scienceQty, ssQty);
+  return {
+    id,
+    userId: String(data.userId ?? ''),
+    customerName: String(data.customerName ?? '').trim(),
+    mobileNumber: String(data.mobileNumber ?? '').replace(/\D/g, '').slice(-10),
+    address: String(data.address ?? '').trim(),
+    pincode: String(data.pincode ?? '').replace(/\D/g, '').slice(0, 6),
+    mathsQty,
+    scienceQty,
+    ssQty,
+    gujaratiVyakaranQty,
+    comboQty,
+    autoComboCount: Number.isFinite(Number(data.autoComboCount))
+      ? Math.max(0, Math.round(Number(data.autoComboCount)))
+      : autoComboCount,
+    totalCombos: Number.isFinite(Number(data.totalCombos))
+      ? Math.max(0, Math.round(Number(data.totalCombos)))
+      : autoComboCount + comboQty,
+    remainingMaths: Number.isFinite(Number(data.remainingMaths))
+      ? Math.max(0, Math.round(Number(data.remainingMaths)))
+      : mathsQty - autoComboCount,
+    remainingScience: Number.isFinite(Number(data.remainingScience))
+      ? Math.max(0, Math.round(Number(data.remainingScience)))
+      : scienceQty - autoComboCount,
+    remainingSs: Number.isFinite(Number(data.remainingSs))
+      ? Math.max(0, Math.round(Number(data.remainingSs)))
+      : ssQty - autoComboCount,
+    totalBookUnits: Math.max(
+      1,
+      Math.round(Number(data.totalBookUnits ?? mathsQty + scienceQty + ssQty + gujaratiVyakaranQty + comboQty * 3))
+    ),
+    totalAmount: Math.max(0, Math.round(Number(data.totalAmount ?? 0) || 0)),
+    status: data.status === 'completed' ? 'completed' : 'pending',
+    adminNote: typeof data.adminNote === 'string' ? data.adminNote.trim() : '',
+    completedAt: (data.completedAt as Timestamp | null) ?? null,
+    createdAt: (data.createdAt as Timestamp | null) ?? null,
+    updatedAt: (data.updatedAt as Timestamp | null) ?? null,
+  };
+}
+
+export function observeCustomerBookOrders(
+  onData: (orders: import('../types/models').CustomerBookOrder[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  if (hasNativeFirebaseBridge()) {
+    return subscribeNativeCustomerBookOrders(onData, onError);
+  }
+  const q = query(collection(db, COLLECTION_CUSTOMER_BOOK_ORDERS), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) =>
+        mapCustomerBookOrderDoc(d.id, d.data() as Record<string, unknown>)
+      );
+      onData(list);
+      if (!snap.metadata.fromCache) {
+        markServerSyncSuccess();
+      }
+    },
+    (error) => {
+      markServerSyncError(error);
+      onError?.(error);
+    }
+  );
+}
+
+export async function submitCustomerBookOrder(
+  input: import('../types/models').CreateCustomerBookOrderInput
+): Promise<{ id: string }> {
+  const customerName = input.customerName.trim().slice(0, 80);
+  const mobileNumber = input.mobileNumber.replace(/\D/g, '').slice(-10);
+  const address = input.address.trim().slice(0, 300);
+  const pincode = input.pincode.replace(/\D/g, '').slice(0, 6);
+
+  if (customerName.length < 2) {
+    throw new Error('કૃપા કરીને માન્ય પૂરું નામ દાખલ કરો.');
+  }
+  if (!/^[0-9]{10}$/.test(mobileNumber)) {
+    throw new Error('કૃપા કરીને 10 અંકનો માન્ય મોબાઇલ નંબર દાખલ કરો.');
+  }
+  if (address.length < 3) {
+    throw new Error('કૃપા કરીને પૂરું સરનામું દાખલ કરો.');
+  }
+  if (!/^[0-9]{6}$/.test(pincode)) {
+    throw new Error('કૃપા કરીને 6 અંકનો માન્ય પિનકોડ દાખલ કરો.');
+  }
+
+  const mathsQty = Math.min(99, Math.max(0, Math.round(Number(input.mathsQty) || 0)));
+  const scienceQty = Math.min(99, Math.max(0, Math.round(Number(input.scienceQty) || 0)));
+  const ssQty = Math.min(99, Math.max(0, Math.round(Number(input.ssQty) || 0)));
+  const gujaratiVyakaranQty = Math.min(
+    99,
+    Math.max(0, Math.round(Number(input.gujaratiVyakaranQty) || 0))
+  );
+  const comboQty = Math.min(99, Math.max(0, Math.round(Number(input.comboQty) || 0)));
+
+  if (mathsQty + scienceQty + ssQty + gujaratiVyakaranQty + comboQty < 1) {
+    throw new Error('ઓછામાં ઓછી 1 બુક પસંદ કરો.');
+  }
+
+  const autoComboCount = Math.min(mathsQty, scienceQty, ssQty);
+  const remainingMaths = mathsQty - autoComboCount;
+  const remainingScience = scienceQty - autoComboCount;
+  const remainingSs = ssQty - autoComboCount;
+  const totalCombos = autoComboCount + comboQty;
+  const totalBookUnits = Math.max(
+    1,
+    mathsQty + scienceQty + ssQty + gujaratiVyakaranQty + comboQty * 3
+  );
+  const totalAmount = Math.max(0, Math.min(1000000, Math.round(Number(input.totalAmount) || 0)));
+  const orderId = `custord_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+
+  if (hasNativeFirebaseBridge()) {
+    return submitNativeCustomerBookOrder({
+      orderId,
+      customerName,
+      mobileNumber,
+      address,
+      pincode,
+      mathsQty,
+      scienceQty,
+      ssQty,
+      gujaratiVyakaranQty,
+      comboQty,
+      totalAmount,
+    });
+  }
+
+  const uid = requireUserId();
+  const orderRef = doc(db, COLLECTION_CUSTOMER_BOOK_ORDERS, orderId);
+  try {
+    await setDoc(orderRef, {
+      userId: uid,
+      customerName,
+      mobileNumber,
+      address,
+      pincode,
+      mathsQty,
+      scienceQty,
+      ssQty,
+      gujaratiVyakaranQty,
+      comboQty,
+      autoComboCount,
+      totalCombos,
+      remainingMaths,
+      remainingScience,
+      remainingSs,
+      totalBookUnits,
+      totalAmount,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
+    handleFirestoreError(error, OperationType.CREATE, orderRef.path);
+  }
+
+  const summaryParts: string[] = [];
+  if (totalCombos > 0) summaryParts.push(`${totalCombos} કોમ્બો`);
+  if (remainingMaths > 0) summaryParts.push(`${remainingMaths} ગણિત`);
+  if (remainingScience > 0) summaryParts.push(`${remainingScience} વિજ્ઞાન`);
+  if (remainingSs > 0) summaryParts.push(`${remainingSs} સા.વિ.`);
+  if (gujaratiVyakaranQty > 0) summaryParts.push(`${gujaratiVyakaranQty} વ્યાકરણ`);
+  const summaryStr = summaryParts.join(' + ') || 'Quick Book Order';
+
+  await logAdminActivityNotification({
+    notifId: `custord_${orderId}`,
+    category: 'book_order',
+    title: `નવો બુક ઓર્ડર ₹${totalAmount}`,
+    body: `${customerName} (+91 ${mobileNumber}) • ${summaryStr} • પિન: ${pincode}`,
+    actorName: customerName,
+    actorMobile: mobileNumber,
+    actorId: uid,
+    targetRoute: 'admin_customer_orders',
+    referenceId: orderId,
+  });
+
+  return { id: orderId };
+}
+
+export async function markCustomerBookOrderStatusAdmin(
+  orderId: string,
+  nextStatus: import('../types/models').CustomerBookOrderStatus,
+  adminNote?: string
+): Promise<void> {
+  const cleanId = orderId.trim();
+  if (!cleanId) return;
+  const status = nextStatus === 'completed' ? 'completed' : 'pending';
+
+  if (hasNativeFirebaseBridge()) {
+    await markNativeCustomerBookOrderStatus(cleanId, status, adminNote);
+    return;
+  }
+
+  requireUserId();
+  const orderRef = doc(db, COLLECTION_CUSTOMER_BOOK_ORDERS, cleanId);
+  try {
+    const payload: {
+      status: 'pending' | 'completed';
+      completedAt: FieldValue | null;
+      updatedAt: FieldValue;
+      adminNote?: string;
+    } = {
+      status,
+      completedAt: status === 'completed' ? serverTimestamp() : null,
+      updatedAt: serverTimestamp(),
+    };
+    if (adminNote !== undefined) {
+      payload.adminNote = adminNote.trim().slice(0, 300);
+    }
+    await updateDoc(orderRef, payload);
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
+    handleFirestoreError(error, OperationType.UPDATE, orderRef.path);
+  }
+}
+
+export async function deleteCustomerBookOrderAdmin(orderId: string): Promise<void> {
+  const cleanId = orderId.trim();
+  if (!cleanId) return;
+
+  if (hasNativeFirebaseBridge()) {
+    await deleteNativeCustomerBookOrder(cleanId);
+    return;
+  }
+
+  requireUserId();
+  const orderRef = doc(db, COLLECTION_CUSTOMER_BOOK_ORDERS, cleanId);
+  try {
+    await deleteDoc(orderRef);
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
+    handleFirestoreError(error, OperationType.DELETE, orderRef.path);
+  }
+}

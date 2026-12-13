@@ -352,13 +352,13 @@ service cloud.firestore {
                'targetRoute', 'referenceId', 'isRead', 'readBy', 'pushDispatched',
                'createdAt', 'updatedAt'
              ]) &&
-             data.category in ['registration', 'login', 'payment', 'code_redeem', 'quiz_activity', 'data_update', 'admin_chat'] &&
+             data.category in ['registration', 'login', 'payment', 'code_redeem', 'quiz_activity', 'data_update', 'admin_chat', 'book_order'] &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
              data.body is string && data.body.size() >= 1 && data.body.size() <= 400 &&
              data.actorName is string && data.actorName.size() <= 80 &&
              data.actorMobile is string && data.actorMobile.size() <= 15 &&
              data.actorId is string && data.actorId.size() <= 128 &&
-             data.targetRoute in ['admin_requests', 'admin_codes', 'admin_students', 'admin_updates', 'admin_notifications'] &&
+             data.targetRoute in ['admin_requests', 'admin_codes', 'admin_students', 'admin_updates', 'admin_notifications', 'admin_customer_orders'] &&
              data.referenceId is string && data.referenceId.size() <= 128 &&
              data.isRead is bool &&
              data.readBy is list && data.readBy.size() <= 20 && (data.readBy.size() == 0 || data.readBy[0] is string) &&
@@ -503,7 +503,7 @@ service cloud.firestore {
                        incoming().readBy.size() == 0 &&
                        incoming().pushDispatched == false && (
                          isAdmin() ||
-                         incoming().category in ['registration', 'login', 'payment', 'code_redeem', 'quiz_activity', 'data_update']
+                         incoming().category in ['registration', 'login', 'payment', 'code_redeem', 'quiz_activity', 'data_update', 'book_order']
                        );
 
       allow update: if isAdmin() &&
@@ -1195,6 +1195,79 @@ service cloud.firestore {
       allow delete: if isValidId(paperId) &&
                        isSignedIn() &&
                        (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    function isValidCustomerBookOrder(data) {
+      return data.keys().hasAll([
+               'userId', 'customerName', 'mobileNumber', 'address', 'pincode',
+               'mathsQty', 'scienceQty', 'ssQty', 'gujaratiVyakaranQty', 'comboQty',
+               'autoComboCount', 'totalCombos', 'remainingMaths', 'remainingScience',
+               'remainingSs', 'totalBookUnits', 'totalAmount', 'status',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'customerName', 'mobileNumber', 'address', 'pincode',
+               'mathsQty', 'scienceQty', 'ssQty', 'gujaratiVyakaranQty', 'comboQty',
+               'autoComboCount', 'totalCombos', 'remainingMaths', 'remainingScience',
+               'remainingSs', 'totalBookUnits', 'totalAmount', 'status',
+               'adminNote', 'completedAt', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+             data.mobileNumber is string && data.mobileNumber.matches('^[0-9]{10,15}$') &&
+             data.address is string && data.address.size() >= 3 && data.address.size() <= 300 &&
+             data.pincode is string && data.pincode.matches('^[0-9]{6}$') &&
+             data.mathsQty is int && data.mathsQty >= 0 && data.mathsQty <= 99 &&
+             data.scienceQty is int && data.scienceQty >= 0 && data.scienceQty <= 99 &&
+             data.ssQty is int && data.ssQty >= 0 && data.ssQty <= 99 &&
+             data.gujaratiVyakaranQty is int && data.gujaratiVyakaranQty >= 0 && data.gujaratiVyakaranQty <= 99 &&
+             data.comboQty is int && data.comboQty >= 0 && data.comboQty <= 99 &&
+             (data.mathsQty + data.scienceQty + data.ssQty + data.gujaratiVyakaranQty + data.comboQty) >= 1 &&
+             data.autoComboCount is int && data.autoComboCount >= 0 &&
+             data.autoComboCount <= data.mathsQty &&
+             data.autoComboCount <= data.scienceQty &&
+             data.autoComboCount <= data.ssQty &&
+             (data.autoComboCount == data.mathsQty || data.autoComboCount == data.scienceQty || data.autoComboCount == data.ssQty) &&
+             data.totalCombos is int && data.totalCombos == data.autoComboCount + data.comboQty &&
+             data.remainingMaths is int && data.remainingMaths == data.mathsQty - data.autoComboCount &&
+             data.remainingScience is int && data.remainingScience == data.scienceQty - data.autoComboCount &&
+             data.remainingSs is int && data.remainingSs == data.ssQty - data.autoComboCount &&
+             data.totalBookUnits is int && data.totalBookUnits >= 1 && data.totalBookUnits <= 1000 &&
+             data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 1000000 &&
+             data.status in ['pending', 'completed'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+             (!('completedAt' in data) || data.completedAt == null || (data.completedAt is timestamp && data.completedAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Customer Quick Book Series Orders (signed-in customer creates pending order; Admin reads, marks completed, or deletes)
+    match /customer_book_orders/{orderId} {
+      allow get: if isAdmin() || (
+                    isSignedIn() &&
+                    isValidId(orderId) &&
+                    resource != null &&
+                    resource.data.userId == request.auth.uid
+                  );
+      allow list: if isAdmin() || (
+                     isSignedIn() &&
+                     resource.data.userId == request.auth.uid
+                   );
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidCustomerBookOrder(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       (!('completedAt' in incoming()) || incoming().completedAt == null);
+      allow update: if isAdmin() &&
+                       isValidId(orderId) &&
+                       isValidCustomerBookOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'adminNote', 'completedAt', 'updatedAt'
+                       ]);
+      allow delete: if isAdmin() && isValidId(orderId);
     }
   }
 }

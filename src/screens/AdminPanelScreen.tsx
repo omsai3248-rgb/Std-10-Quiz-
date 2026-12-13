@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Send,
   Settings,
+  ShoppingBag,
   Trash2,
   UserCheck,
   Users,
@@ -55,6 +56,8 @@ import {
   type BookOrder,
   type BookOrderPaymentStatus,
   type BookStockMap,
+  type CustomerBookOrder,
+  type CustomerBookOrderStatus,
   type InstalledAppInfo,
   type PaperUnlockKey,
   type PaymentRequest,
@@ -72,6 +75,7 @@ import {
 } from '../utils/imageUtils';
 import { AdminBookOrdersTab } from './AdminBookOrdersTab';
 import { AdminChatTab } from './AdminChatTab';
+import { AdminCustomerOrdersTab } from './AdminCustomerOrdersTab';
 import { AdminNotificationsTab } from './AdminNotificationsTab';
 import {
   AdminAllCodesTab,
@@ -83,6 +87,7 @@ import { AdminUpdateSettingsTab } from './AdminUpdateSettingsTab';
 
 export type AdminTabId =
   | 'requests'
+  | 'customer_orders'
   | 'book_orders'
   | 'all_codes'
   | 'used_codes'
@@ -218,12 +223,20 @@ interface AdminPanelScreenProps {
     social_science: number;
     ownerUid?: string;
   }) => Promise<void>;
+  // Website / Quick Book Demo Customer Orders Props
+  customerOrders?: CustomerBookOrder[];
+  onToggleCustomerOrderStatus?: (
+    orderId: string,
+    nextStatus: CustomerBookOrderStatus
+  ) => Promise<void>;
+  onDeleteCustomerBookOrder?: (order: CustomerBookOrder) => Promise<void>;
 }
 
 type PendingDeleteTarget =
   | { kind: 'payment'; req: PaymentRequest; title: string; subtitle: string }
   | { kind: 'code'; code: AccessCode; title: string; subtitle: string }
-  | { kind: 'student'; student: StudentProfile; title: string; subtitle: string };
+  | { kind: 'student'; student: StudentProfile; title: string; subtitle: string }
+  | { kind: 'customer_order'; order: CustomerBookOrder; title: string; subtitle: string };
 
 export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
   payments,
@@ -314,6 +327,9 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
   onToggleBookOrderStatus,
   onDeleteBookOrder,
   onUpdateBookStock,
+  customerOrders = [],
+  onToggleCustomerOrderStatus,
+  onDeleteCustomerBookOrder,
 }) => {
   const { lang, toggleLang, t } = useTranslation();
   const { useNavigationRail, isLargeScreen, isTvOrSmartBoard } = useAdaptiveDisplay();
@@ -367,6 +383,8 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
       await onDeletePayment(target.req);
     } else if (target.kind === 'code') {
       await onDeleteCode(target.code);
+    } else if (target.kind === 'customer_order') {
+      await onDeleteCustomerBookOrder?.(target.order);
     } else {
       await onDeleteStudent(target.student);
     }
@@ -390,6 +408,9 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
     switch (targetRoute) {
       case 'admin_requests':
         targetTab = 'requests';
+        break;
+      case 'admin_customer_orders':
+        targetTab = 'customer_orders';
         break;
       case 'admin_codes':
         targetTab = 'used_codes';
@@ -419,12 +440,23 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
     }
   };
 
+  const pendingCustomerOrdersCount = customerOrders.filter((o) => o.status === 'pending').length;
+
   const adminTabs = [
     {
       id: 'requests' as const,
       label: `${t.tabRequests} (${pendingCount})`,
       Icon: Wallet,
       badge: pendingCount,
+    },
+    {
+      id: 'customer_orders' as const,
+      label:
+        lang === 'en'
+          ? `New Orders (${customerOrders.length})`
+          : `નવા ઓર્ડર્સ (${customerOrders.length})`,
+      Icon: ShoppingBag,
+      badge: pendingCustomerOrdersCount,
     },
     {
       id: 'book_orders' as const,
@@ -685,11 +717,12 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{label}</span>
-                  {badge > 0 && (id === 'notifications' || id === 'chat') && (
-                    <span className="rounded-full bg-[#DC2626] text-white text-[10px] font-extrabold px-1.5 min-w-[18px] h-[18px] flex items-center justify-center tabular-nums">
-                      {badge}
-                    </span>
-                  )}
+                  {badge > 0 &&
+                    (id === 'customer_orders' || id === 'notifications' || id === 'chat') && (
+                      <span className="rounded-full bg-[#DC2626] text-white text-[10px] font-extrabold px-1.5 min-w-[18px] h-[18px] flex items-center justify-center tabular-nums">
+                        {badge}
+                      </span>
+                    )}
                 </button>
               );
             })}
@@ -721,11 +754,12 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
                     <Icon className="h-4 w-4 shrink-0" />
                     <span className="truncate">{label}</span>
                   </span>
-                  {badge > 0 && (id === 'notifications' || id === 'chat') && (
-                    <span className="rounded-full bg-[#DC2626] text-white text-[10px] font-extrabold px-1.5 min-w-[20px] h-[20px] flex items-center justify-center tabular-nums shrink-0">
-                      {badge}
-                    </span>
-                  )}
+                  {badge > 0 &&
+                    (id === 'customer_orders' || id === 'notifications' || id === 'chat') && (
+                      <span className="rounded-full bg-[#DC2626] text-white text-[10px] font-extrabold px-1.5 min-w-[20px] h-[20px] flex items-center justify-center tabular-nums shrink-0">
+                        {badge}
+                      </span>
+                    )}
                 </button>
               );
             })}
@@ -888,6 +922,29 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
                 req,
                 title: `${req.studentName} (₹${req.amountRupees})`,
                 subtitle: `+91 ${req.mobileNumber} • UTR: ${displayPaymentTransactionRef(req) || req.id}`,
+              })
+            }
+            onNotify={onNotify}
+          />
+        )}
+
+        {selectedTab === 'customer_orders' && (
+          <AdminCustomerOrdersTab
+            orders={customerOrders}
+            focusedTarget={focusedTarget?.tab === 'customer_orders' ? focusedTarget : null}
+            onClearFocusedTarget={onClearFocusedTarget}
+            isBusy={isBusy}
+            onToggleOrderStatus={(id, next) =>
+              onToggleCustomerOrderStatus
+                ? onToggleCustomerOrderStatus(id, next)
+                : Promise.resolve()
+            }
+            onDeleteOrder={(order) =>
+              openDeleteModal({
+                kind: 'customer_order',
+                order,
+                title: `${order.customerName} (₹${order.totalAmount})`,
+                subtitle: `+91 ${order.mobileNumber} • ${order.pincode} • ID: ${order.id}`,
               })
             }
             onNotify={onNotify}

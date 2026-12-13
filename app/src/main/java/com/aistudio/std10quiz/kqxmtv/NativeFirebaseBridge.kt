@@ -2358,6 +2358,22 @@ class NativeFirebaseBridge(
                 }
                 emitToJs("window.__onNativeBookStocksMap", mapObj.toString())
             }
+
+            val customerOrdersCache = runCatching {
+                localDb.collection("customer_book_orders")
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .get(Source.CACHE)
+                    .awaitResult()
+            }.getOrNull()
+            if (customerOrdersCache != null && !customerOrdersCache.isEmpty) {
+                val arr = JSONArray()
+                customerOrdersCache.documents.forEach { arr.put(serializeCustomerBookOrder(it)) }
+                val jsonStr = arr.toString()
+                saveAdminListBackup("customer_book_orders", jsonStr)
+                emitToJs("window.__onNativeCustomerBookOrders", jsonStr)
+            } else {
+                emitToJs("window.__onNativeCustomerBookOrders", loadAdminListBackup("customer_book_orders"))
+            }
         }
     }
 
@@ -2647,6 +2663,34 @@ class NativeFirebaseBridge(
                     emitToJs("window.__onNativeBookStocksMap", mapObj.toString())
                 }
             adminListeners.add(bookStockReg)
+
+            val customerBookOrdersReg = localDb.collection("customer_book_orders")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .addSnapshotListener { snap, error ->
+                    if (error != null) {
+                        handleFirestoreError(error, OperationType.LIST, "customer_book_orders")
+                        if (isQuotaOrOfflineException(error)) {
+                            pauseAdminListenersOnQuota(localDb)
+                        }
+                        return@addSnapshotListener
+                    }
+                    val arr = JSONArray()
+                    snap?.documents?.forEach { arr.put(serializeCustomerBookOrder(it)) }
+                    val jsonStr = arr.toString()
+                    saveAdminListBackup("customer_book_orders", jsonStr)
+                    emitToJs("window.__onNativeCustomerBookOrders", jsonStr)
+                    if (snap != null && !snap.metadata.isFromCache) {
+                        emitNativeSyncState(
+                            serverConnected = true,
+                            liveSyncActive = adminListenersActive,
+                            lastSyncAtMs = System.currentTimeMillis(),
+                            errorKind = "none",
+                            quotaCooldownUntilMs = 0L,
+                            lastErrorMessage = ""
+                        )
+                    }
+                }
+            adminListeners.add(customerBookOrdersReg)
         }
     }
 
@@ -2788,6 +2832,197 @@ class NativeFirebaseBridge(
                 resolveCallSuccess(callId, "true")
             } catch (e: Exception) {
                 handleFirestoreError(e, OperationType.DELETE, "book_orders/$orderIdRaw")
+                resolveCallError(callId, e.localizedMessage ?: "ઓર્ડર કાઢવામાં ભૂલ આવી.")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun submitCustomerBookOrder(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Firebase Firestore is not initialized.")
+            return
+        }
+        val uid = auth?.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            resolveCallError(callId, "કૃપા કરીને પહેલા સાઇન ઇન કરો.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val obj = JSONObject(payloadJson)
+                val customerName = obj.optString("customerName").trim().take(80)
+                val mobileNumber = obj.optString("mobileNumber").replace(Regex("[^0-9]"), "").takeLast(10)
+                val address = obj.optString("address").trim().take(300)
+                val pincode = obj.optString("pincode").replace(Regex("[^0-9]"), "").take(6)
+
+                val mathsQty = obj.optInt("mathsQty", 0).coerceIn(0, 99)
+                val scienceQty = obj.optInt("scienceQty", 0).coerceIn(0, 99)
+                val ssQty = obj.optInt("ssQty", 0).coerceIn(0, 99)
+                val vyakaranQty = obj.optInt("gujaratiVyakaranQty", 0).coerceIn(0, 99)
+                val comboQty = obj.optInt("comboQty", 0).coerceIn(0, 99)
+
+                if (customerName.length < 2) {
+                    resolveCallError(callId, "કૃપા કરીને માન્ય પૂરું નામ દાખલ કરો.")
+                    return@launch
+                }
+                if (!Regex("^[0-9]{10}$").matches(mobileNumber)) {
+                    resolveCallError(callId, "કૃપા કરીને 10 અંકનો માન્ય મોબાઇલ નંબર દાખલ કરો.")
+                    return@launch
+                }
+                if (address.length < 3) {
+                    resolveCallError(callId, "કૃપા કરીને પૂરું સરનામું દાખલ કરો.")
+                    return@launch
+                }
+                if (!Regex("^[0-9]{6}$").matches(pincode)) {
+                    resolveCallError(callId, "કૃપા કરીને 6 અંકનો માન્ય પિનકોડ દાખલ કરો.")
+                    return@launch
+                }
+                if (mathsQty + scienceQty + ssQty + vyakaranQty + comboQty < 1) {
+                    resolveCallError(callId, "ઓછામાં ઓછી 1 બુક પસંદ કરો.")
+                    return@launch
+                }
+
+                val autoComboCount = minOf(mathsQty, scienceQty, ssQty)
+                val remainingMaths = mathsQty - autoComboCount
+                val remainingScience = scienceQty - autoComboCount
+                val remainingSs = ssQty - autoComboCount
+                val totalCombos = autoComboCount + comboQty
+                val totalBookUnits = (mathsQty + scienceQty + ssQty + vyakaranQty + comboQty * 3).coerceIn(1, 1000)
+                val totalAmount = obj.optInt("totalAmount", 0).coerceIn(0, 1000000)
+
+                val rawOrderId = obj.optString("orderId").trim()
+                val orderId = if (rawOrderId.isNotEmpty() && Regex("^[a-zA-Z0-9_-]{6,80}$").matches(rawOrderId)) {
+                    rawOrderId
+                } else {
+                    "custord_${System.currentTimeMillis()}_${(1000..9999).random()}"
+                }
+
+                localDb.collection("customer_book_orders").document(orderId)
+                    .set(
+                        mapOf(
+                            "userId" to uid,
+                            "customerName" to customerName,
+                            "mobileNumber" to mobileNumber,
+                            "address" to address,
+                            "pincode" to pincode,
+                            "mathsQty" to mathsQty,
+                            "scienceQty" to scienceQty,
+                            "ssQty" to ssQty,
+                            "gujaratiVyakaranQty" to vyakaranQty,
+                            "comboQty" to comboQty,
+                            "autoComboCount" to autoComboCount,
+                            "totalCombos" to totalCombos,
+                            "remainingMaths" to remainingMaths,
+                            "remainingScience" to remainingScience,
+                            "remainingSs" to remainingSs,
+                            "totalBookUnits" to totalBookUnits,
+                            "totalAmount" to totalAmount,
+                            "status" to "pending",
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    .awaitResult()
+
+                val summaryParts = mutableListOf<String>()
+                if (totalCombos > 0) summaryParts.add("$totalCombos કોમ્બો")
+                if (remainingMaths > 0) summaryParts.add("$remainingMaths ગણિત")
+                if (remainingScience > 0) summaryParts.add("$remainingScience વિજ્ઞાન")
+                if (remainingSs > 0) summaryParts.add("$remainingSs સા.વિ.")
+                if (vyakaranQty > 0) summaryParts.add("$vyakaranQty વ્યાકરણ")
+                val summaryStr = summaryParts.joinToString(" + ").ifBlank { "Quick Book Order" }
+
+                runCatching {
+                    localDb.collection("admin_notifications").document("custord_$orderId")
+                        .set(
+                            mapOf(
+                                "category" to "book_order",
+                                "title" to "નવો બુક ઓર્ડર ₹$totalAmount",
+                                "body" to "$customerName (+91 $mobileNumber) • $summaryStr • પિન: $pincode",
+                                "actorName" to customerName.take(80),
+                                "actorMobile" to mobileNumber,
+                                "actorId" to uid,
+                                "targetRoute" to "admin_customer_orders",
+                                "referenceId" to orderId,
+                                "isRead" to false,
+                                "readBy" to emptyList<String>(),
+                                "pushDispatched" to false,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                        .awaitResult()
+                }
+
+                resolveCallSuccess(callId, JSONObject().put("id", orderId).toString())
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.WRITE, "customer_book_orders")
+                resolveCallError(callId, e.localizedMessage ?: "ઓર્ડર સેવ કરવામાં ભૂલ આવી.")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun markCustomerBookOrderStatus(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Firebase Firestore is not initialized.")
+            return
+        }
+        if (!isCurrentUserAdmin()) {
+            resolveCallError(callId, "Admin authentication required.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val obj = JSONObject(payloadJson)
+                val orderId = obj.optString("orderId").trim()
+                val nextStatus = if (obj.optString("status").trim() == "completed") "completed" else "pending"
+                val adminNote = obj.optString("adminNote").trim().take(300)
+                if (orderId.isEmpty()) {
+                    resolveCallError(callId, "Invalid order ID.")
+                    return@launch
+                }
+                val updates = hashMapOf<String, Any?>(
+                    "status" to nextStatus,
+                    "completedAt" to if (nextStatus == "completed") FieldValue.serverTimestamp() else null,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (obj.has("adminNote")) {
+                    updates["adminNote"] = adminNote
+                }
+                localDb.collection("customer_book_orders").document(orderId)
+                    .update(updates)
+                    .awaitResult()
+                resolveCallSuccess(callId, "true")
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.UPDATE, "customer_book_orders")
+                resolveCallError(callId, e.localizedMessage ?: "ઓર્ડર સ્થિતિ બદલવામાં ભૂલ આવી.")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun deleteCustomerBookOrder(callId: String, orderIdRaw: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Firebase Firestore is not initialized.")
+            return
+        }
+        if (!isCurrentUserAdmin()) {
+            resolveCallError(callId, "Admin authentication required.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val orderId = orderIdRaw.trim()
+                if (orderId.isEmpty()) {
+                    resolveCallError(callId, "Invalid order ID.")
+                    return@launch
+                }
+                localDb.collection("customer_book_orders").document(orderId).delete().awaitResult()
+                resolveCallSuccess(callId, "true")
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.DELETE, "customer_book_orders/$orderIdRaw")
                 resolveCallError(callId, e.localizedMessage ?: "ઓર્ડર કાઢવામાં ભૂલ આવી.")
             }
         }
@@ -4819,9 +5054,9 @@ class NativeFirebaseBridge(
                 val rawId = obj.optString("notifId", "").trim().replace(Regex("[^a-zA-Z0-9_-]"), "_").take(120)
                 val notifId = rawId.ifBlank { "evt_${UUID.randomUUID().toString().replace("-", "").take(20)}" }
                 val category = obj.optString("category", "data_update")
-                val validCategory = if (category in listOf("registration", "login", "payment", "code_redeem", "quiz_activity", "data_update", "admin_chat")) category else "data_update"
+                val validCategory = if (category in listOf("registration", "login", "payment", "code_redeem", "quiz_activity", "data_update", "admin_chat", "book_order")) category else "data_update"
                 val targetRoute = obj.optString("targetRoute", "admin_notifications")
-                val validRoute = if (targetRoute in listOf("admin_requests", "admin_codes", "admin_students", "admin_updates", "admin_notifications")) targetRoute else "admin_notifications"
+                val validRoute = if (targetRoute in listOf("admin_requests", "admin_codes", "admin_students", "admin_updates", "admin_notifications", "admin_customer_orders")) targetRoute else "admin_notifications"
                 val ref = localDb.collection("admin_notifications").document(notifId)
                 // Direct create write (non-admin students have allow create but NOT allow get on admin_notifications)
                 ref.set(
@@ -5660,6 +5895,32 @@ class NativeFirebaseBridge(
         put("science", (doc.getLong("science") ?: 350L).toInt())
         put("social_science", (doc.getLong("social_science") ?: 300L).toInt())
         put("updatedByUid", doc.getString("updatedByUid").orEmpty())
+        put("updatedAt", serializeTimestamp(doc.getTimestamp("updatedAt")))
+    }
+
+    private fun serializeCustomerBookOrder(doc: DocumentSnapshot): JSONObject = JSONObject().apply {
+        put("id", doc.id)
+        put("userId", doc.getString("userId").orEmpty())
+        put("customerName", doc.getString("customerName").orEmpty())
+        put("mobileNumber", doc.getString("mobileNumber").orEmpty())
+        put("address", doc.getString("address").orEmpty())
+        put("pincode", doc.getString("pincode").orEmpty())
+        put("mathsQty", (doc.getLong("mathsQty") ?: 0L).toInt())
+        put("scienceQty", (doc.getLong("scienceQty") ?: 0L).toInt())
+        put("ssQty", (doc.getLong("ssQty") ?: 0L).toInt())
+        put("gujaratiVyakaranQty", (doc.getLong("gujaratiVyakaranQty") ?: 0L).toInt())
+        put("comboQty", (doc.getLong("comboQty") ?: 0L).toInt())
+        put("autoComboCount", (doc.getLong("autoComboCount") ?: 0L).toInt())
+        put("totalCombos", (doc.getLong("totalCombos") ?: 0L).toInt())
+        put("remainingMaths", (doc.getLong("remainingMaths") ?: 0L).toInt())
+        put("remainingScience", (doc.getLong("remainingScience") ?: 0L).toInt())
+        put("remainingSs", (doc.getLong("remainingSs") ?: 0L).toInt())
+        put("totalBookUnits", (doc.getLong("totalBookUnits") ?: 0L).toInt())
+        put("totalAmount", (doc.getLong("totalAmount") ?: 0L).toInt())
+        put("status", doc.getString("status") ?: "pending")
+        put("adminNote", doc.getString("adminNote").orEmpty())
+        put("completedAt", serializeTimestamp(doc.getTimestamp("completedAt")))
+        put("createdAt", serializeTimestamp(doc.getTimestamp("createdAt")))
         put("updatedAt", serializeTimestamp(doc.getTimestamp("updatedAt")))
     }
 

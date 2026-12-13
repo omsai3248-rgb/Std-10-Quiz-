@@ -1413,6 +1413,7 @@ private fun guessMimeType(path: String): String {
         "webp" -> "image/webp"
         "ttf" -> "font/ttf"
         "woff2" -> "font/woff2"
+        "pdf" -> "application/pdf"
         else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
     }
 }

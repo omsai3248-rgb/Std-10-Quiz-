@@ -1843,6 +1843,119 @@ test("/generated_papers requires Admin or paperGeneratorAccess and enforces stri
   await assertSucceeds(adminDb.collection("generated_papers").doc("paper_admin1").delete());
 });
 
+test("/customer_book_orders enforces signed-in pending order creation, auto-combo integrity, and admin completion", async () => {
+  const now = new Date();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "omsai3248@gmail.com",
+    email_verified: true,
+  }).firestore();
 
+  const validCustomerOrder = {
+    userId: ALICE_UID,
+    customerName: "Ramesh Patel",
+    mobileNumber: "9876543210",
+    address: "12 Shanti Nagar, Rajkot",
+    pincode: "360001",
+    mathsQty: 2,
+    scienceQty: 1,
+    ssQty: 1,
+    gujaratiVyakaranQty: 1,
+    comboQty: 1,
+    autoComboCount: 1,
+    totalCombos: 2,
+    remainingMaths: 1,
+    remainingScience: 0,
+    remainingSs: 0,
+    totalBookUnits: 8,
+    totalAmount: 950,
+    status: "pending",
+    createdAt: now,
+    updatedAt: now,
+  };
 
+  // Unauthenticated blocked
+  await assertFails(
+    unauthDb.collection("customer_book_orders").doc("custord_1").set(validCustomerOrder)
+  );
+  await assertFails(unauthDb.collection("customer_book_orders").get());
 
+  // Signed-in student cannot spoof completed status, another userId, or bad combo math
+  await assertFails(
+    aliceDb.collection("customer_book_orders").doc("custord_bad_status").set({
+      ...validCustomerOrder,
+      status: "completed",
+    })
+  );
+  await assertFails(
+    aliceDb.collection("customer_book_orders").doc("custord_bad_uid").set({
+      ...validCustomerOrder,
+      userId: BOB_UID,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("customer_book_orders").doc("custord_bad_combo").set({
+      ...validCustomerOrder,
+      autoComboCount: 0,
+      totalCombos: 1,
+      remainingMaths: 2,
+      remainingScience: 1,
+      remainingSs: 1,
+    })
+  );
+
+  // Alice CAN submit a valid pending order and read her own order
+  await assertSucceeds(
+    aliceDb.collection("customer_book_orders").doc("custord_1").set(validCustomerOrder)
+  );
+  await assertSucceeds(
+    aliceDb.collection("customer_book_orders").doc("custord_1").get()
+  );
+
+  // Alice CAN create the matching book_order admin notification
+  await assertSucceeds(
+    aliceDb.collection("admin_notifications").doc("custord_custord_1").set({
+      category: "book_order",
+      title: "નવો બુક ઓર્ડર ₹950",
+      body: "Ramesh Patel (+91 9876543210) • 2 Combo",
+      actorName: "Ramesh Patel",
+      actorMobile: "9876543210",
+      actorId: ALICE_UID,
+      targetRoute: "admin_customer_orders",
+      referenceId: "custord_1",
+      isRead: false,
+      readBy: [],
+      pushDispatched: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Bob CANNOT read or modify Alice's order, and Alice CANNOT mark her own order completed
+  await assertFails(bobDb.collection("customer_book_orders").doc("custord_1").get());
+  await assertFails(aliceDb.collection("customer_book_orders").doc("custord_1").update({
+    status: "completed",
+    updatedAt: now,
+  }));
+
+  // Admin CAN list all customer orders, mark completed, and delete
+  await assertSucceeds(adminDb.collection("customer_book_orders").get());
+  await assertSucceeds(
+    adminDb.collection("customer_book_orders").doc("custord_1").update({
+      status: "completed",
+      completedAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("customer_book_orders").doc("custord_1").delete()
+  );
+});

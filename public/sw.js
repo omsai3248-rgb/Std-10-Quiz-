@@ -118,7 +118,8 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/fonts/') ||
-    url.pathname.startsWith('/images/')
+    url.pathname.startsWith('/images/') ||
+    url.pathname.startsWith('/quick-books/')
   ) {
     event.respondWith(
       (async () => {

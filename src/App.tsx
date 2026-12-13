@@ -38,6 +38,7 @@ import {
   deleteAdminNotificationItem,
   deleteAppReleaseRecord,
   deleteBookOrderAdmin,
+  deleteCustomerBookOrderAdmin,
   deletePaymentRequestAdmin,
   deletePushBroadcastNotification,
   deleteStudentAdmin,
@@ -66,6 +67,7 @@ import {
   markAdminChatMessagesRead,
   markAdminNotificationAsRead,
   markAllAdminNotificationsAsRead,
+  markCustomerBookOrderStatusAdmin,
   markFreeMockTestUsed,
   markPaperDemoUsed,
   observeAdminChatMessages,
@@ -79,6 +81,7 @@ import {
   observeAppAuthState,
   observeBookOrders,
   observeBookStocksMap,
+  observeCustomerBookOrders,
   observeMyPaymentRequests,
   observeMyQuizAttempts,
   observePaymentRequestsByIds,
@@ -106,6 +109,7 @@ import {
   signInUserWithGoogle,
   signOutAdminSession,
   signOutUserSession,
+  submitCustomerBookOrder,
   submitPaymentRequest,
   syncAdminDeltaSince,
   syncAdminProfileAndPushToken,
@@ -166,6 +170,8 @@ import {
   type AdminChatThread,
   type BookOrder,
   type BookStockMap,
+  type CustomerBookOrder,
+  type CustomerBookOrderStatus,
   type AdminDeepLinkPayload,
   type AdminFocusedTarget,
   type AdminInvite,
@@ -204,12 +210,16 @@ const LazyQuizPlayScreen = lazy(() =>
 const LazyPaperGeneratorScreen = lazy(() =>
   import('./screens/PaperGeneratorScreen').then((m) => ({ default: m.PaperGeneratorScreen }))
 );
+const LazyQuickBookDemoScreen = lazy(() =>
+  import('./screens/QuickBookDemoScreen').then((m) => ({ default: m.QuickBookDemoScreen }))
+);
 
 type AppRoute =
   | { name: 'public'; tab: PublicTabId }
   | { name: 'subject'; subjectId: QuizSubjectId }
   | { name: 'quiz'; subjectId: QuizSubjectId; chapterId: string }
-  | { name: 'paper_generator'; returnTo?: 'quiz' | 'admin'; focusFolder?: 'std10' | 'std9' };
+  | { name: 'paper_generator'; returnTo?: 'quiz' | 'admin'; focusFolder?: 'std10' | 'std9' }
+  | { name: 'quick_book_demo'; initialView?: 'demos' | 'order' };
 
 const LOCAL_UNLOCKS_KEY = 'std10_unlocked_subjects_v2';
 const LEGACY_UNLOCKS_KEY = 'std10_unlocked_subjects_v1';
@@ -459,6 +469,7 @@ const AppContent: React.FC = () => {
   const [allCodes, setAllCodes] = useState<AccessCode[]>([]);
   const [allStudents, setAllStudents] = useState<StudentProfile[]>([]);
   const [bookOrders, setBookOrders] = useState<BookOrder[]>([]);
+  const [customerBookOrders, setCustomerBookOrders] = useState<CustomerBookOrder[]>([]);
   const [bookStocksMap, setBookStocksMap] = useState<BookStockMap>({});
   const [releaseConfig, setReleaseConfig] = useState<AppReleaseConfig | null>(null);
 
@@ -652,6 +663,7 @@ const AppContent: React.FC = () => {
         setAllPayments([]);
         setAllCodes([]);
         setAllStudents([]);
+        setCustomerBookOrders([]);
         setAdminProfile(null);
         setAdminDirectory([]);
         setAdminInvites([]);
@@ -705,6 +717,8 @@ const AppContent: React.FC = () => {
         return 'chat';
       case 'admin_requests':
         return 'requests';
+      case 'admin_customer_orders':
+        return 'customer_orders';
       case 'admin_codes':
         return 'used_codes';
       case 'admin_students':
@@ -715,6 +729,7 @@ const AppContent: React.FC = () => {
         const cat = String(payload.category ?? payload.broadcastCategory ?? '').trim();
         if (cat === 'registration' || cat === 'login' || cat === 'quiz_activity') return 'students';
         if (cat === 'payment') return 'requests';
+        if (cat === 'book_order') return 'customer_orders';
         if (cat === 'code_redeem') return 'used_codes';
         if (cat === 'admin_chat') return 'chat';
         return 'notifications';
@@ -1009,6 +1024,7 @@ const AppContent: React.FC = () => {
             registration: 'registrations',
             login: 'logins',
             payment: 'payments',
+            book_order: 'payments',
             code_redeem: 'codeRedemptions',
             quiz_activity: 'quizActivity',
             data_update: 'dataUpdates',
@@ -1020,6 +1036,7 @@ const AppContent: React.FC = () => {
             if (isSoundEnabledRef.current) quizAudioPlayer.playAdminAlertChime();
             const targetTabMap: Record<string, AdminTabId> = {
               admin_requests: 'requests',
+              admin_customer_orders: 'customer_orders',
               admin_codes: 'used_codes',
               admin_students: 'students',
               admin_updates: 'updates',
@@ -1290,6 +1307,7 @@ const AppContent: React.FC = () => {
       setAllPayments([]);
       setAllCodes([]);
       setAllStudents([]);
+      setCustomerBookOrders([]);
       setLiveSyncState('paused');
       return;
     }
@@ -1325,6 +1343,10 @@ const AppContent: React.FC = () => {
     };
 
     const unsubs = [
+      observeCustomerBookOrders((orders) => {
+        setCustomerBookOrders(orders);
+      }, onAdminListenerError),
+
       observeBookOrders((orders) => {
         setBookOrders(orders);
       }, onAdminListenerError),
@@ -3077,6 +3099,28 @@ const AppContent: React.FC = () => {
         />
       </Suspense>
     );
+  } else if (route.name === 'quick_book_demo' && canAccessAppHome) {
+    bodyNode = (
+      <Suspense fallback={routeSpinner}>
+        <LazyQuickBookDemoScreen
+          studentName={effectiveStudentName}
+          studentMobile={linkedMobile10 || savedUserMeta.mobile}
+          initialView={route.initialView ?? 'demos'}
+          onBack={() => setRoute({ name: 'public', tab: 'quiz' })}
+          onSubmitOrder={async (input) => {
+            try {
+              const res = await submitCustomerBookOrder(input);
+              return res.id;
+            } catch (err) {
+              const msg = formatAppError(err, 'ઓર્ડર સબમિટ કરવામાં ભૂલ આવી.');
+              setBanner({ isError: true, message: msg });
+              throw new Error(msg);
+            }
+          }}
+          onNotify={(msg, isErr) => setBanner({ isError: Boolean(isErr), message: msg })}
+        />
+      </Suspense>
+    );
   } else if (route.name === 'public' && route.tab === 'admin' && isAdmin) {
     bodyNode = (
       <Suspense fallback={routeSpinner}>
@@ -3266,6 +3310,32 @@ const AppContent: React.FC = () => {
               throw err;
             }
           }}
+          customerOrders={customerBookOrders}
+          onToggleCustomerOrderStatus={async (orderId, nextStatus: CustomerBookOrderStatus) => {
+            try {
+              await markCustomerBookOrderStatusAdmin(orderId, nextStatus);
+              setBanner({
+                isError: false,
+                message:
+                  nextStatus === 'completed'
+                    ? 'ઓર્ડર Complete તરીકે અપડેટ થયો ✓'
+                    : 'ઓર્ડર ફરી Pending માં મૂકાયો.',
+              });
+            } catch (err) {
+              setBanner({ isError: true, message: formatAppError(err, 'ઓર્ડર સ્થિતિ બદલવામાં ભૂલ આવી.') });
+            }
+          }}
+          onDeleteCustomerBookOrder={async (order) => {
+            try {
+              await deleteCustomerBookOrderAdmin(order.id);
+              setBanner({
+                isError: false,
+                message: `${order.customerName} નો ઓર્ડર કાઢી નાખવામાં આવ્યો.`,
+              });
+            } catch (err) {
+              setBanner({ isError: true, message: formatAppError(err, 'ઓર્ડર કાઢવામાં ભૂલ આવી.') });
+            }
+          }}
         />
       </Suspense>
     );
@@ -3366,7 +3436,9 @@ const AppContent: React.FC = () => {
       );
     }
   } else {
-    const pendingBadge = allPayments.filter((p) => p.status === 'pending').length;
+    const pendingBadge =
+      allPayments.filter((p) => p.status === 'pending').length +
+      customerBookOrders.filter((o) => o.status === 'pending').length;
     const unreadNotifBadge = adminNotifications.filter(
       (n) => !n.isRead && (!authUser?.uid || !n.readBy.includes(authUser.uid))
     ).length;
@@ -3493,6 +3565,9 @@ const AppContent: React.FC = () => {
                   ? (focusFolder) =>
                       setRoute({ name: 'paper_generator', returnTo: 'quiz', focusFolder })
                   : undefined
+              }
+              onOpenQuickBookDemo={(initialView = 'demos') =>
+                setRoute({ name: 'quick_book_demo', initialView })
               }
               onSubmitPayment={handleSubmitPayment}
               onRedeemCode={handleRedeemCode}

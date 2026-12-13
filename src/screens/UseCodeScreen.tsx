@@ -18,13 +18,17 @@ import {
   Lock,
   Radio,
   ScrollText,
+  ShoppingBag,
+  Sparkles,
   WifiOff,
   XCircle,
 } from 'lucide-react';
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
+import { QUICK_BOOKS_CATALOG } from '../data/quickBooksCatalog';
 import { std10SubjectMetas } from '../data/curriculum/std10Curriculum';
 import { AppUpdateFooterCard } from '../components/AppUpdateComponents';
 import { ProFolderGraphic } from '../components/ProFolderCard';
+import { QuickBookMockup } from '../components/QuickBookMockup';
 import { SubjectPaymentModal } from '../components/SubjectPaymentModal';
 import { useTranslation } from '../i18n/translations';
 import type { SyncStatusSnapshot } from '../services/syncManager';
@@ -107,6 +111,7 @@ interface UseCodeScreenProps {
   activeFolder?: HomeFolderId;
   onChangeFolder?: (folder: HomeFolderId) => void;
   onOpenPaperGenerator?: (focusFolder?: 'std10' | 'std9') => void;
+  onOpenQuickBookDemo?: (initialView?: 'demos' | 'order') => void;
   onSubmitPayment: (params: {
     studentName: string;
     mobileNumber: string;
@@ -146,6 +151,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   activeFolder,
   onChangeFolder,
   onOpenPaperGenerator,
+  onOpenQuickBookDemo,
   onSubmitPayment,
   onRedeemCode,
   onOpenSubject,
@@ -290,6 +296,16 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                 <span>પેપર જનરેટ</span>
               </button>
             )}
+            {onOpenQuickBookDemo && (
+              <button
+                type="button"
+                onClick={() => onOpenQuickBookDemo('demos')}
+                className="w-full min-h-[46px] px-3 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-extrabold flex items-center gap-2.5 text-left cursor-pointer text-[#B45309] dark:text-[#FCD34D]"
+              >
+                <ShoppingBag className="h-4 w-4 shrink-0" />
+                <span>Quick Book Demo</span>
+              </button>
+            )}
           </aside>
         )}
 
@@ -305,74 +321,137 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
             id="subjects-section"
             className={`${useSplitLayout && hasSideActivity ? 'xl:col-span-8' : ''} space-y-4`}
           >
-            {/* ==================== HOME ROOT: ONLY 3 CLEAN PROFESSIONAL FOLDERS ==================== */}
+            {/* ==================== HOME ROOT: COMPACT AD BANNER + 4 CLEAN FOLDERS ==================== */}
             {currentFolder === 'root' && (
-              <div
-                className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-5 pt-1"
-                data-testid="home_three_folders_view"
-              >
-                {/* FOLDER 1: ધોરણ 9 */}
-                <button
-                  type="button"
-                  data-testid="home_folder_std9"
-                  onClick={() => selectFolder('std9')}
-                  className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-violet-400 dark:hover:border-violet-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(109,40,217,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
-                >
-                  <div className="group-hover:-translate-y-1 transition-transform duration-200">
-                    <ProFolderGraphic
-                      size="lg"
-                      tabColor="#4C1D95"
-                      frontStart="#8B5CF6"
-                      frontEnd="#6D28D9"
-                      icon={<GraduationCap className="h-6 w-6" />}
-                    />
-                  </div>
-                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
-                    ધોરણ 9
-                  </h3>
-                </button>
+              <div className="space-y-4 pt-1">
+                {/* Compact Top Advertisement Strip (નાની પટ્ટી) */}
+                {onOpenQuickBookDemo && (
+                  <button
+                    type="button"
+                    data-testid="home_quick_book_ad_banner"
+                    onClick={() => onOpenQuickBookDemo('demos')}
+                    className="group w-full rounded-2xl bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/75 to-[#EFF6FF] dark:from-[#451A03]/60 dark:via-[#1E293B] dark:to-[#172554]/60 border border-amber-300/90 dark:border-amber-700/70 px-3.5 py-2.5 shadow-sm hover:shadow-md active:scale-[0.99] transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center -space-x-3 pr-1 shrink-0">
+                        {QUICK_BOOKS_CATALOG.map((book) => (
+                          <QuickBookMockup
+                            key={book.id}
+                            coverUrl={book.coverUrl}
+                            title={book.titleGu}
+                            accentHex={book.accentHex}
+                            size="mini"
+                          />
+                        ))}
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[#B45309] dark:text-[#FCD34D]">
+                          <Sparkles className="h-3 w-3 shrink-0" />
+                          <span>Quick Book Series</span>
+                        </div>
+                        <p className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                          Quick Book Series ની બુક્સ ઓર્ડર કરો
+                        </p>
+                        <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                          3 ફ્રી ડેમો PDF જુઓ • 1 ક્લિકમાં ઓર્ડર કરો
+                        </p>
+                      </div>
+                    </div>
 
-                {/* FOLDER 2: ધોરણ 10 */}
-                <button
-                  type="button"
-                  data-testid="home_folder_std10"
-                  onClick={() => selectFolder('std10')}
-                  className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(29,78,216,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
-                >
-                  <div className="group-hover:-translate-y-1 transition-transform duration-200">
-                    <ProFolderGraphic
-                      size="lg"
-                      tabColor="#1E3A8A"
-                      frontStart="#3B82F6"
-                      frontEnd="#1D4ED8"
-                      icon={<BookOpen className="h-6 w-6" />}
-                    />
-                  </div>
-                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
-                    ધોરણ 10
-                  </h3>
-                </button>
+                    <span className="shrink-0 rounded-xl bg-[#B45309] group-hover:bg-[#92400E] text-white px-3 py-2 text-[11px] font-extrabold shadow-sm">
+                      જુઓ / ઓર્ડર
+                    </span>
+                  </button>
+                )}
 
-                {/* FOLDER 3: પેપર જનરેટ */}
-                <button
-                  type="button"
-                  data-testid="home_folder_paper_gen"
-                  onClick={() => onOpenPaperGenerator?.()}
-                  className="col-span-2 sm:col-span-1 group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-emerald-400 dark:hover:border-emerald-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(4,120,87,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                <div
+                  className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5"
+                  data-testid="home_three_folders_view"
                 >
-                  <div className="group-hover:-translate-y-1 transition-transform duration-200">
-                    <ProFolderGraphic
-                      size="lg"
-                      tabColor="#065F46"
-                      frontStart="#10B981"
-                      frontEnd="#047857"
-                      icon={<FileText className="h-6 w-6" />}
-                    />
-                  </div>
-                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
-                    પેપર જનરેટ
-                  </h3>
-                </button>
+                  {/* FOLDER 1: ધોરણ 9 */}
+                  <button
+                    type="button"
+                    data-testid="home_folder_std9"
+                    onClick={() => selectFolder('std9')}
+                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-violet-400 dark:hover:border-violet-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(109,40,217,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                  >
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                      <ProFolderGraphic
+                        size="lg"
+                        tabColor="#4C1D95"
+                        frontStart="#8B5CF6"
+                        frontEnd="#6D28D9"
+                        icon={<GraduationCap className="h-6 w-6" />}
+                      />
+                    </div>
+                    <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+                      ધોરણ 9
+                    </h3>
+                  </button>
+
+                  {/* FOLDER 2: ધોરણ 10 */}
+                  <button
+                    type="button"
+                    data-testid="home_folder_std10"
+                    onClick={() => selectFolder('std10')}
+                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(29,78,216,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                  >
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                      <ProFolderGraphic
+                        size="lg"
+                        tabColor="#1E3A8A"
+                        frontStart="#3B82F6"
+                        frontEnd="#1D4ED8"
+                        icon={<BookOpen className="h-6 w-6" />}
+                      />
+                    </div>
+                    <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+                      ધોરણ 10
+                    </h3>
+                  </button>
+
+                  {/* FOLDER 3: પેપર જનરેટ */}
+                  <button
+                    type="button"
+                    data-testid="home_folder_paper_gen"
+                    onClick={() => onOpenPaperGenerator?.()}
+                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-emerald-400 dark:hover:border-emerald-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(4,120,87,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                  >
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                      <ProFolderGraphic
+                        size="lg"
+                        tabColor="#065F46"
+                        frontStart="#10B981"
+                        frontEnd="#047857"
+                        icon={<FileText className="h-6 w-6" />}
+                      />
+                    </div>
+                    <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+                      પેપર જનરેટ
+                    </h3>
+                  </button>
+
+                  {/* FOLDER 4: Quick Book Demo */}
+                  <button
+                    type="button"
+                    data-testid="home_folder_quick_book_demo"
+                    onClick={() => onOpenQuickBookDemo?.('demos')}
+                    className="group rounded-3xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-700/80 hover:border-amber-400 dark:hover:border-amber-500 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.10)] hover:shadow-[0_14px_30px_-10px_rgba(180,83,9,0.28)] active:scale-[0.98] transition-all duration-200 px-4 py-6 sm:py-7 flex flex-col items-center justify-center gap-3.5 cursor-pointer"
+                  >
+                    <div className="group-hover:-translate-y-1 transition-transform duration-200">
+                      <ProFolderGraphic
+                        size="lg"
+                        tabColor="#92400E"
+                        frontStart="#F59E0B"
+                        frontEnd="#B45309"
+                        icon={<ShoppingBag className="h-6 w-6" />}
+                      />
+                    </div>
+                    <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] text-center">
+                      Quick Book Demo
+                    </h3>
+                  </button>
+                </div>
               </div>
             )}
 

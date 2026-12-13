@@ -29,6 +29,7 @@ const CATEGORY_TO_PREF_KEY = {
   quiz_activity: "quizActivity",
   data_update: "dataUpdates",
   admin_chat: "adminChat",
+  book_order: "payments",
 };
 
 const INVALID_TOKEN_CODES = new Set([
@@ -205,6 +206,44 @@ exports.onAppConfigWritten = onDocumentWritten(
   }
 );
 
+// 6b. Customer Quick Book Order submitted -> immediate Admin Notification + Push Alert
+exports.onCustomerBookOrderCreated = onDocumentCreated(
+  {
+    region: REGION,
+    database: FIRESTORE_DATABASE_ID,
+    document: "customer_book_orders/{orderId}",
+  },
+  async (event) => {
+    const data = event.data?.data();
+    if (!data) return;
+    const orderId = event.params.orderId;
+    const name = safeString(data.customerName, 60) || "Customer";
+    const mobile = safeString(data.mobileNumber, 15);
+    const totalAmount = Number(data.totalAmount || 0);
+    const totalCombos = Number(data.totalCombos || 0);
+    const vyakaranQty = Number(data.gujaratiVyakaranQty || 0);
+    const extraSingles =
+      Number(data.remainingMaths || 0) +
+      Number(data.remainingScience || 0) +
+      Number(data.remainingSs || 0);
+    const parts = [];
+    if (totalCombos > 0) parts.push(`${totalCombos} Combo`);
+    if (extraSingles > 0) parts.push(`${extraSingles} Book`);
+    if (vyakaranQty > 0) parts.push(`${vyakaranQty} Vyakaran`);
+    const summaryText = parts.length > 0 ? parts.join(" + ") : "Quick Book Order";
+    await createDeterministicNotification(`custord_${orderId}`, {
+      category: "book_order",
+      title: `નવો બુક ઓર્ડર ₹${totalAmount}`,
+      body: `${name} (+91 ${mobile}) • ${summaryText} • પિન: ${safeString(data.pincode, 10)}`,
+      actorName: name,
+      actorMobile: mobile,
+      actorId: safeString(data.userId, 128),
+      targetRoute: "admin_customer_orders",
+      referenceId: orderId,
+    });
+  }
+);
+
 // 7. Push Dispatcher for Admin Notification Center events
 exports.onAdminNotificationCreated = onDocumentCreated(
   {
@@ -274,9 +313,11 @@ exports.onAdminNotificationCreated = onDocumentCreated(
         ? "admin_students"
         : category === "payment"
           ? "admin_requests"
-          : category === "code_redeem"
-            ? "admin_codes"
-            : "admin_notifications");
+          : category === "book_order"
+            ? "admin_customer_orders"
+            : category === "code_redeem"
+              ? "admin_codes"
+              : "admin_notifications");
     const referenceId = safeString(data.referenceId, 128);
     const dedupeTag = `act_${notifId}`;
 

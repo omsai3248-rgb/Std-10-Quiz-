@@ -952,14 +952,16 @@ export type AdminNotificationCategory =
   | 'code_redeem'
   | 'quiz_activity'
   | 'data_update'
-  | 'admin_chat';
+  | 'admin_chat'
+  | 'book_order';
 
 export type AdminNotificationRoute =
   | 'admin_requests'
   | 'admin_codes'
   | 'admin_students'
   | 'admin_updates'
-  | 'admin_notifications';
+  | 'admin_notifications'
+  | 'admin_customer_orders';
 
 export type PushBroadcastCategory = 'admin_message' | 'exam_notice' | 'app_update';
 
@@ -1122,6 +1124,7 @@ export interface AdminDeepLinkPayload {
 export interface AdminFocusedTarget {
   tab:
     | 'requests'
+    | 'customer_orders'
     | 'book_orders'
     | 'all_codes'
     | 'used_codes'
@@ -1183,3 +1186,43 @@ export const DEFAULT_BOOK_STOCK: BookStockInventory = {
   social_science: 300,
 };
 
+export type CustomerBookOrderStatus = 'pending' | 'completed';
+
+export interface CustomerBookOrder {
+  id: string;
+  userId: string;
+  customerName: string;
+  mobileNumber: string;
+  address: string;
+  pincode: string;
+  mathsQty: number;
+  scienceQty: number;
+  ssQty: number;
+  gujaratiVyakaranQty: number;
+  comboQty: number;
+  autoComboCount: number;
+  totalCombos: number;
+  remainingMaths: number;
+  remainingScience: number;
+  remainingSs: number;
+  totalBookUnits: number;
+  totalAmount: number;
+  status: CustomerBookOrderStatus;
+  adminNote?: string;
+  completedAt?: Timestamp | null;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface CreateCustomerBookOrderInput {
+  customerName: string;
+  mobileNumber: string;
+  address: string;
+  pincode: string;
+  mathsQty: number;
+  scienceQty: number;
+  ssQty: number;
+  gujaratiVyakaranQty: number;
+  comboQty: number;
+  totalAmount: number;
+}

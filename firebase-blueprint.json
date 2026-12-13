@@ -201,13 +201,13 @@
       "description": "Persistent Admin Notification Center item tracking key app events with read/unread state and category metadata.",
       "type": "object",
       "properties": {
-        "category": { "type": "string", "enum": ["registration", "login", "payment", "code_redeem", "quiz_activity", "data_update", "admin_chat"] },
+        "category": { "type": "string", "enum": ["registration", "login", "payment", "code_redeem", "quiz_activity", "data_update", "admin_chat", "book_order"] },
         "title": { "type": "string" },
         "body": { "type": "string" },
         "actorName": { "type": "string" },
         "actorMobile": { "type": "string" },
         "actorId": { "type": "string" },
-        "targetRoute": { "type": "string", "enum": ["admin_requests", "admin_codes", "admin_students", "admin_updates", "admin_notifications"] },
+        "targetRoute": { "type": "string", "enum": ["admin_requests", "admin_codes", "admin_students", "admin_updates", "admin_notifications", "admin_customer_orders"] },
         "referenceId": { "type": "string" },
         "isRead": { "type": "boolean" },
         "readBy": { "type": "array", "items": { "type": "string" } },
@@ -434,6 +434,41 @@
         "schoolName", "examName", "examDate", "examTime", "showYearTags",
         "payloadJson", "createdAt", "updatedAt"
       ]
+    },
+    "CustomerBookOrder": {
+      "title": "CustomerBookOrder",
+      "description": "Quick Book Series customer order placed from the app with auto-calculated Maths+Science+SS combos, delivery address, and admin completion status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "pincode": { "type": "string" },
+        "mathsQty": { "type": "integer" },
+        "scienceQty": { "type": "integer" },
+        "ssQty": { "type": "integer" },
+        "gujaratiVyakaranQty": { "type": "integer" },
+        "comboQty": { "type": "integer" },
+        "autoComboCount": { "type": "integer" },
+        "totalCombos": { "type": "integer" },
+        "remainingMaths": { "type": "integer" },
+        "remainingScience": { "type": "integer" },
+        "remainingSs": { "type": "integer" },
+        "totalBookUnits": { "type": "integer" },
+        "totalAmount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "adminNote": { "type": "string" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "customerName", "mobileNumber", "address", "pincode",
+        "mathsQty", "scienceQty", "ssQty", "gujaratiVyakaranQty", "comboQty",
+        "autoComboCount", "totalCombos", "remainingMaths", "remainingScience",
+        "remainingSs", "totalBookUnits", "totalAmount", "status", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -516,6 +551,10 @@
     "/generated_papers/{paperId}": {
       "schema": { "$ref": "#/entities/GeneratedPaper" },
       "description": "Saved Std 10 exam papers isolated per authorized userId for re-opening, previewing, downloading, sharing, and printing."
+    },
+    "/customer_book_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CustomerBookOrder" },
+      "description": "Customer book orders placed from Quick Book Demo & Order checkout, readable and completable by Admin."
     }
   }
 }

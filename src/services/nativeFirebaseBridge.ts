@@ -14,6 +14,8 @@ import type {
   BookOrderPaymentStatus,
   BookStockInventory,
   BookStockMap,
+  CustomerBookOrder,
+  CustomerBookOrderStatus,
   InspectedApkMetadata,
   InstalledAppInfo,
   PaymentRequest,
@@ -121,6 +123,9 @@ interface AndroidFirebaseBridgeApi {
   toggleBookOrderStatus?: (callId: string, payloadJson: string) => void;
   deleteBookOrder?: (callId: string, orderId: string) => void;
   updateBookStock?: (callId: string, payloadJson: string) => void;
+  submitCustomerBookOrder?: (callId: string, payloadJson: string) => void;
+  markCustomerBookOrderStatus?: (callId: string, payloadJson: string) => void;
+  deleteCustomerBookOrder?: (callId: string, orderId: string) => void;
 }
 
 declare global {
@@ -158,6 +163,7 @@ declare global {
     __onNativeBookOrders?: (list: BookOrder[]) => void;
     __onNativeBookStock?: (stock: BookStockInventory | null) => void;
     __onNativeBookStocksMap?: (stocks: BookStockMap) => void;
+    __onNativeCustomerBookOrders?: (list: CustomerBookOrder[]) => void;
   }
 }
 
@@ -242,6 +248,7 @@ const adminDeepLinkListeners = new Set<(payload: AdminDeepLinkPayload) => void>(
 const bookOrdersListeners = new Set<(list: BookOrder[]) => void>();
 const bookStockListeners = new Set<(stock: BookStockInventory | null) => void>();
 const bookStocksMapListeners = new Set<(stocks: BookStockMap) => void>();
+const customerBookOrdersListeners = new Set<(list: CustomerBookOrder[]) => void>();
 
 let latestAuthUser: AppAuthUser | null | undefined;
 let latestReleaseConfig: AppReleaseConfig | null | undefined;
@@ -265,6 +272,7 @@ let latestAdminChatMessages: AdminChatMessage[] | undefined;
 let latestBookOrders: BookOrder[] | undefined;
 let latestBookStock: BookStockInventory | null | undefined;
 let latestBookStocksMap: BookStockMap | undefined;
+let latestCustomerBookOrders: CustomerBookOrder[] | undefined;
 
 if (typeof window !== 'undefined') {
   window.__resolveNativeFirebaseCall = (callId, ok, payload) => {
@@ -289,6 +297,7 @@ if (typeof window !== 'undefined') {
       latestBookOrders = undefined;
       latestBookStock = undefined;
       latestBookStocksMap = undefined;
+      latestCustomerBookOrders = undefined;
     }
     authListeners.forEach((cb) => cb(latestAuthUser ?? null));
   };
@@ -462,6 +471,11 @@ if (typeof window !== 'undefined') {
       latestBookStock = latestBookStocksMap.inventory;
       bookStockListeners.forEach((cb) => cb(latestBookStock ?? null));
     }
+  };
+
+  window.__onNativeCustomerBookOrders = (list) => {
+    latestCustomerBookOrders = Array.isArray(list) ? list : [];
+    customerBookOrdersListeners.forEach((cb) => cb(latestCustomerBookOrders!));
   };
 }
 
@@ -1166,5 +1180,42 @@ export async function updateNativeBookStock(stock: {
   });
 }
 
+export function subscribeNativeCustomerBookOrders(
+  cb: (list: CustomerBookOrder[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  customerBookOrdersListeners.add(cb);
+  if (onError) adminErrorListeners.add(onError);
+  if (latestCustomerBookOrders !== undefined) cb(latestCustomerBookOrders);
+  ensureNativeAdminListenersStarted();
+  return () => {
+    customerBookOrdersListeners.delete(cb);
+    if (onError) adminErrorListeners.delete(onError);
+    maybeStopNativeAdminListeners();
+  };
+}
 
+export async function submitNativeCustomerBookOrder(payload: Record<string, unknown>): Promise<{ id: string }> {
+  return invokeNativeBridgeCall<{ id: string }>((callId) => {
+    window.AndroidFirebaseBridge?.submitCustomerBookOrder?.(callId, JSON.stringify(payload));
+  });
+}
 
+export async function markNativeCustomerBookOrderStatus(
+  orderId: string,
+  status: CustomerBookOrderStatus,
+  adminNote?: string
+): Promise<void> {
+  await invokeNativeBridgeCall((callId) => {
+    window.AndroidFirebaseBridge?.markCustomerBookOrderStatus?.(
+      callId,
+      JSON.stringify({ orderId, status, ...(adminNote !== undefined ? { adminNote } : {}) })
+    );
+  });
+}
+
+export async function deleteNativeCustomerBookOrder(orderId: string): Promise<void> {
+  await invokeNativeBridgeCall((callId) => {
+    window.AndroidFirebaseBridge?.deleteCustomerBookOrder?.(callId, orderId);
+  });
+}

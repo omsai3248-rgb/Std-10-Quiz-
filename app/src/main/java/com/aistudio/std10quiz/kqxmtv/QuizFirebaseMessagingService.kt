@@ -153,6 +153,7 @@ class QuizFirebaseMessagingService : FirebaseMessagingService() {
             when (category) {
                 "registration", "login", "quiz_activity" -> "admin_students"
                 "payment" -> "admin_requests"
+                "book_order" -> "admin_customer_orders"
                 "code_redeem" -> "admin_codes"
                 "admin_chat" -> "admin_chat"
                 else -> "admin_notifications"
