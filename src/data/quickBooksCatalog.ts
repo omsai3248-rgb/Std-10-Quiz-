@@ -1,4 +1,4 @@
-export type QuickBookId = 'maths' | 'science' | 'social_science';
+export type QuickBookId = 'maths' | 'science' | 'social_science' | 'gujarati_grammar';
 
 export interface QuickDemoBookInfo {
   id: QuickBookId;
@@ -77,22 +77,28 @@ export const QUICK_BOOKS_CATALOG: QuickDemoBookInfo[] = [
     accentHex: '#78350F',
     accentBgClass: 'from-amber-950 to-stone-950',
   },
-];
-
-export const QUICK_BOOK_ALL_COVERS = [
-  ...QUICK_BOOKS_CATALOG.map((book) => ({
-    id: book.id,
-    titleGu: book.titleGu,
-    coverUrl: book.coverUrl,
-    accentHex: book.accentHex,
-  })),
   {
-    id: QUICK_GUJARATI_GRAMMAR_BOOKLET.id,
-    titleGu: QUICK_GUJARATI_GRAMMAR_BOOKLET.titleGu,
-    coverUrl: QUICK_GUJARATI_GRAMMAR_BOOKLET.coverUrl,
-    accentHex: QUICK_GUJARATI_GRAMMAR_BOOKLET.accentHex,
+    id: 'gujarati_grammar',
+    titleGu: 'Quick Gujarati Grammar (ગુજરાતી વ્યાકરણ)',
+    titleEn: 'Quick Gujarati Grammar',
+    subtitleGu: 'ધોરણ 10 • 600+ હેતુલક્ષી પ્રશ્નો (કોમ્બો સાથે ફ્રી)',
+    subtitleEn: 'Std 10 • 600+ Objective Grammar Questions (Free with Combo)',
+    badgeText: 'Quick Grammar 2027',
+    coverUrl: '/quick-books/cover_gujarati_grammar.jpg',
+    pdfUrl: '/quick-books/quick_gujarati_grammar_demo.pdf',
+    fileName: 'Quick_Gujarati_Grammar_Demo_Book.pdf',
+    priceInr: QUICK_BOOK_PRICES.vyakaranBooklet,
+    accentHex: '#111827',
+    accentBgClass: 'from-slate-900 to-zinc-900',
   },
 ];
+
+export const QUICK_BOOK_ALL_COVERS = QUICK_BOOKS_CATALOG.map((book) => ({
+  id: book.id,
+  titleGu: book.titleGu,
+  coverUrl: book.coverUrl,
+  accentHex: book.accentHex,
+}));
 
 export interface QuickBookQuantities {
   mathsQty: number;

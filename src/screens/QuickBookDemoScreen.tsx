@@ -116,7 +116,9 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
             ? 'mathsQty'
             : book.id === 'science'
               ? 'scienceQty'
-              : 'ssQty';
+              : book.id === 'gujarati_grammar'
+                ? 'gujaratiVyakaranQty'
+                : 'ssQty';
         return {
           ...prev,
           [key]: prev[key] > 0 ? prev[key] : 1,
@@ -324,7 +326,7 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                 Quick Book Series
               </h1>
               <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
-                3 ફ્રી ડેમો PDF • સરળ ઓર્ડર
+                {QUICK_BOOKS_CATALOG.length} ફ્રી ડેમો PDF • સરળ ઓર્ડર
               </p>
             </div>
           </div>
@@ -341,7 +343,7 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
               }`}
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" />
-              <span>ડેમો (3)</span>
+              <span>ડેમો ({QUICK_BOOKS_CATALOG.length})</span>
             </button>
             <button
               type="button"
@@ -374,7 +376,7 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                   <span>ધોરણ 10 • 2027 નવી આવૃત્તિ ડેમો</span>
                 </div>
                 <h2 className="text-base sm:text-xl font-extrabold">
-                  ત્રણેય બુક્સની ફ્રી ડેમો PDF જુઓ અને શેર કરો
+                  ચારેય બુક્સની ફ્રી ડેમો PDF જુઓ અને શેર કરો
                 </h2>
                 <p className="text-xs sm:text-sm text-blue-100">
                   દરેક બુકની નીચે Preview (ફુલ સ્ક્રીન), Share અને Order વિકલ્પ છે. કોમ્બો માત્ર ₹{QUICK_BOOK_PRICES.comboPack} માં — <strong>ફ્રી કુરિયર + ગુજરાતી બુકલેટ ફ્રી + એપ એક્સેસ ફ્રી!</strong>
@@ -391,10 +393,10 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
               </button>
             </section>
 
-            {/* 3 Demo Books Grid */}
+            {/* 4 Demo Books Grid */}
             <section
               data-testid="quick_book_demos_grid"
-              className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
             >
               {QUICK_BOOKS_CATALOG.map((book) => {
                 const isSharingThis = sharingBookId === book.id;
@@ -422,7 +424,9 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                           {book.subtitleGu}
                         </p>
                         <p className="text-xs font-extrabold text-[#047857] dark:text-[#6EE7B7] pt-0.5">
-                          બુક કિંમત: ₹{book.priceInr} • ડેમો PDF ફ્રી
+                          {book.id === 'gujarati_grammar'
+                            ? `બુક કિંમત: ₹${book.priceInr} (કોમ્બો સાથે ફ્રી) • ડેમો PDF ફ્રી`
+                            : `બુક કિંમત: ₹${book.priceInr} • ડેમો PDF ફ્રી`}
                         </p>
                       </div>
                     </div>

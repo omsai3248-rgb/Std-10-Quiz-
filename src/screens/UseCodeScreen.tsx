@@ -366,7 +366,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                           Quick Book Series ની બુક્સ ઓર્ડર કરો
                         </p>
                         <p className="text-[11px] font-semibold leading-snug text-[#64748B] dark:text-[#94A3B8]">
-                          3 ફ્રી ડેમો PDF જુઓ • 1 ક્લિકમાં ઓર્ડર કરો
+                          {QUICK_BOOK_ALL_COVERS.length} ફ્રી ડેમો PDF જુઓ • 1 ક્લિકમાં ઓર્ડર કરો
                         </p>
                       </div>
                     </div>
