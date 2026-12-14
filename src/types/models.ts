@@ -457,11 +457,11 @@ export const ALL_PAPER_CODE_SCOPES: PaperCodeScopeId[] = [
   'paper_all',
 ];
 
-export const PRICE_SINGLE_SUBJECT = 24;
-export const PRICE_ALL_SUBJECTS = 49;
-export const PRICE_TST_QUIZ_BUNDLE = 25;
-export const PRICE_PAPER_SINGLE = 25;
-export const PRICE_PAPER_TST_BUNDLE = 25;
+export const PRICE_SINGLE_SUBJECT = 49;
+export const PRICE_ALL_SUBJECTS = 99;
+export const PRICE_TST_QUIZ_BUNDLE = 99;
+export const PRICE_PAPER_SINGLE = 49;
+export const PRICE_PAPER_TST_BUNDLE = 99;
 export const PRICE_PAPER_ALL = 125;
 
 export function isPaperCodeScope(scope: string): scope is PaperCodeScopeId {
@@ -1208,6 +1208,7 @@ export interface CustomerBookOrder {
   totalBookUnits: number;
   totalAmount: number;
   status: CustomerBookOrderStatus;
+  source?: 'app' | 'website';
   adminNote?: string;
   completedAt?: Timestamp | null;
   createdAt: Timestamp | null;

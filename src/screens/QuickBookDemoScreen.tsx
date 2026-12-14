@@ -309,38 +309,38 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
       {/* Sticky Header */}
       <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               data-testid="quick_book_back_btn"
               onClick={onBack}
               aria-label="પાછા જાઓ"
-              className="min-h-[48px] min-w-[48px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-lg font-extrabold truncate">
+              <h1 className="text-sm sm:text-lg font-extrabold truncate leading-tight">
                 Quick Book Series
               </h1>
               <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
-                3 ફ્રી ડેમો PDF • સરળ ઓનલાઇન ઓર્ડર
+                3 ફ્રી ડેમો PDF • સરળ ઓર્ડર
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-[#EFF4FA] dark:bg-[#0F172A] p-1 rounded-xl border border-[#E2E8F0] dark:border-[#334155] shrink-0">
+          <div className="flex items-center gap-1 bg-[#EFF4FA] dark:bg-[#0F172A] p-1 rounded-xl border border-[#E2E8F0] dark:border-[#334155] shrink-0">
             <button
               type="button"
               data-testid="quick_book_tab_demos"
               onClick={() => setActiveView('demos')}
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-colors ${
                 activeView === 'demos'
                   ? 'bg-[#1E3A8A] text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              <BookOpen className="h-3.5 w-3.5" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
               <span>ડેમો (3)</span>
             </button>
             <button
@@ -350,13 +350,13 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                 setActiveView('order');
                 if (checkoutStep === 'submitted') setCheckoutStep('quantities');
               }}
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-colors ${
                 activeView === 'order'
                   ? 'bg-amber-500 text-slate-950 shadow-sm'
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              <ShoppingBag className="h-3.5 w-3.5" />
+              <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
               <span>ઓર્ડર</span>
             </button>
           </div>
@@ -519,67 +519,107 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     {quantityRows.map((row) => {
                       const val = quantities[row.key];
+                      const isMultiCover = row.coverUrls.length > 1;
                       return (
                         <div
                           key={row.key}
-                          className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${row.accentCls}`}
+                          className={`rounded-2xl border p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${row.accentCls}`}
                         >
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="flex items-center -space-x-5 shrink-0">
-                              {row.coverUrls.map((url, idx) => (
-                                <img
-                                  key={`${row.key}_cov_${idx}`}
-                                  src={url}
-                                  alt={row.title}
-                                  className="w-10 h-14 rounded object-cover border border-slate-300 dark:border-slate-600 shadow-sm bg-white"
-                                />
-                              ))}
+                          <div
+                            className={`flex ${
+                              isMultiCover ? 'flex-col sm:flex-row sm:items-center' : 'items-center'
+                            } gap-3 min-w-0 flex-1`}
+                          >
+                            <div className="flex items-center justify-between gap-2 shrink-0">
+                              <div
+                                className={`flex items-center shrink-0 ${
+                                  isMultiCover ? '-space-x-3 sm:-space-x-4' : ''
+                                }`}
+                              >
+                                {row.coverUrls.map((url, idx) => (
+                                  <img
+                                    key={`${row.key}_cov_${idx}`}
+                                    src={url}
+                                    alt={row.title}
+                                    className="w-11 h-[62px] rounded-md object-cover border border-slate-300 dark:border-slate-600 shadow-sm bg-white"
+                                  />
+                                ))}
+                              </div>
+                              {isMultiCover && row.badge && (
+                                <span className="sm:hidden shrink-0 rounded-full bg-indigo-600 text-white px-2.5 py-1 text-[11px] font-extrabold shadow-sm">
+                                  {row.badge}
+                                </span>
+                              )}
                             </div>
-                            <div className="min-w-0 flex-1 space-y-0.5">
+
+                            <div className="min-w-0 flex-1 space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="text-sm font-extrabold">{row.title}</p>
+                                <p className="text-sm font-extrabold leading-snug text-[#0F172A] dark:text-[#F8FAFC]">
+                                  {row.title}
+                                </p>
                                 {row.badge && (
-                                  <span className="rounded-full bg-indigo-600 text-white px-2 py-0.5 text-[10px] font-extrabold">
+                                  <span
+                                    className={`${
+                                      isMultiCover ? 'hidden sm:inline-flex' : 'inline-flex'
+                                    } shrink-0 rounded-full bg-indigo-600 text-white px-2 py-0.5 text-[10px] font-extrabold`}
+                                  >
                                     {row.badge}
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                                {row.subtitle} • <strong className="text-[#0F172A] dark:text-white">{row.priceLabel}</strong>
+                              <p className="text-xs leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                                {row.subtitle}
+                                <span className="hidden sm:inline">
+                                  {' • '}
+                                  <strong className="text-[#0F172A] dark:text-white">
+                                    {row.priceLabel}
+                                  </strong>
+                                </span>
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              disabled={val <= 0}
-                              data-testid={`qty_minus_${row.key}`}
-                              onClick={() => updateQty(row.key, -1)}
-                              aria-label={`${row.title} ઘટાડો`}
-                              className="h-11 w-11 rounded-xl border border-[#CBD5E1] dark:border-[#475569] bg-white dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
-                            >
-                              <Minus className="h-4 w-4" />
-                            </button>
-                            <span
-                              data-testid={`qty_value_${row.key}`}
-                              className="w-9 text-center text-base font-extrabold tabular-nums"
-                            >
-                              {val}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={val >= 99}
-                              data-testid={`qty_plus_${row.key}`}
-                              onClick={() => updateQty(row.key, 1)}
-                              aria-label={`${row.title} વધારો`}
-                              className="h-11 w-11 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white disabled:opacity-40 flex items-center justify-center cursor-pointer"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </button>
+                          <div className="flex items-center justify-between sm:justify-end gap-3 pt-2.5 sm:pt-0 border-t border-slate-200/80 dark:border-slate-700/70 sm:border-t-0 shrink-0">
+                            <div className="sm:hidden flex items-baseline gap-1.5">
+                              <span className="text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC] tabular-nums">
+                                {row.priceLabel}
+                              </span>
+                              <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                {isMultiCover ? 'કોમ્બો કિંમત' : 'પ્રતિ નંગ'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={val <= 0}
+                                data-testid={`qty_minus_${row.key}`}
+                                onClick={() => updateQty(row.key, -1)}
+                                aria-label={`${row.title} ઘટાડો`}
+                                className="h-11 w-11 rounded-xl border border-[#CBD5E1] dark:border-[#475569] bg-white dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                              >
+                                <Minus className="h-4 w-4" />
+                              </button>
+                              <span
+                                data-testid={`qty_value_${row.key}`}
+                                className="w-9 text-center text-base font-extrabold tabular-nums"
+                              >
+                                {val}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={val >= 99}
+                                data-testid={`qty_plus_${row.key}`}
+                                onClick={() => updateQty(row.key, 1)}
+                                aria-label={`${row.title} વધારો`}
+                                className="h-11 w-11 rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                              >
+                                <Plus className="h-4 w-4" />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );
@@ -592,12 +632,12 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
                   data-testid="quick_book_auto_combo_box"
                   className="rounded-3xl bg-[#EFF4FA] dark:bg-[#1E293B] border border-blue-200 dark:border-blue-900/70 p-4 sm:p-5 space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]">
-                      <Package className="h-4 w-4" />
+                  <div className="flex items-start justify-between gap-2.5">
+                    <span className="flex items-start gap-1.5 min-w-0 text-xs font-extrabold leading-snug text-[#1E3A8A] dark:text-[#93C5FD]">
+                      <Package className="h-4 w-4 shrink-0 mt-0.5" />
                       <span>ઓટો કોમ્બો ગણતરી (Maths + Science + SS = 1 Combo)</span>
                     </span>
-                    <span className="text-lg font-extrabold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
+                    <span className="shrink-0 text-lg font-extrabold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
                       ₹{calc.totalAmount}
                     </span>
                   </div>

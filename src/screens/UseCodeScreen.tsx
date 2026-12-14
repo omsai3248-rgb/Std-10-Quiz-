@@ -333,10 +333,18 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                     type="button"
                     data-testid="home_quick_book_ad_banner"
                     onClick={() => onOpenQuickBookDemo('demos')}
-                    className="group w-full rounded-2xl bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/75 to-[#EFF6FF] dark:from-[#451A03]/60 dark:via-[#1E293B] dark:to-[#172554]/60 border border-amber-300/90 dark:border-amber-700/70 px-3.5 py-2.5 shadow-sm hover:shadow-md active:scale-[0.99] transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
+                    className="group w-full rounded-2xl bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/75 to-[#EFF6FF] dark:from-[#451A03]/60 dark:via-[#1E293B] dark:to-[#172554]/60 border border-amber-300/90 dark:border-amber-700/70 p-3.5 shadow-sm hover:shadow-md active:scale-[0.99] transition-all flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3.5 text-left cursor-pointer"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex items-center -space-x-3.5 pr-1.5 shrink-0">
+                    {/* Mobile full-width offer strip */}
+                    <div className="sm:hidden inline-flex items-start gap-1.5 rounded-xl bg-amber-100/85 dark:bg-amber-950/60 border border-amber-300/60 dark:border-amber-700/50 px-2.5 py-1.5 text-[11px] font-extrabold leading-snug text-[#B45309] dark:text-[#FCD34D]">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        કોમ્બો ₹{QUICK_BOOK_PRICES.comboPack} • ફ્રી કુરિયર + ગુજરાતી બુકલેટ + એપ એક્સેસ
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="flex items-center -space-x-4 sm:-space-x-3.5 pr-1 shrink-0">
                         {QUICK_BOOK_ALL_COVERS.map((book) => (
                           <QuickBookMockup
                             key={book.id}
@@ -347,21 +355,23 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                           />
                         ))}
                       </div>
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[#B45309] dark:text-[#FCD34D]">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="hidden sm:inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wide text-[#B45309] dark:text-[#FCD34D]">
                           <Sparkles className="h-3 w-3 shrink-0" />
-                          <span>કોમ્બો ₹{QUICK_BOOK_PRICES.comboPack} • ફ્રી કુરિયર + ગુજરાતી બુકલેટ + એપ એક્સેસ</span>
+                          <span>
+                            કોમ્બો ₹{QUICK_BOOK_PRICES.comboPack} • ફ્રી કુરિયર + ગુજરાતી બુકલેટ + એપ એક્સેસ
+                          </span>
                         </div>
-                        <p className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                        <p className="text-[13px] sm:text-sm font-extrabold leading-snug text-[#0F172A] dark:text-[#F8FAFC]">
                           Quick Book Series ની બુક્સ ઓર્ડર કરો
                         </p>
-                        <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                        <p className="text-[11px] font-semibold leading-snug text-[#64748B] dark:text-[#94A3B8]">
                           3 ફ્રી ડેમો PDF જુઓ • 1 ક્લિકમાં ઓર્ડર કરો
                         </p>
                       </div>
                     </div>
 
-                    <span className="shrink-0 rounded-xl bg-[#B45309] group-hover:bg-[#92400E] text-white px-3 py-2 text-[11px] font-extrabold shadow-sm">
+                    <span className="w-full sm:w-auto text-center shrink-0 rounded-xl bg-[#B45309] group-hover:bg-[#92400E] text-white px-3.5 py-2 text-xs font-extrabold shadow-sm">
                       જુઓ / ઓર્ડર
                     </span>
                   </button>

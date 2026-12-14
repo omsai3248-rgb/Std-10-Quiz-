@@ -458,6 +458,7 @@
         "totalBookUnits": { "type": "integer" },
         "totalAmount": { "type": "integer" },
         "status": { "type": "string", "enum": ["pending", "completed"] },
+        "source": { "type": "string", "enum": ["app", "website"] },
         "adminNote": { "type": "string" },
         "completedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },

@@ -1805,13 +1805,21 @@ test("/generated_papers requires Admin or paperGeneratorAccess and enforces stri
     });
   });
 
-  // Alice (paperGeneratorAccess: false) CANNOT create or read generated papers
+  // Unauthenticated visitor CANNOT create or read generated papers
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
   await assertFails(
+    unauthDb.collection("generated_papers").doc("paper_unauth").set(validPaper(ALICE_UID))
+  );
+  await assertFails(unauthDb.collection("generated_papers").get());
+
+  // Alice (signed-in free demo user) CAN create and read her own generated paper, but NOT Bob's
+  await assertSucceeds(
     aliceDb.collection("generated_papers").doc("paper_a1").set(validPaper(ALICE_UID))
   );
-  await assertFails(
+  await assertSucceeds(
     aliceDb.collection("generated_papers").where("userId", "==", ALICE_UID).get()
   );
+  await assertSucceeds(aliceDb.collection("generated_papers").doc("paper_a1").delete());
 
   // Bob (paperGeneratorAccess: true) CAN create, list own, update own, and delete own papers
   await assertSucceeds(
@@ -1958,4 +1966,61 @@ test("/customer_book_orders enforces signed-in pending order creation, auto-comb
   await assertSucceeds(
     adminDb.collection("customer_book_orders").doc("custord_1").delete()
   );
+
+  // Public website visitor (NO Google login) CAN create a strictly validated pending order
+  const webOrderId = "webord_1760000000000_ab12";
+  const validWebOrder = {
+    ...validCustomerOrder,
+    userId: "web_guest",
+    source: "website",
+  };
+  await assertSucceeds(
+    unauthDb.collection("customer_book_orders").doc(webOrderId).set(validWebOrder)
+  );
+  // Website visitor CAN also log unread book_order admin notification
+  await assertSucceeds(
+    unauthDb.collection("admin_notifications").doc(`webnotif_${webOrderId}`).set({
+      category: "book_order",
+      title: "નવો વેબસાઇટ બુક ઓર્ડર ₹950",
+      body: "Ramesh Patel (+91 9876543210) • 2 Combo • પિન: 360001",
+      actorName: "Ramesh Patel",
+      actorMobile: "9876543210",
+      actorId: "web_guest",
+      targetRoute: "admin_customer_orders",
+      referenceId: webOrderId,
+      isRead: false,
+      readBy: [],
+      pushDispatched: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Unauthenticated website visitor CANNOT read back, list, update, delete, or spoof completed status
+  await assertFails(unauthDb.collection("customer_book_orders").doc(webOrderId).get());
+  await assertFails(unauthDb.collection("customer_book_orders").get());
+  await assertFails(
+    unauthDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "completed",
+      updatedAt: now,
+    })
+  );
+  await assertFails(unauthDb.collection("customer_book_orders").doc(webOrderId).delete());
+  await assertFails(
+    unauthDb.collection("customer_book_orders").doc("webord_1760000000001_cd34").set({
+      ...validWebOrder,
+      status: "completed",
+    })
+  );
+
+  // Admin CAN read, mark completed, and delete the website order
+  await assertSucceeds(adminDb.collection("customer_book_orders").doc(webOrderId).get());
+  await assertSucceeds(
+    adminDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "completed",
+      completedAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(adminDb.collection("customer_book_orders").doc(webOrderId).delete());
 });

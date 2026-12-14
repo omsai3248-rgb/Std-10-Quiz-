@@ -34,7 +34,12 @@ import {
 import { quizAudioPlayer } from '../services/audioPlayer';
 import { buildInteractiveChapterQuestions } from '../utils/interactiveQuestionParser';
 import { computeQuizResponsiveMetrics } from '../utils/quizResponsive';
-import type { QuizChapter, QuizQuestion, QuizSubject } from '../types/models';
+import {
+  PRICE_TST_QUIZ_BUNDLE,
+  type QuizChapter,
+  type QuizQuestion,
+  type QuizSubject,
+} from '../types/models';
 
 const LETTER_PREFIX_REGEX = /^\([A-D]\)\s+/;
 const POSITIONAL_TAIL_OPTION_REGEX =
@@ -1490,7 +1495,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
                     {chapter.isMockTest && !hasFolderAccess && (
                       <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/40 p-3.5 text-xs sm:text-sm font-bold text-[#92400E] dark:text-[#FDE68A] text-center">
                         {subject.id === 'tst_paper_1' || subject.id === 'tst_paper_2'
-                          ? 'તમારો ૧ ફ્રી ડેમો પૂર્ણ થઈ ગયો છે. TST પેપર 1 અને 2 બંને અનલૉક કરવા ₹25 પેમેન્ટ કરો અથવા કોડ નાખો.'
+                          ? `તમારો ૧ ફ્રી ડેમો પૂર્ણ થઈ ગયો છે. TST પેપર 1 અને 2 બંને અનલૉક કરવા ₹${PRICE_TST_QUIZ_BUNDLE} પેમેન્ટ કરો અથવા કોડ નાખો.`
                           : `તમારો ૧ ફ્રી બોર્ડ પરીક્ષા મોક ટેસ્ટ પૂર્ણ થઈ ગયો છે. અનલિમિટેડ મોક ટેસ્ટ આપવા માટે ${subject.title} ફોલ્ડર અનલૉક કરો.`}
                       </div>
                     )}

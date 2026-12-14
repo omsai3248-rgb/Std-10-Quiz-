@@ -5115,6 +5115,7 @@ function mapCustomerBookOrderDoc(
     ),
     totalAmount: Math.max(0, Math.round(Number(data.totalAmount ?? 0) || 0)),
     status: data.status === 'completed' ? 'completed' : 'pending',
+    source: data.source === 'website' || id.startsWith('webord_') ? 'website' : 'app',
     adminNote: typeof data.adminNote === 'string' ? data.adminNote.trim() : '',
     completedAt: (data.completedAt as Timestamp | null) ?? null,
     createdAt: (data.createdAt as Timestamp | null) ?? null,

@@ -38,6 +38,10 @@ import {
   ALL_PAPER_CODE_SCOPES,
   ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
+  PRICE_PAPER_ALL,
+  PRICE_PAPER_SINGLE,
+  PRICE_PAPER_TST_BUNDLE,
+  PRICE_TST_QUIZ_BUNDLE,
   displayPaymentTransactionRef,
   getDefaultPrefix,
   getFixedPlanPrice,
@@ -215,7 +219,9 @@ const DirectMobileCodeCard: React.FC<{
                 : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
             }`}
           >
-            {lang === 'en' ? 'Paper Codes (₹25)' : 'પેપર કોડ (Paper • ₹25)'}
+            {lang === 'en'
+              ? `Paper Codes (₹${PRICE_PAPER_SINGLE})`
+              : `પેપર કોડ (Paper • ₹${PRICE_PAPER_SINGLE})`}
           </button>
         </div>
 
@@ -1137,15 +1143,17 @@ export const AdminAllCodesTab: React.FC<{
                     : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8]'
                 }`}
               >
-                {lang === 'en' ? 'Paper Codes (₹25)' : 'પેપર કોડ (Paper • ₹25)'}
+                {lang === 'en'
+                  ? `Paper Codes (₹${PRICE_PAPER_SINGLE})`
+                  : `પેપર કોડ (Paper • ₹${PRICE_PAPER_SINGLE})`}
               </button>
             </div>
 
             <p className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
               {genCategory === 'paper'
                 ? lang === 'en'
-                  ? 'Select Paper Scope (₹25 per Std 10 subject or TST bundle, ₹125 All Papers)'
-                  : 'પેપર વિષય પસંદ કરો (ધો.10 દરેક વિષય ₹25, TST બંને પેપર ₹25, બધા ₹125)'
+                  ? `Select Paper Scope (₹${PRICE_PAPER_SINGLE} per Std 10 subject, ₹${PRICE_PAPER_TST_BUNDLE} TST bundle, ₹${PRICE_PAPER_ALL} All Papers)`
+                  : `પેપર વિષય પસંદ કરો (ધો.10 દરેક વિષય ₹${PRICE_PAPER_SINGLE}, TST બંને પેપર ₹${PRICE_PAPER_TST_BUNDLE}, બધા ₹${PRICE_PAPER_ALL})`
                 : lang === 'en'
                   ? 'Select Quiz Subject Scope'
                   : 'ક્વિઝ વિષય પસંદ કરો'}
@@ -2397,7 +2405,7 @@ export const AdminStudentsTab: React.FC<{
                       }`}
                     >
                       {hasTstQuiz ? '✓ ' : ''}
-                      {getSubjectDisplayName('tst_quiz', lang)} • ₹25
+                      {getSubjectDisplayName('tst_quiz', lang)} • ₹{PRICE_TST_QUIZ_BUNDLE}
                     </button>
                   </div>
                 </div>

@@ -62,6 +62,8 @@ import {
   type PaperBuildInput,
 } from '../utils/paperPdfExporter';
 import {
+  PRICE_PAPER_SINGLE,
+  PRICE_PAPER_TST_BUNDLE,
   getPaperCodeScopeForSubject,
   getPaperPriceInr,
   getPaperUnlockDisplayName,
@@ -383,7 +385,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
       setUnlockModalTarget({
         subjectId: 'any',
         title: 'પેપર જનરેટર કોડથી અનલૉક કરો',
-        priceInr: 25,
+        priceInr: PRICE_PAPER_SINGLE,
         expectedScope: 'paper_any',
       });
       return;
@@ -963,9 +965,9 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                 </h2>
                 <p className="text-[11px] text-indigo-100">
                   {isTstBundle
-                    ? '₹25 માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક'
+                    ? `₹${PRICE_PAPER_TST_BUNDLE} માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક`
                     : unlockModalTarget.subjectId === 'any'
-                      ? 'ધો.10 (₹25/વિષય) • ધો.9 TST બંને પેપર ₹25'
+                      ? `ધો.10 (₹${PRICE_PAPER_SINGLE}/વિષય) • ધો.9 TST બંને પેપર ₹${PRICE_PAPER_TST_BUNDLE}`
                       : `કિંમત : ₹${unlockModalTarget.priceInr} (આજીવન અનલૉક)`}
                 </p>
               </div>
@@ -1294,7 +1296,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold">
                               <Lock className="h-3 w-3" />
-                              <span>₹25</span>
+                              <span>₹{PRICE_PAPER_SINGLE}</span>
                             </span>
                           )}
                         </div>
@@ -1344,7 +1346,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold">
                               <Lock className="h-3 w-3" />
-                              <span>₹25</span>
+                              <span>₹{PRICE_PAPER_TST_BUNDLE}</span>
                             </span>
                           )}
                         </div>
@@ -1391,7 +1393,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                                   className="min-h-[34px] px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shadow-xs"
                                 >
                                   <KeyRound className="h-3.5 w-3.5" />
-                                  <span>₹25</span>
+                                  <span>₹{PRICE_PAPER_TST_BUNDLE}</span>
                                 </button>
                               )}
                               <button

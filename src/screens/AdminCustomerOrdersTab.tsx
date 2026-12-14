@@ -202,7 +202,7 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
             કોઈ બુક ઓર્ડર મળ્યા નથી
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            જ્યારે કોઈ યુઝર Quick Book Demo માંથી ઓર્ડર કરશે ત્યારે અહીં તારીખ મુજબ તરત દેખાશે.
+            જ્યારે કોઈ યુઝર App અથવા Website પરથી ઓર્ડર કરશે ત્યારે અહીં તારીખ મુજબ તરત દેખાશે.
           </p>
         </div>
       ) : (
@@ -246,6 +246,11 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
                       >
                         {isCompleted ? 'Completed ✓' : 'Pending'}
                       </span>
+                      {(order.source === 'website' || order.id.startsWith('webord_')) && (
+                        <span className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+                          Website
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1">

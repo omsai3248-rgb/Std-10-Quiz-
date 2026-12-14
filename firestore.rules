@@ -1197,6 +1197,10 @@ service cloud.firestore {
                        (existing().userId == request.auth.uid || isAdmin());
     }
 
+    function isValidWebOrderId(id) {
+      return id is string && id.matches('^webord_[0-9]{10,16}_[a-z0-9]{4,12}$');
+    }
+
     function isValidCustomerBookOrder(data) {
       return data.keys().hasAll([
                'userId', 'customerName', 'mobileNumber', 'address', 'pincode',
@@ -1210,7 +1214,7 @@ service cloud.firestore {
                'mathsQty', 'scienceQty', 'ssQty', 'gujaratiVyakaranQty', 'comboQty',
                'autoComboCount', 'totalCombos', 'remainingMaths', 'remainingScience',
                'remainingSs', 'totalBookUnits', 'totalAmount', 'status',
-               'adminNote', 'completedAt', 'createdAt', 'updatedAt'
+               'source', 'adminNote', 'completedAt', 'createdAt', 'updatedAt'
              ]) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
@@ -1235,13 +1239,14 @@ service cloud.firestore {
              data.totalBookUnits is int && data.totalBookUnits >= 1 && data.totalBookUnits <= 1000 &&
              data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 1000000 &&
              data.status in ['pending', 'completed'] &&
+             (!('source' in data) || data.source in ['app', 'website']) &&
              (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
              (!('completedAt' in data) || data.completedAt == null || (data.completedAt is timestamp && data.completedAt <= request.time)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    // Customer Quick Book Series Orders (signed-in customer creates pending order; Admin reads, marks completed, or deletes)
+    // Customer Quick Book Series Orders (signed-in app user or public website visitor creates pending order; Admin reads, marks completed, or deletes)
     match /customer_book_orders/{orderId} {
       allow get: if isAdmin() || (
                     isSignedIn() &&
@@ -1253,12 +1258,19 @@ service cloud.firestore {
                      isSignedIn() &&
                      resource.data.userId == request.auth.uid
                    );
-      allow create: if isSignedIn() &&
-                       isValidId(orderId) &&
+      allow create: if isValidId(orderId) &&
                        isValidCustomerBookOrder(incoming()) &&
-                       incoming().userId == request.auth.uid &&
                        incoming().status == 'pending' &&
-                       (!('completedAt' in incoming()) || incoming().completedAt == null);
+                       (!('completedAt' in incoming()) || incoming().completedAt == null) &&
+                       (!('adminNote' in incoming()) || incoming().adminNote == '') && (
+                         (isSignedIn() && incoming().userId == request.auth.uid) ||
+                         (
+                           isValidWebOrderId(orderId) &&
+                           incoming().userId == 'web_guest' &&
+                           'source' in incoming() &&
+                           incoming().source == 'website'
+                         )
+                       );
       allow update: if isAdmin() &&
                        isValidId(orderId) &&
                        isValidCustomerBookOrder(incoming()) &&
