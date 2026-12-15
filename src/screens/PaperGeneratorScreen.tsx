@@ -82,6 +82,13 @@ import { PaperCustomBuilder } from '../components/PaperCustomBuilder';
 import { PaperSavedList } from '../components/PaperSavedList';
 import { ProFolderGraphic } from '../components/ProFolderCard';
 import { MathFormattedText } from '../components/MathFormattedText';
+import { AcademicYearChoiceBanner } from '../components/AcademicYearChoiceBanner';
+import {
+  getAcademicYearBounds,
+  getCurrentAcademicYear,
+  getPaperSubscriptionStatus,
+  type AcademicYearId,
+} from '../utils/subscriptionUtils';
 
 interface PaperGeneratorScreenProps {
   currentUserId?: string;
@@ -94,7 +101,8 @@ interface PaperGeneratorScreenProps {
     name: string;
     mobile: string;
     expectedSubjectId?: string;
-  }) => Promise<{ code: string; subjectId: string } | undefined>;
+    academicYear?: string;
+  }) => Promise<{ code: string; subjectId: string; academicYear?: string } | undefined>;
   onConsumePaperDemo?: (paperSubjectId: PaperSubjectId) => void;
   initialFocusFolder?: 'std10' | 'std9';
   onBack: () => void;
@@ -328,6 +336,9 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     expectedScope: string;
   } | null>(null);
   const [unlockCodeInput, setUnlockCodeInput] = useState('');
+  const [unlockAcademicYear, setUnlockAcademicYear] = useState<AcademicYearId>(() =>
+    getCurrentAcademicYear()
+  );
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [unlockSuccess, setUnlockSuccess] = useState<string | null>(null);
@@ -379,6 +390,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
 
   const openUnlockModal = useCallback((subjectId: PaperSubjectId | 'any') => {
     setUnlockCodeInput('');
+    setUnlockAcademicYear(getCurrentAcademicYear());
     setUnlockError(null);
     setUnlockSuccess(null);
     if (subjectId === 'any') {
@@ -423,16 +435,22 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
         name: effName,
         mobile: effMobile,
         expectedSubjectId: unlockModalTarget?.expectedScope || 'paper_any',
+        academicYear: unlockAcademicYear,
       });
       if (res) {
         const unlockedLabel = getSubjectDisplayName(res.subjectId, 'gu');
-        const msg = `અભિનંદન! ${unlockedLabel} સફળતાપૂર્વક અનલૉક થઈ ગયું છે (${res.code})`;
+        const resolvedYr = res.academicYear || unlockAcademicYear;
+        const bounds = getAcademicYearBounds(resolvedYr);
+        const isUpcoming = resolvedYr !== getCurrentAcademicYear();
+        const msg = isUpcoming
+          ? `અભિનંદન! ${unlockedLabel} સત્ર ${bounds.id} માટે બુક થઈ ગયું છે — ${bounds.startLabelGu} થી ${bounds.endLabelGu} સુધી ચાલુ રહેશે (${res.code})`
+          : `અભિનંદન! ${unlockedLabel} સફળતાપૂર્વક અનલૉક થઈ ગયું છે (${bounds.endLabelGu} સુધી માન્ય • ${res.code})`;
         setUnlockSuccess(msg);
         setUnlockCodeInput('');
         onNotify?.(msg, false);
         window.setTimeout(() => {
           setUnlockModalTarget(null);
-        }, 1200);
+        }, 1400);
       }
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err ?? '');
@@ -941,21 +959,23 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     const isTstBundle =
       unlockModalTarget.subjectId === 'tst_paper_1' ||
       unlockModalTarget.subjectId === 'tst_paper_2';
+    const selectedBounds = getAcademicYearBounds(unlockAcademicYear);
     const whatsappHref = buildPaperUnlockRequestWhatsAppHref({
       studentName: studentName || student?.fullName || 'વિદ્યાર્થી',
       mobileNumber: studentMobile || student?.mobileNumber || '',
       paperLabel: unlockModalTarget.title,
       priceInr: unlockModalTarget.priceInr,
+      academicYear: unlockAcademicYear,
     });
 
     return (
       <div
-        className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+        className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-label="પેપર અનલૉક કરો"
       >
-        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] shadow-2xl overflow-hidden">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] shadow-2xl overflow-hidden my-auto">
           <div className="bg-gradient-to-r from-[#1E3A8A] via-[#312E81] to-[#6D28D9] text-white px-4 py-3.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <KeyRound className="h-5 w-5 shrink-0" />
@@ -965,10 +985,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                 </h2>
                 <p className="text-[11px] text-indigo-100">
                   {isTstBundle
-                    ? `₹${PRICE_PAPER_TST_BUNDLE} માં TST PAPER 1 અને TST PAPER 2 બંને અનલૉક`
+                    ? `₹${PRICE_PAPER_TST_BUNDLE} માં TST PAPER 1 અને TST PAPER 2 (${selectedBounds.endLabelGu} સુધી)`
                     : unlockModalTarget.subjectId === 'any'
-                      ? `ધો.10 (₹${PRICE_PAPER_SINGLE}/વિષય) • ધો.9 TST બંને પેપર ₹${PRICE_PAPER_TST_BUNDLE}`
-                      : `કિંમત : ₹${unlockModalTarget.priceInr} (આજીવન અનલૉક)`}
+                      ? `ધો.10 (₹${PRICE_PAPER_SINGLE}/વિષય) • ધો.9 TST ₹${PRICE_PAPER_TST_BUNDLE} • સત્ર ${selectedBounds.id}`
+                      : `કિંમત : ₹${unlockModalTarget.priceInr} (વાર્ષિક સત્ર ${selectedBounds.id} • ${selectedBounds.endLabelGu} સુધી)`}
                 </p>
               </div>
             </div>
@@ -984,10 +1004,18 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
           </div>
 
           <div className="p-4 space-y-4">
+            {/* Academic Year Subscription Info / March-April Prompt */}
+            <AcademicYearChoiceBanner
+              selectedYear={unlockAcademicYear}
+              onSelectYear={setUnlockAcademicYear}
+              lang="gu"
+              compact
+            />
+
             {/* Price Highlights */}
             <div className="rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] p-3 text-xs space-y-1">
               <div className="flex items-center justify-between font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                <span>{isTstBundle ? 'TST પેપર બંડલ (Paper 1 + Paper 2)' : 'વિષય અનલૉક ફી'}</span>
+                <span>{isTstBundle ? 'TST પેપર બંડલ (Paper 1 + Paper 2)' : 'વાર્ષિક અનલૉક ફી'}</span>
                 <span className="text-base text-[#047857] dark:text-[#34D399]">
                   ₹{unlockModalTarget.priceInr}
                 </span>
@@ -1067,6 +1095,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   const renderPaperSubjectCard = (bp: PaperBlueprint) => {
     const style = SUBJECT_ACCENT[bp.subjectId];
     const isUnlocked = studentHasPaperAccess(student, bp.subjectId, isAdmin);
+    const subStatus = !isAdmin ? getPaperSubscriptionStatus(student, bp.subjectId) : null;
     const hasDemo = studentHasPaperDemoAvailable(student, bp.subjectId, isAdmin);
     const priceInr = getPaperPriceInr(bp.subjectId);
     const isTst = bp.subjectId === 'tst_paper_1' || bp.subjectId === 'tst_paper_2';
@@ -1087,9 +1116,26 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
             >
               <BookOpen className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-extrabold leading-tight truncate text-[#0F172A] dark:text-[#F8FAFC]">
-              {bp.subjectNameGu}
-            </h3>
+            <div className="min-w-0">
+              <h3 className="text-base font-extrabold leading-tight truncate text-[#0F172A] dark:text-[#F8FAFC]">
+                {bp.subjectNameGu}
+              </h3>
+              {!isAdmin && subStatus?.state === 'active' && subStatus.endLabelGu && (
+                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
+                  {subStatus.endLabelGu} સુધી માન્ય
+                </p>
+              )}
+              {!isAdmin && subStatus?.state === 'upcoming' && subStatus.startLabelGu && (
+                <p className="text-[10px] font-bold text-blue-700 dark:text-blue-300 mt-0.5">
+                  {subStatus.startLabelGu} થી શરૂ ({subStatus.academicYear})
+                </p>
+              )}
+              {!isAdmin && subStatus?.state === 'expired' && subStatus.endLabelGu && (
+                <p className="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                  સત્ર {subStatus.academicYear} પૂર્ણ • રિન્યૂ કરો
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1097,6 +1143,10 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold">
                 <ShieldCheck className="h-3 w-3" />
                 <span>અનલૉક</span>
+              </span>
+            ) : subStatus?.state === 'upcoming' ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-200 px-2.5 py-0.5 text-[10px] font-extrabold">
+                <span>1 જૂન થી</span>
               </span>
             ) : hasDemo ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950/80 text-violet-900 dark:text-violet-200 px-2.5 py-0.5 text-[10px] font-extrabold">

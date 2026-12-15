@@ -51,7 +51,6 @@ import {
   isPaperCodeScope,
   resolveCodeSubjectId,
   resolvePaymentSubjectId,
-  studentHasAllPapersUnlocked,
   studentHasPaperAccess,
   type AccessCode,
   type AdminFocusedTarget,
@@ -70,6 +69,53 @@ import {
   normalizeIndianMobileInput,
   resolvePaymentImageSrc,
 } from '../utils/imageUtils';
+import {
+  getCurrentAcademicYear,
+  getNextAcademicYear,
+  getStudentSubscriptionYearSummary,
+  normalizeAcademicYear,
+  seedLegacyPaperSubscriptions,
+  seedLegacyQuizSubscriptions,
+  type AcademicYearId,
+} from '../utils/subscriptionUtils';
+
+const AcademicYearTogglePills: React.FC<{
+  value: AcademicYearId;
+  onChange: (next: AcademicYearId) => void;
+  lang: 'gu' | 'en';
+  compact?: boolean;
+}> = ({ value, onChange, lang, compact = false }) => {
+  const currentYear = getCurrentAcademicYear();
+  const nextYear = getNextAcademicYear();
+  const options = [
+    { id: currentYear, label: lang === 'en' ? `Session ${currentYear}` : `સત્ર ${currentYear}` },
+    { id: nextYear, label: lang === 'en' ? `Next ${nextYear}` : `આગામી ${nextYear}` },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
+        {lang === 'en' ? 'Academic Year:' : 'શૈક્ષણિક વર્ષ:'}
+      </span>
+      {options.map((opt) => {
+        const active = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onChange(opt.id)}
+            className={`${compact ? 'px-2.5 py-1 text-[11px]' : 'min-h-[34px] px-3 py-1 text-xs'} rounded-lg font-extrabold border transition-colors cursor-pointer ${
+              active
+                ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-[#334155] dark:text-[#CBD5E1]'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 const SUBJECT_LIST = [
   'all',
@@ -90,6 +136,7 @@ const DirectMobileCodeCard: React.FC<{
     mobileNumber: string;
     userName?: string;
     subjectId: string;
+    academicYear?: string;
   }) => Promise<DirectMobileCodeResult>;
   onNotify?: (message: string, isError?: boolean) => void;
 }> = ({ students, isBusy, onGenerateDirectCode, onNotify }) => {
@@ -98,6 +145,7 @@ const DirectMobileCodeCard: React.FC<{
   const [nameInput, setNameInput] = useState('');
   const [codeCategory, setCodeCategory] = useState<'quiz' | 'paper'>('quiz');
   const [subjectId, setSubjectId] = useState<string>('all');
+  const [academicYear, setAcademicYear] = useState<AcademicYearId>(() => getCurrentAcademicYear());
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedResult, setGeneratedResult] = useState<DirectMobileCodeResult | null>(null);
 
@@ -122,6 +170,7 @@ const DirectMobileCodeCard: React.FC<{
         mobileNumber: cleanMobile,
         userName: effectiveName,
         subjectId,
+        academicYear,
       });
       setGeneratedResult(res);
     } catch {
@@ -248,6 +297,8 @@ const DirectMobileCodeCard: React.FC<{
           })}
         </div>
 
+        <AcademicYearTogglePills value={academicYear} onChange={setAcademicYear} lang={lang} />
+
         <button
           type="submit"
           disabled={isBusy || isGenerating || cleanMobile.length !== 10}
@@ -270,6 +321,7 @@ const DirectMobileCodeCard: React.FC<{
                 {generatedResult.userName} • +91 {generatedResult.mobileNumber} •{' '}
                 {getSubjectDisplayName(generatedResult.subjectId, lang)} (₹
                 {generatedResult.amountRupees})
+                {generatedResult.academicYear ? ` • ${generatedResult.academicYear}` : ''}
               </p>
             </div>
             <button
@@ -395,12 +447,13 @@ export const AdminRequestsTab: React.FC<{
   focusedTarget?: AdminFocusedTarget | null;
   onClearFocusedTarget?: () => void;
   onZoomScreenshot: (url: string) => void;
-  onApprove: (req: PaymentRequest, adminNote: string, subjectId: string) => void;
+  onApprove: (req: PaymentRequest, adminNote: string, subjectId: string, academicYear?: string) => void;
   onReject: (req: PaymentRequest, reason: string) => void;
   onGenerateDirectCode: (params: {
     mobileNumber: string;
     userName?: string;
     subjectId: string;
+    academicYear?: string;
   }) => Promise<DirectMobileCodeResult>;
   onDeleteRequest: (req: PaymentRequest) => void;
   onNotify?: (message: string, isError?: boolean) => void;
@@ -555,7 +608,7 @@ const PaymentRequestCard: React.FC<{
   isBusy: boolean;
   isHighlighted?: boolean;
   onZoomScreenshot: (url: string) => void;
-  onApprove: (req: PaymentRequest, adminNote: string, subjectId: string) => void;
+  onApprove: (req: PaymentRequest, adminNote: string, subjectId: string, academicYear?: string) => void;
   onReject: (req: PaymentRequest, reason: string) => void;
   onDeleteRequest: (req: PaymentRequest) => void;
   onNotify?: (message: string, isError?: boolean) => void;
@@ -573,6 +626,9 @@ const PaymentRequestCard: React.FC<{
   const { t } = useTranslation();
   const requestedSubject = resolvePaymentSubjectId(req);
   const [selectedApproveSubject, setSelectedApproveSubject] = useState<string>(requestedSubject);
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState<AcademicYearId>(() =>
+    normalizeAcademicYear(req.academicYear)
+  );
   const [noteInput, setNoteInput] = useState('');
   const [isRejecting, setIsRejecting] = useState(false);
 
@@ -622,6 +678,7 @@ const PaymentRequestCard: React.FC<{
             </span>
             <span className="rounded-md bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE] px-2 py-0.5 text-[11px] font-bold">
               {getSubjectDisplayName(requestedSubject, lang)}
+              {req.academicYear ? ` • ${req.academicYear}` : ''}
             </span>
           </div>
           <button
@@ -740,6 +797,13 @@ const PaymentRequestCard: React.FC<{
             </button>
           </div>
 
+          <AcademicYearTogglePills
+            value={selectedAcademicYear}
+            onChange={setSelectedAcademicYear}
+            lang={lang}
+            compact
+          />
+
           <input
             type="text"
             maxLength={150}
@@ -782,7 +846,9 @@ const PaymentRequestCard: React.FC<{
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => onApprove(req, noteInput, selectedApproveSubject)}
+                onClick={() =>
+                  onApprove(req, noteInput, selectedApproveSubject, selectedAcademicYear)
+                }
                 className="flex-[1.6] h-11 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Check className="h-4 w-4" />
@@ -811,12 +877,14 @@ export const AdminAllCodesTab: React.FC<{
   onGenerateBulkCodes: (
     count: number,
     batchName: string,
-    subjectId: string
+    subjectId: string,
+    academicYear?: string
   ) => Promise<{ batchName: string; codes: string[] } | null> | void;
   onGenerateDirectCode: (params: {
     mobileNumber: string;
     userName?: string;
     subjectId: string;
+    academicYear?: string;
   }) => Promise<DirectMobileCodeResult>;
   onDeleteCode: (item: AccessCode) => void;
   onDeleteUnusedCodes?: (batchName?: string) => Promise<number>;
@@ -849,6 +917,9 @@ export const AdminAllCodesTab: React.FC<{
   const [showGenerator, setShowGenerator] = useState(false);
   const [genCategory, setGenCategory] = useState<'quiz' | 'paper'>('quiz');
   const [genSubjectId, setGenSubjectId] = useState('all');
+  const [genAcademicYear, setGenAcademicYear] = useState<AcademicYearId>(() =>
+    getCurrentAcademicYear()
+  );
   const [countInputText, setCountInputText] = useState('400');
   const [batchName, setBatchName] = useState('Batch 1');
   const [hasCustomBatchName, setHasCustomBatchName] = useState(false);
@@ -1006,7 +1077,12 @@ export const AdminAllCodesTab: React.FC<{
     const parsedCount = Number.parseInt(countInputText, 10) || 10;
     const effectiveCount = Math.max(1, parsedCount);
     const effectiveBatch = (batchName.trim() || suggestedNextBatch).slice(0, 60);
-    const result = await onGenerateBulkCodes(effectiveCount, effectiveBatch, genSubjectId);
+    const result = await onGenerateBulkCodes(
+      effectiveCount,
+      effectiveBatch,
+      genSubjectId,
+      genAcademicYear
+    );
     if (result && result.codes.length > 0) {
       setViewMode('folders');
       setSelectedFolderKey(result.batchName);
@@ -1182,6 +1258,11 @@ export const AdminAllCodesTab: React.FC<{
                 ? `Code format: ${getDefaultPrefix(genSubjectId)} + 5 random chars (e.g. ${getDefaultPrefix(genSubjectId)}XXXXX)`
                 : `કોડ ફોર્મેટ: ${getDefaultPrefix(genSubjectId)} + 5 રેન્ડમ અક્ષર (દા.ત. ${getDefaultPrefix(genSubjectId)}XXXXX)`}
             </p>
+            <AcademicYearTogglePills
+              value={genAcademicYear}
+              onChange={setGenAcademicYear}
+              lang={lang}
+            />
           </div>
 
           {/* Quick Count Presets */}
@@ -1819,6 +1900,11 @@ export const AdminAllCodesTab: React.FC<{
                         >
                           {getSubjectDisplayName(resolvedSub, lang)}
                         </span>
+                        {item.academicYear && (
+                          <span className="rounded-md bg-[#CCFBF1] dark:bg-[#134E4A] text-[#0F766E] dark:text-[#99F6E4] px-2 py-0.5 font-bold">
+                            {item.academicYear}
+                          </span>
+                        )}
                         {item.batchName && (
                           <span className="rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 px-2 py-0.5 font-bold inline-flex items-center gap-1">
                             <Folder className="h-3 w-3" />
@@ -1852,6 +1938,7 @@ export const AdminAllCodesTab: React.FC<{
                                     userName: item.userName,
                                     subjectId: resolvedSub,
                                     amountRupees: item.amountRupees || getFixedPlanPrice(resolvedSub),
+                                    academicYear: item.academicYear,
                                   },
                                   lang
                                 )
@@ -2135,17 +2222,27 @@ export const AdminStudentsTab: React.FC<{
   onLoadMore?: () => void;
   focusedTarget?: AdminFocusedTarget | null;
   onClearFocusedTarget?: () => void;
-  onToggleStudentAccess: (student: StudentProfile, grantAccess: boolean) => void;
-  onToggleStudentPaperAccess?: (student: StudentProfile, grantAccess: boolean) => void;
+  onToggleStudentAccess: (
+    student: StudentProfile,
+    grantAccess: boolean,
+    academicYear?: string
+  ) => void;
+  onToggleStudentPaperAccess?: (
+    student: StudentProfile,
+    grantAccess: boolean,
+    academicYear?: string
+  ) => void;
   onUpdateStudentPaperSubjectAccess?: (
     student: StudentProfile,
     paperKey: PaperUnlockKey,
-    grantAccess: boolean
+    grantAccess: boolean,
+    academicYear?: string
   ) => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
     subjectId: SubjectId | 'tst_quiz',
-    grantAccess: boolean
+    grantAccess: boolean,
+    academicYear?: string
   ) => void;
   onDeleteStudent: (student: StudentProfile) => void;
 }> = ({
@@ -2165,6 +2262,9 @@ export const AdminStudentsTab: React.FC<{
   const { lang, t } = useTranslation();
   const { isLargeScreen } = useAdaptiveDisplay();
   const [searchQuery, setSearchQuery] = useState('');
+  const [targetAcademicYear, setTargetAcademicYear] = useState<AcademicYearId>(() =>
+    getCurrentAcademicYear()
+  );
 
   const focusedRefId = focusedTarget?.referenceId?.trim() ?? '';
   const focusedMobile = focusedTarget?.actorMobile?.replace(/\D/g, '').slice(-10) ?? '';
@@ -2234,6 +2334,20 @@ export const AdminStudentsTab: React.FC<{
         </div>
       </div>
 
+      <div className="rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <AcademicYearTogglePills
+          value={targetAcademicYear}
+          onChange={setTargetAcademicYear}
+          lang={lang}
+          compact
+        />
+        <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+          {lang === 'en'
+            ? `Editing access for session ${targetAcademicYear} (valid till 31 May)`
+            : `સત્ર ${targetAcademicYear} માટે એક્સેસ બદલાશે (31 મે સુધી માન્ય)`}
+        </span>
+      </div>
+
       {filteredStudents.length === 0 ? (
         <EmptyStateCard message={t.noStudentsYet} />
       ) : (
@@ -2241,19 +2355,36 @@ export const AdminStudentsTab: React.FC<{
           className={`grid grid-cols-1 md:grid-cols-2 ${isLargeScreen ? '2xl:grid-cols-3' : ''} gap-3.5`}
         >
           {filteredStudents.map((st) => {
-            const unlockedSet = new Set<string>(
-              (st.unlockedSubjects ?? []).filter((s) => s !== 'all')
-            );
-            if (st.hasQuizAccess) {
+            const quizSubMap = seedLegacyQuizSubscriptions(st);
+            const paperSubMap = seedLegacyPaperSubscriptions(st);
+            const yearSummary = getStudentSubscriptionYearSummary(st);
+
+            const unlockedSet = new Set<string>();
+            if ((quizSubMap.all ?? []).includes(targetAcademicYear)) {
               ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
             }
-            const hasFullStd10 = st.hasQuizAccess || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
+            for (const sub of ALL_SUBJECT_IDS) {
+              if ((quizSubMap[sub] ?? []).includes(targetAcademicYear)) {
+                unlockedSet.add(sub);
+              }
+            }
+            if ((quizSubMap.tst_quiz ?? []).includes(targetAcademicYear)) {
+              unlockedSet.add('tst_quiz');
+            }
+            const hasFullStd10 = ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
             const hasTstQuiz = unlockedSet.has('tst_quiz');
             const hasFull = hasFullStd10 && hasTstQuiz;
             const std10UnlockedCount = ALL_SUBJECT_IDS.filter((s) => unlockedSet.has(s)).length;
-            const hasAllPapers = studentHasAllPapersUnlocked(st);
+
+            const hasPaperKeyForYear = (paperKey: PaperUnlockKey): boolean => {
+              if ((paperSubMap.all ?? []).includes(targetAcademicYear)) return true;
+              return (paperSubMap[paperKey] ?? []).includes(targetAcademicYear);
+            };
+            const hasAllPapers =
+              (paperSubMap.all ?? []).includes(targetAcademicYear) ||
+              ALL_PAPER_UNLOCK_KEYS.every((k) => hasPaperKeyForYear(k));
             const unlockedPaperCount = ALL_PAPER_UNLOCK_KEYS.filter((k) =>
-              studentHasPaperAccess(st, k)
+              hasPaperKeyForYear(k)
             ).length;
             const demoUsedCount = (st.paperDemoUsed ?? []).length;
             const highlighted = isFocusedStudent(st);
@@ -2285,6 +2416,36 @@ export const AdminStudentsTab: React.FC<{
                       <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
                         {st.email}
                       </p>
+                    )}
+                    {(yearSummary.activeYears.length > 0 ||
+                      yearSummary.upcomingYears.length > 0 ||
+                      yearSummary.expiredYears.length > 0) && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {yearSummary.activeYears.map((yr) => (
+                          <span
+                            key={`act_${yr}`}
+                            className="rounded-md bg-[#D1FAE5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0] px-1.5 py-0.5 text-[10px] font-extrabold"
+                          >
+                            {lang === 'en' ? `Active ${yr}` : `ચાલુ ${yr}`}
+                          </span>
+                        ))}
+                        {yearSummary.upcomingYears.map((yr) => (
+                          <span
+                            key={`up_${yr}`}
+                            className="rounded-md bg-[#DBEAFE] dark:bg-[#1E3A5F] text-[#1E3A8A] dark:text-[#DBEAFE] px-1.5 py-0.5 text-[10px] font-extrabold"
+                          >
+                            {lang === 'en' ? `Upcoming ${yr} (1 Jun)` : `આગામી ${yr} (1 જૂન)`}
+                          </span>
+                        ))}
+                        {yearSummary.expiredYears.map((yr) => (
+                          <span
+                            key={`exp_${yr}`}
+                            className="rounded-md bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 text-[10px] font-bold"
+                          >
+                            {lang === 'en' ? `Expired ${yr}` : `પૂર્ણ ${yr}`}
+                          </span>
+                        ))}
+                      </div>
                     )}
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
@@ -2356,7 +2517,7 @@ export const AdminStudentsTab: React.FC<{
                       type="button"
                       disabled={isBusy}
                       data-testid={`toggle_quiz_all_${st.id || st.userId}`}
-                      onClick={() => onToggleStudentAccess(st, !hasFull)}
+                      onClick={() => onToggleStudentAccess(st, !hasFull, targetAcademicYear)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-60 ${
                         hasFull
                           ? 'bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400'
@@ -2381,7 +2542,9 @@ export const AdminStudentsTab: React.FC<{
                           key={subId}
                           type="button"
                           disabled={isBusy}
-                          onClick={() => onUpdateStudentSubjectAccess(st, subId, !active)}
+                          onClick={() =>
+                            onUpdateStudentSubjectAccess(st, subId, !active, targetAcademicYear)
+                          }
                           className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
                             active
                               ? 'bg-[#047857] text-white border-[#047857]'
@@ -2397,7 +2560,9 @@ export const AdminStudentsTab: React.FC<{
                       type="button"
                       disabled={isBusy}
                       data-testid={`toggle_quiz_tst_${st.id || st.userId}`}
-                      onClick={() => onUpdateStudentSubjectAccess(st, 'tst_quiz', !hasTstQuiz)}
+                      onClick={() =>
+                        onUpdateStudentSubjectAccess(st, 'tst_quiz', !hasTstQuiz, targetAcademicYear)
+                      }
                       className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
                         hasTstQuiz
                           ? 'bg-[#0F766E] text-white border-[#0F766E]'
@@ -2427,7 +2592,9 @@ export const AdminStudentsTab: React.FC<{
                           type="button"
                           disabled={isBusy}
                           data-testid={`toggle_paper_access_${st.id || st.userId}`}
-                          onClick={() => onToggleStudentPaperAccess(st, !hasAllPapers)}
+                          onClick={() =>
+                            onToggleStudentPaperAccess(st, !hasAllPapers, targetAcademicYear)
+                          }
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-60 ${
                             hasAllPapers
                               ? 'bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400'
@@ -2448,7 +2615,7 @@ export const AdminStudentsTab: React.FC<{
                     {onUpdateStudentPaperSubjectAccess && (
                       <div className="flex flex-wrap gap-1.5">
                         {ALL_PAPER_UNLOCK_KEYS.map((paperKey) => {
-                          const active = studentHasPaperAccess(st, paperKey);
+                          const active = hasPaperKeyForYear(paperKey);
                           const price = getPaperPriceInr(paperKey);
                           return (
                             <button
@@ -2457,7 +2624,12 @@ export const AdminStudentsTab: React.FC<{
                               disabled={isBusy}
                               data-testid={`toggle_paper_${paperKey}_${st.id || st.userId}`}
                               onClick={() =>
-                                onUpdateStudentPaperSubjectAccess(st, paperKey, !active)
+                                onUpdateStudentPaperSubjectAccess(
+                                  st,
+                                  paperKey,
+                                  !active,
+                                  targetAcademicYear
+                                )
                               }
                               className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
                                 active

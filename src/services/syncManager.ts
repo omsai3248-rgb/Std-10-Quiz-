@@ -529,12 +529,23 @@ export function mergeStudentProfilesConflictSafe(
       ? local.unlockedPaperSubjects.slice(0, 10)
       : undefined;
 
+  const mergedQuizSubs =
+    remote.quizSubscriptions !== undefined
+      ? remote.quizSubscriptions
+      : local.quizSubscriptions;
+  const mergedPaperSubs =
+    remote.paperSubscriptions !== undefined
+      ? remote.paperSubscriptions
+      : local.paperSubscriptions;
+
   return {
     ...remote,
     hasQuizAccess: hasFull,
     paperGeneratorAccess: Boolean(remote.paperGeneratorAccess),
     unlockedSubjects: Array.from(unlocked).slice(0, 12),
     ...(mergedUnlockedPapers !== undefined ? { unlockedPaperSubjects: mergedUnlockedPapers } : {}),
+    ...(mergedQuizSubs !== undefined ? { quizSubscriptions: mergedQuizSubs } : {}),
+    ...(mergedPaperSubs !== undefined ? { paperSubscriptions: mergedPaperSubs } : {}),
     paperDemoUsed: mergedPaperDemos,
     freeMockUsedSubjects: mergedFreeMocks,
     redeemedCode: remote.redeemedCode || local.redeemedCode,

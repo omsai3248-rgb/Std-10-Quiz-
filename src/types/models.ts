@@ -1,4 +1,8 @@
 import type { Timestamp } from 'firebase/firestore';
+import {
+  getPaperSubscriptionStatus,
+  getQuizSubscriptionStatus,
+} from '../utils/subscriptionUtils';
 
 export type SubjectId =
   | 'maths'
@@ -94,6 +98,8 @@ export interface StudentProfile {
   bestScorePercent: number;
   unlockedSubjects: string[];
   unlockedPaperSubjects?: string[];
+  quizSubscriptions?: Record<string, string[]>;
+  paperSubscriptions?: Record<string, string[]>;
   paperDemoUsed?: string[];
   freeMockUsedSubjects?: string[];
   paymentRequestIds?: string[];
@@ -128,6 +134,7 @@ export interface AccessCode {
   usedByName: string;
   source: 'book' | 'upi_payment';
   subjectId?: string;
+  academicYear?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -148,6 +155,7 @@ export interface PaymentRequest {
   assignedCode: string;
   adminNote: string;
   subjectId?: string;
+  academicYear?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -852,21 +860,7 @@ export function studentHasAccessToSubject(
   student: StudentProfile,
   subjectId: QuizSubjectId
 ): boolean {
-  if (isTstPracticeSubjectId(subjectId)) {
-    return (
-      student.unlockedSubjects.includes('tst_quiz') ||
-      student.unlockedSubjects.includes(subjectId)
-    );
-  }
-  if (
-    student.hasQuizAccess ||
-    student.unlockedSubjects.includes('all') ||
-    student.unlockedSubjects.includes(subjectId) ||
-    CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => student.unlockedSubjects.includes(s))
-  ) {
-    return true;
-  }
-  return false;
+  return getQuizSubscriptionStatus(student, subjectId).state === 'active';
 }
 
 export function hasUnlockedQuizSubject(
@@ -892,23 +886,7 @@ export function studentHasPaperAccess(
 ): boolean {
   if (isAdmin) return true;
   if (!student) return false;
-  const key = getPaperUnlockKeyForSubject(paperSubjectId);
-  if (Array.isArray(student.unlockedPaperSubjects)) {
-    if (
-      student.unlockedPaperSubjects.includes('all') ||
-      student.unlockedPaperSubjects.includes(key)
-    ) {
-      return true;
-    }
-    if (
-      key !== 'tst_9' &&
-      CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => student.unlockedPaperSubjects!.includes(k))
-    ) {
-      return true;
-    }
-    return false;
-  }
-  return Boolean(student.paperGeneratorAccess);
+  return getPaperSubscriptionStatus(student, paperSubjectId).state === 'active';
 }
 
 export function studentHasAllPapersUnlocked(
@@ -917,13 +895,7 @@ export function studentHasAllPapersUnlocked(
 ): boolean {
   if (isAdmin) return true;
   if (!student) return false;
-  if (Array.isArray(student.unlockedPaperSubjects)) {
-    return (
-      student.unlockedPaperSubjects.includes('all') ||
-      ALL_PAPER_UNLOCK_KEYS.every((k) => student.unlockedPaperSubjects!.includes(k))
-    );
-  }
-  return Boolean(student.paperGeneratorAccess);
+  return getPaperSubscriptionStatus(student, 'all').state === 'active';
 }
 
 export function studentHasUsedGlobalPaperDemo(
@@ -1186,7 +1158,7 @@ export const DEFAULT_BOOK_STOCK: BookStockInventory = {
   social_science: 300,
 };
 
-export type CustomerBookOrderStatus = 'pending' | 'completed';
+export type CustomerBookOrderStatus = 'pending' | 'completed' | 'cancelled' | 'query';
 
 export interface CustomerBookOrder {
   id: string;
@@ -1208,6 +1180,7 @@ export interface CustomerBookOrder {
   totalBookUnits: number;
   totalAmount: number;
   status: CustomerBookOrderStatus;
+  customStatus?: string;
   source?: 'app' | 'website';
   adminNote?: string;
   completedAt?: Timestamp | null;

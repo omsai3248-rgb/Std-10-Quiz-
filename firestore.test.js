@@ -2024,3 +2024,319 @@ test("/customer_book_orders enforces signed-in pending order creation, auto-comb
   );
   await assertSucceeds(adminDb.collection("customer_book_orders").doc(webOrderId).delete());
 });
+
+test("customer_book_orders: 4-state status (pending/completed/cancelled/query) & customStatus validation", async () => {
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "omsai3248@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const now = new Date();
+
+  const webOrderId = "webord_1760000001234_st99";
+  const baseOrder = {
+    userId: "web_guest",
+    customerName: "Kiran Patel",
+    mobileNumber: "9876501234",
+    address: "123 Station Road, Surat",
+    pincode: "395003",
+    mathsQty: 1,
+    scienceQty: 1,
+    ssQty: 1,
+    gujaratiVyakaranQty: 0,
+    comboQty: 0,
+    autoComboCount: 1,
+    totalCombos: 1,
+    remainingMaths: 0,
+    remainingScience: 0,
+    remainingSs: 0,
+    totalBookUnits: 4,
+    totalAmount: 350,
+    status: "pending",
+    source: "website",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  // Creating with a non-empty customStatus must fail
+  await assertFails(
+    unauthDb.collection("customer_book_orders").doc("webord_1760000001235_bad1").set({
+      ...baseOrder,
+      customStatus: "Fake status",
+    })
+  );
+
+  // Valid creation succeeds
+  await assertSucceeds(
+    unauthDb.collection("customer_book_orders").doc(webOrderId).set(baseOrder)
+  );
+
+  // Admin CAN update with status + customStatus + updatedAt (all 4 preset states, Gujarati & English)
+  for (const [st, msg] of [
+    ["query", "સરનામું કન્ફર્મ કરો — કૉલ કરશો"],
+    ["cancelled", "Customer requested cancellation"],
+    ["completed", "કુરિયર રવાના થયું છે (Track #12345)"],
+    ["pending", ""],
+  ]) {
+    await assertSucceeds(
+      adminDb.collection("customer_book_orders").doc(webOrderId).update({
+        status: st,
+        customStatus: msg,
+        updatedAt: now,
+      })
+    );
+  }
+
+  // Invalid status value must fail
+  await assertFails(
+    adminDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "shipped",
+      customStatus: "",
+      updatedAt: now,
+    })
+  );
+
+  // customStatus > 120 chars must fail
+  await assertFails(
+    adminDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "query",
+      customStatus: "A".repeat(121),
+      updatedAt: now,
+    })
+  );
+
+  // Modifying unrelated fields (e.g., totalAmount) alongside status must fail
+  await assertFails(
+    adminDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "completed",
+      customStatus: "Done",
+      totalAmount: 0,
+      updatedAt: now,
+    })
+  );
+
+  // Non-admin CANNOT update status or customStatus
+  await assertFails(
+    aliceDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "query",
+      customStatus: "Hello",
+      updatedAt: now,
+    })
+  );
+});
+
+test("yearly academic-year subscriptions (quizSubscriptions, paperSubscriptions, academicYear)", async () => {
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "omsai3248@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const now = new Date();
+
+  // Student CANNOT self-create with non-empty quizSubscriptions or paperSubscriptions
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      fullName: "Alice Sub",
+      mobileNumber: "9898112233",
+      email: "alice@gmail.com",
+      standard: "Std 10",
+      hasQuizAccess: false,
+      redeemedCode: "",
+      paymentStatus: "none",
+      totalQuizzesTaken: 0,
+      bestScorePercent: 0,
+      quizSubscriptions: { maths: ["2026-27"] },
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Clean student creation succeeds
+  await assertSucceeds(
+    aliceDb.collection("students").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      fullName: "Alice Sub",
+      mobileNumber: "9898112233",
+      email: "alice@gmail.com",
+      standard: "Std 10",
+      hasQuizAccess: false,
+      redeemedCode: "",
+      paymentStatus: "none",
+      totalQuizzesTaken: 0,
+      bestScorePercent: 0,
+      unlockedSubjects: [],
+      unlockedPaperSubjects: [],
+      quizSubscriptions: {},
+      paperSubscriptions: {},
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Student CANNOT self-grant quizSubscriptions without an unused access code
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      quizSubscriptions: { maths: ["2026-27"] },
+      updatedAt: now,
+    })
+  );
+
+  // Payment request with valid academicYear succeeds; invalid format fails
+  const validPayBatch = aliceDb.batch();
+  validPayBatch.set(aliceDb.collection("payment_requests").doc("pay_yr_ok"), {
+    userId: ALICE_UID,
+    studentName: "Alice Sub",
+    mobileNumber: "9898112233",
+    amountRupees: 49,
+    upiId: "test@upi",
+    upiTransactionRef: "UTR20270001",
+    utrNormalized: "UTR20270001",
+    screenshotUrl: "",
+    screenshotPath: "",
+    screenshotBase64: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==",
+    status: "pending",
+    assignedCode: "",
+    adminNote: "",
+    subjectId: "maths",
+    academicYear: "2027-28",
+    createdAt: now,
+    updatedAt: now,
+  });
+  validPayBatch.set(aliceDb.collection("utr_locks").doc("UTR20270001"), {
+    utrNormalized: "UTR20270001",
+    requestId: "pay_yr_ok",
+    createdAt: now,
+  });
+  await assertSucceeds(validPayBatch.commit());
+
+  const badPayBatch = aliceDb.batch();
+  badPayBatch.set(aliceDb.collection("payment_requests").doc("pay_yr_bad"), {
+    userId: ALICE_UID,
+    studentName: "Alice Sub",
+    mobileNumber: "9898112233",
+    amountRupees: 49,
+    upiId: "test@upi",
+    upiTransactionRef: "UTR20270002",
+    utrNormalized: "UTR20270002",
+    screenshotUrl: "",
+    screenshotPath: "",
+    screenshotBase64: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==",
+    status: "pending",
+    assignedCode: "",
+    adminNote: "",
+    subjectId: "maths",
+    academicYear: "2027",
+    createdAt: now,
+    updatedAt: now,
+  });
+  badPayBatch.set(aliceDb.collection("utr_locks").doc("UTR20270002"), {
+    utrNormalized: "UTR20270002",
+    requestId: "pay_yr_bad",
+    createdAt: now,
+  });
+  await assertFails(badPayBatch.commit());
+
+  // Admin creates upcoming-year quiz access code & paper access code
+  await assertSucceeds(
+    adminDb.collection("access_codes").doc("YR27QUIZ").set({
+      code: "YR27QUIZ",
+      requestId: "",
+      userName: "Alice Sub",
+      mobileNumber: "9898112233",
+      amountRupees: 49,
+      batchName: "Maths • 2027-28 • ₹49",
+      status: "unused",
+      isUsed: false,
+      usedAt: null,
+      usedBy: null,
+      usedByUserId: "",
+      usedByMobile: "",
+      usedByName: "",
+      source: "upi_payment",
+      subjectId: "maths",
+      academicYear: "2027-28",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    adminDb.collection("access_codes").doc("YR27PAPR").set({
+      code: "YR27PAPR",
+      requestId: "",
+      userName: "Alice Sub",
+      mobileNumber: "9898112233",
+      amountRupees: 49,
+      batchName: "Paper Maths • 2027-28 • ₹49",
+      status: "unused",
+      isUsed: false,
+      usedAt: null,
+      usedBy: null,
+      usedByUserId: "",
+      usedByMobile: "",
+      usedByName: "",
+      source: "upi_payment",
+      subjectId: "paper_maths",
+      academicYear: "2027-28",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Atomic redemption for UPCOMING year (quizSubscriptions populated without turning on current-year hasQuizAccess) succeeds!
+  const quizRedeemBatch = aliceDb.batch();
+  quizRedeemBatch.update(aliceDb.collection("access_codes").doc("YR27QUIZ"), {
+    status: "used",
+    isUsed: true,
+    usedAt: now,
+    usedBy: {
+      uid: ALICE_UID,
+      name: "Alice Sub",
+      mobile: "9898112233",
+      deviceInfo: "Pixel 9",
+    },
+    usedByUserId: ALICE_UID,
+    usedByMobile: "9898112233",
+    usedByName: "Alice Sub",
+    updatedAt: now,
+  });
+  quizRedeemBatch.update(aliceDb.collection("students").doc(ALICE_UID), {
+    redeemedCode: "YR27QUIZ",
+    quizSubscriptions: { maths: ["2027-28"] },
+    updatedAt: now,
+  });
+  await assertSucceeds(quizRedeemBatch.commit());
+
+  // Atomic redemption for UPCOMING year paper subscription (paperSubscriptions populated without setting paperGeneratorAccess: true yet) succeeds!
+  const paperRedeemBatch = aliceDb.batch();
+  paperRedeemBatch.update(aliceDb.collection("access_codes").doc("YR27PAPR"), {
+    status: "used",
+    isUsed: true,
+    usedAt: now,
+    usedBy: {
+      uid: ALICE_UID,
+      name: "Alice Sub",
+      mobile: "9898112233",
+      deviceInfo: "Pixel 9",
+    },
+    usedByUserId: ALICE_UID,
+    usedByMobile: "9898112233",
+    usedByName: "Alice Sub",
+    updatedAt: now,
+  });
+  paperRedeemBatch.update(aliceDb.collection("students").doc(ALICE_UID), {
+    redeemedCode: "YR27PAPR",
+    paperSubscriptions: { maths: ["2027-28"] },
+    updatedAt: now,
+  });
+  await assertSucceeds(paperRedeemBatch.commit());
+});
+

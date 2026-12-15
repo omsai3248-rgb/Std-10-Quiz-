@@ -1735,6 +1735,7 @@ class NativeFirebaseBridge(
                 val utrNormalized = obj.optString("utrNormalized", "").trim().ifBlank { autoRef }
                 val screenshotBase64 = obj.getString("screenshotBase64")
                 val subjectId = obj.optString("subjectId", "all")
+                val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
 
                 val utrRef = localDb.collection("utr_locks").document(utrNormalized)
                 val reqRef = localDb.collection("payment_requests").document(requestId)
@@ -1769,6 +1770,7 @@ class NativeFirebaseBridge(
                             "assignedCode" to "",
                             "adminNote" to "",
                             "subjectId" to subjectId,
+                            "academicYear" to academicYear,
                             "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
@@ -1845,6 +1847,7 @@ class NativeFirebaseBridge(
             val cleanMobile = obj.getString("cleanMobile")
             val deviceInfo = obj.optString("deviceInfo", "Android App")
             val expectedSubjectId = obj.optString("expectedSubjectId", "")
+            val chosenAcademicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
             val codeRef = localDb.collection("access_codes").document(cleanCode)
             val canSyncStudent = studentId.startsWith("mob_") && studentId != "mob_9099592283"
             val studentRef = localDb.collection("students").document(studentId)
@@ -1980,6 +1983,9 @@ class NativeFirebaseBridge(
                         )
                     )
 
+                    val rawCodeYear = snap.getString("academicYear").orEmpty().trim()
+                    val effectiveAcademicYear = if (isValidAcademicYear(rawCodeYear)) rawCodeYear else chosenAcademicYear
+
                     var bonusUnlockedStd10 = false
                     val std10CoreBundle = listOf("maths", "science", "social_science")
                     if (canSyncStudent && stSnap != null && stSnap.exists()) {
@@ -1996,22 +2002,29 @@ class NativeFirebaseBridge(
                                 paperSet.add("all")
                                 paperSet.addAll(allPaperKeys)
                             }
-                            val hadAllStd10PapersBefore =
-                                paperSet.contains("all") || std10PaperKeys.all { paperSet.contains(it) }
+                            val paperSubs = seedPaperSubscriptionsFromDoc(stSnap)
+                            val hadAllStd10PapersBeforeForYear =
+                                (paperSubs["all"]?.contains(effectiveAcademicYear) == true) ||
+                                    std10PaperKeys.all { paperSubs[it]?.contains(effectiveAcademicYear) == true }
                             val unlockKey = codeSub.removePrefix("paper_")
                             if (unlockKey == "all") {
                                 paperSet.add("all")
                                 paperSet.addAll(allPaperKeys)
+                                addSubscriptionYear(paperSubs, "all", effectiveAcademicYear)
+                                allPaperKeys.forEach { addSubscriptionYear(paperSubs, it, effectiveAcademicYear) }
                             } else {
                                 paperSet.add(unlockKey)
-                                if (std10CoreBundle.all { paperSet.contains(it) }) {
+                                addSubscriptionYear(paperSubs, unlockKey, effectiveAcademicYear)
+                                if (std10CoreBundle.all { paperSubs[it]?.contains(effectiveAcademicYear) == true }) {
                                     paperSet.addAll(std10PaperKeys)
-                                    if (!hadAllStd10PapersBefore) {
+                                    std10PaperKeys.forEach { addSubscriptionYear(paperSubs, it, effectiveAcademicYear) }
+                                    if (!hadAllStd10PapersBeforeForYear) {
                                         bonusUnlockedStd10 = true
                                     }
                                 }
-                                if (allPaperKeys.all { paperSet.contains(it) }) {
+                                if (allPaperKeys.all { paperSubs[it]?.contains(effectiveAcademicYear) == true }) {
                                     paperSet.add("all")
+                                    addSubscriptionYear(paperSubs, "all", effectiveAcademicYear)
                                 }
                             }
                             tx.update(
@@ -2019,6 +2032,7 @@ class NativeFirebaseBridge(
                                 mapOf(
                                     "paperGeneratorAccess" to true,
                                     "unlockedPaperSubjects" to paperSet.toList().take(10),
+                                    "paperSubscriptions" to paperSubs.mapValues { it.value.toList() },
                                     "redeemedCode" to cleanCode,
                                     "updatedAt" to FieldValue.serverTimestamp(),
                                 )
@@ -2029,17 +2043,24 @@ class NativeFirebaseBridge(
                             (stSnap.get("unlockedSubjects") as? List<*>)?.forEach { item ->
                                 item?.toString()?.takeIf { it.isNotBlank() }?.let { unlockedSet.add(it) }
                             }
-                            val hadAllStd10Before =
-                                unlockedSet.contains("all") || std10AllSubjects.all { unlockedSet.contains(it) }
+                            val quizSubs = seedQuizSubscriptionsFromDoc(stSnap)
+                            val hadAllStd10BeforeForYear =
+                                (quizSubs["all"]?.contains(effectiveAcademicYear) == true) ||
+                                    std10AllSubjects.all { quizSubs[it]?.contains(effectiveAcademicYear) == true }
                             if (codeSub == "all") {
                                 unlockedSet.add("all")
                                 unlockedSet.addAll(std10AllSubjects)
+                                addSubscriptionYear(quizSubs, "all", effectiveAcademicYear)
+                                std10AllSubjects.forEach { addSubscriptionYear(quizSubs, it, effectiveAcademicYear) }
                             } else {
                                 unlockedSet.add(codeSub)
-                                if (std10CoreBundle.all { unlockedSet.contains(it) }) {
+                                addSubscriptionYear(quizSubs, codeSub, effectiveAcademicYear)
+                                if (std10CoreBundle.all { quizSubs[it]?.contains(effectiveAcademicYear) == true }) {
                                     unlockedSet.add("all")
                                     unlockedSet.addAll(std10AllSubjects)
-                                    if (!hadAllStd10Before) {
+                                    addSubscriptionYear(quizSubs, "all", effectiveAcademicYear)
+                                    std10AllSubjects.forEach { addSubscriptionYear(quizSubs, it, effectiveAcademicYear) }
+                                    if (!hadAllStd10BeforeForYear) {
                                         bonusUnlockedStd10 = true
                                     }
                                 }
@@ -2052,6 +2073,7 @@ class NativeFirebaseBridge(
                                     "hasQuizAccess" to hasFull,
                                     "redeemedCode" to cleanCode,
                                     "unlockedSubjects" to unlockedSet.toList().take(12),
+                                    "quizSubscriptions" to quizSubs.mapValues { it.value.toList() },
                                     "updatedAt" to FieldValue.serverTimestamp(),
                                 )
                             )
@@ -2062,6 +2084,7 @@ class NativeFirebaseBridge(
                         put("code", cleanCode)
                         put("subjectId", codeSub)
                         put("amountRupees", (snap.getLong("amountRupees") ?: 0L).toInt())
+                        put("academicYear", effectiveAcademicYear)
                         put("bonusUnlockedStd10", bonusUnlockedStd10)
                     }
                 }.awaitResult()
@@ -2081,6 +2104,7 @@ class NativeFirebaseBridge(
                     runCatching {
                         val std10CoreBundle = listOf("maths", "science", "social_science")
                         val unlockedCodeSub = resObj.optString("subjectId", "all")
+                        val redeemedYear = normalizeAcademicYear(resObj.optString("academicYear", chosenAcademicYear))
                         val existingBackup = loadLocalStudentBackup(studentId) ?: buildNewStudentJson(
                             studentId = studentId,
                             fullName = cleanName.take(60),
@@ -2100,21 +2124,30 @@ class NativeFirebaseBridge(
                                 paperSet.add("all")
                                 paperSet.addAll(allPaperKeys)
                             }
+                            val paperSubsJson = existingBackup.optJSONObject("paperSubscriptions") ?: JSONObject().also { fresh ->
+                                paperSet.forEach { addSubscriptionYearToJsonBackup(fresh, it, LEGACY_ACADEMIC_YEAR) }
+                            }
                             val unlockKey = unlockedCodeSub.removePrefix("paper_")
                             if (unlockKey == "all") {
                                 paperSet.add("all")
                                 paperSet.addAll(allPaperKeys)
+                                addSubscriptionYearToJsonBackup(paperSubsJson, "all", redeemedYear)
+                                allPaperKeys.forEach { addSubscriptionYearToJsonBackup(paperSubsJson, it, redeemedYear) }
                             } else {
                                 paperSet.add(unlockKey)
-                                if (std10CoreBundle.all { paperSet.contains(it) }) {
+                                addSubscriptionYearToJsonBackup(paperSubsJson, unlockKey, redeemedYear)
+                                if (std10CoreBundle.all { jsonSubHasYear(paperSubsJson, it, redeemedYear) }) {
                                     paperSet.addAll(std10PaperKeys)
+                                    std10PaperKeys.forEach { addSubscriptionYearToJsonBackup(paperSubsJson, it, redeemedYear) }
                                 }
-                                if (allPaperKeys.all { paperSet.contains(it) }) {
+                                if (allPaperKeys.all { jsonSubHasYear(paperSubsJson, it, redeemedYear) }) {
                                     paperSet.add("all")
+                                    addSubscriptionYearToJsonBackup(paperSubsJson, "all", redeemedYear)
                                 }
                             }
                             existingBackup.put("paperGeneratorAccess", true)
                             existingBackup.put("unlockedPaperSubjects", JSONArray(paperSet.toList().take(10)))
+                            existingBackup.put("paperSubscriptions", paperSubsJson)
                             existingBackup.put("redeemedCode", cleanCode)
                             saveLocalStudentBackup(existingBackup, pendingSync = false, markActive = true)
                         } else {
@@ -2127,14 +2160,25 @@ class NativeFirebaseBridge(
                                     if (s.isNotBlank()) unlockedSet.add(s)
                                 }
                             }
+                            val quizSubsJson = existingBackup.optJSONObject("quizSubscriptions") ?: JSONObject().also { fresh ->
+                                if (existingBackup.optBoolean("hasQuizAccess", false)) {
+                                    addSubscriptionYearToJsonBackup(fresh, "all", LEGACY_ACADEMIC_YEAR)
+                                }
+                                unlockedSet.forEach { addSubscriptionYearToJsonBackup(fresh, it, LEGACY_ACADEMIC_YEAR) }
+                            }
                             if (unlockedCodeSub == "all") {
                                 unlockedSet.add("all")
                                 unlockedSet.addAll(std10AllSubjects)
+                                addSubscriptionYearToJsonBackup(quizSubsJson, "all", redeemedYear)
+                                std10AllSubjects.forEach { addSubscriptionYearToJsonBackup(quizSubsJson, it, redeemedYear) }
                             } else if (unlockedCodeSub.isNotBlank()) {
                                 unlockedSet.add(unlockedCodeSub)
-                                if (std10CoreBundle.all { unlockedSet.contains(it) }) {
+                                addSubscriptionYearToJsonBackup(quizSubsJson, unlockedCodeSub, redeemedYear)
+                                if (std10CoreBundle.all { jsonSubHasYear(quizSubsJson, it, redeemedYear) }) {
                                     unlockedSet.add("all")
                                     unlockedSet.addAll(std10AllSubjects)
+                                    addSubscriptionYearToJsonBackup(quizSubsJson, "all", redeemedYear)
+                                    std10AllSubjects.forEach { addSubscriptionYearToJsonBackup(quizSubsJson, it, redeemedYear) }
                                 }
                             }
                             val hasFull = unlockedSet.contains("all") ||
@@ -2145,6 +2189,7 @@ class NativeFirebaseBridge(
                             existingBackup.put("hasQuizAccess", hasFull)
                             existingBackup.put("redeemedCode", cleanCode)
                             existingBackup.put("unlockedSubjects", nextArr)
+                            existingBackup.put("quizSubscriptions", quizSubsJson)
                             saveLocalStudentBackup(existingBackup, pendingSync = false, markActive = true)
                         }
                     }
@@ -2977,20 +3022,21 @@ class NativeFirebaseBridge(
             try {
                 val obj = JSONObject(payloadJson)
                 val orderId = obj.optString("orderId").trim()
-                val nextStatus = if (obj.optString("status").trim() == "completed") "completed" else "pending"
-                val adminNote = obj.optString("adminNote").trim().take(300)
+                val rawStatus = obj.optString("status").trim().lowercase()
+                val nextStatus = when (rawStatus) {
+                    "pending", "completed", "cancelled", "query" -> rawStatus
+                    else -> "pending"
+                }
+                val customStatus = obj.optString("customStatus").trim().take(120)
                 if (orderId.isEmpty()) {
                     resolveCallError(callId, "Invalid order ID.")
                     return@launch
                 }
-                val updates = hashMapOf<String, Any?>(
+                val updates = hashMapOf<String, Any>(
                     "status" to nextStatus,
-                    "completedAt" to if (nextStatus == "completed") FieldValue.serverTimestamp() else null,
+                    "customStatus" to customStatus,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-                if (obj.has("adminNote")) {
-                    updates["adminNote"] = adminNote
-                }
                 localDb.collection("customer_book_orders").document(orderId)
                     .update(updates)
                     .awaitResult()
@@ -3133,6 +3179,7 @@ class NativeFirebaseBridge(
             val subjectId = obj.getString("subjectId")
             val batchLabel = obj.getString("batchName")
             val adminNote = obj.getString("adminNote")
+            val requestedYearOverride = obj.optString("academicYear", "").trim()
             val reqRef = localDb.collection("payment_requests").document(requestId)
 
             try {
@@ -3152,7 +3199,10 @@ class NativeFirebaseBridge(
                     }
                     if (uniqueCode.isEmpty()) throw IllegalStateException("Failed to generate unique code")
 
-                    val amount = (reqSnap.getLong("amountRupees") ?: 24L).toInt()
+                    val amount = (reqSnap.getLong("amountRupees") ?: 49L).toInt()
+                    val resolvedYear = normalizeAcademicYear(
+                        requestedYearOverride.ifBlank { reqSnap.getString("academicYear").orEmpty() }
+                    )
                     val codeRef = localDb.collection("access_codes").document(uniqueCode)
                     tx.set(
                         codeRef,
@@ -3172,6 +3222,7 @@ class NativeFirebaseBridge(
                             "usedByName" to "",
                             "source" to "upi_payment",
                             "subjectId" to subjectId,
+                            "academicYear" to resolvedYear,
                             "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
@@ -3182,6 +3233,7 @@ class NativeFirebaseBridge(
                             "status" to "approved",
                             "assignedCode" to uniqueCode,
                             "subjectId" to subjectId,
+                            "academicYear" to resolvedYear,
                             "adminNote" to adminNote.take(200),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
@@ -3247,6 +3299,7 @@ class NativeFirebaseBridge(
             val count = obj.getInt("count").coerceAtLeast(1)
             val batchName = obj.getString("batchName").take(60)
             val subjectId = obj.getString("subjectId")
+            val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
 
             val codes = linkedSetOf<String>()
             while (codes.size < count) {
@@ -3255,8 +3308,8 @@ class NativeFirebaseBridge(
             val codeList = codes.toList()
             val defaultBulkAmount = when {
                 subjectId == "paper_all" -> 125
-                subjectId == "tst_quiz" -> 25
-                subjectId.startsWith("paper_") -> 25
+                subjectId == "paper_tst_9" || subjectId == "tst_quiz" -> 99
+                subjectId.startsWith("paper_") -> 49
                 else -> 0
             }
 
@@ -3283,6 +3336,7 @@ class NativeFirebaseBridge(
                                 "usedByName" to "",
                                 "source" to "book",
                                 "subjectId" to subjectId,
+                                "academicYear" to academicYear,
                                 "createdAt" to FieldValue.serverTimestamp(),
                                 "updatedAt" to FieldValue.serverTimestamp(),
                             )
@@ -3324,12 +3378,13 @@ class NativeFirebaseBridge(
                     "paper_gujarati", "paper_english", "paper_hindi", "paper_sanskrit", "paper_tst_9", "paper_all"
                 )
                 val subjectId = if (rawSub in validScopes) rawSub else "all"
+                val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
                 val amountRupees = when {
                     subjectId == "paper_all" -> 125
-                    subjectId == "tst_quiz" -> 25
-                    subjectId.startsWith("paper_") -> 25
-                    subjectId == "all" -> 49
-                    else -> 24
+                    subjectId == "paper_tst_9" || subjectId == "tst_quiz" -> 99
+                    subjectId.startsWith("paper_") -> 49
+                    subjectId == "all" -> 99
+                    else -> 49
                 }
                 val subjectLabel = when (subjectId) {
                     "paper_maths" -> "ધો.10 ગણિત પેપર"
@@ -3351,7 +3406,7 @@ class NativeFirebaseBridge(
                     "sanskrit" -> "સંસ્કૃત (Sanskrit)"
                     else -> "બધા વિષયો (All)"
                 }
-                val batchLabel = "$subjectLabel • ₹$amountRupees".take(60)
+                val batchLabel = "$subjectLabel • $academicYear • ₹$amountRupees".take(60)
 
                 val effectiveName = if (rawName.isNotBlank()) {
                     rawName
@@ -3396,6 +3451,7 @@ class NativeFirebaseBridge(
                             "usedByName" to "",
                             "source" to "upi_payment",
                             "subjectId" to subjectId,
+                            "academicYear" to academicYear,
                             "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
@@ -3409,6 +3465,7 @@ class NativeFirebaseBridge(
                     put("userName", effectiveName)
                     put("subjectId", subjectId)
                     put("amountRupees", amountRupees)
+                    put("academicYear", academicYear)
                 }
                 resolveCallSuccess(callId, resJson.toString())
             } catch (e: Exception) {
@@ -3824,13 +3881,19 @@ class NativeFirebaseBridge(
             val studentId = obj.getString("studentId")
             val grantAccess = obj.getBoolean("grantAccess")
             val existingCode = obj.optString("redeemedCode", "")
+            val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
             val ref = localDb.collection("students").document(studentId)
+            val allQuizScopes = listOf("all", "maths", "science", "social_science", "english", "gujarati", "hindi", "sanskrit", "tst_quiz")
             try {
                 if (grantAccess) {
+                    val snap = ref.get().awaitResult()
+                    val quizSubs = if (snap.exists()) seedQuizSubscriptionsFromDoc(snap) else linkedMapOf()
+                    allQuizScopes.forEach { addSubscriptionYear(quizSubs, it, academicYear) }
                     ref.update(
                         mapOf(
                             "hasQuizAccess" to true,
-                            "unlockedSubjects" to listOf("all", "maths", "science", "social_science", "english", "gujarati", "hindi", "sanskrit", "tst_quiz"),
+                            "unlockedSubjects" to allQuizScopes,
+                            "quizSubscriptions" to quizSubs.mapValues { it.value.toList() },
                             "redeemedCode" to existingCode.ifBlank { "ADMIN-GRANTED" },
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
@@ -3840,6 +3903,7 @@ class NativeFirebaseBridge(
                         mapOf(
                             "hasQuizAccess" to false,
                             "unlockedSubjects" to emptyList<String>(),
+                            "quizSubscriptions" to emptyMap<String, List<String>>(),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
                     ).awaitResult()
@@ -3866,13 +3930,23 @@ class NativeFirebaseBridge(
             val obj = JSONObject(payloadJson)
             val studentId = obj.getString("studentId")
             val grantAccess = obj.getBoolean("grantAccess")
+            val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
             val ref = localDb.collection("students").document(studentId)
             val allPaperKeys = listOf("all", "maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit", "tst_9")
             try {
+                val nextPaperSubs: Map<String, List<String>> = if (grantAccess) {
+                    val snap = ref.get().awaitResult()
+                    val subs = if (snap.exists()) seedPaperSubscriptionsFromDoc(snap) else linkedMapOf()
+                    allPaperKeys.forEach { addSubscriptionYear(subs, it, academicYear) }
+                    subs.mapValues { it.value.toList() }
+                } else {
+                    emptyMap()
+                }
                 ref.update(
                     mapOf(
                         "paperGeneratorAccess" to grantAccess,
                         "unlockedPaperSubjects" to if (grantAccess) allPaperKeys else emptyList<String>(),
+                        "paperSubscriptions" to nextPaperSubs,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
                 ).awaitResult()
@@ -3899,6 +3973,7 @@ class NativeFirebaseBridge(
             val studentId = obj.getString("studentId")
             val paperKey = obj.getString("paperKey").trim().lowercase()
             val grantAccess = obj.getBoolean("grantAccess")
+            val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
             val allPaperKeys = listOf("maths", "science", "social_science", "gujarati", "english", "hindi", "sanskrit", "tst_9")
             if (paperKey !in allPaperKeys) {
                 resolveCallError(callId, "Invalid paper key")
@@ -3907,25 +3982,32 @@ class NativeFirebaseBridge(
             val ref = localDb.collection("students").document(studentId)
             try {
                 val snap = ref.get().awaitResult()
-                val currentSet = linkedSetOf<String>()
-                val rawList = snap.get("unlockedPaperSubjects") as? List<*>
-                if (rawList != null) {
-                    val items = rawList.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
-                    if ("all" in items) {
-                        currentSet.addAll(allPaperKeys)
-                    } else {
-                        items.filter { it != "all" }.forEach { currentSet.add(it) }
+                val paperSubs = seedPaperSubscriptionsFromDoc(snap)
+                if (grantAccess) {
+                    addSubscriptionYear(paperSubs, paperKey, academicYear)
+                    if (allPaperKeys.all { paperSubs[it]?.contains(academicYear) == true }) {
+                        addSubscriptionYear(paperSubs, "all", academicYear)
                     }
-                } else if (snap.getBoolean("paperGeneratorAccess") == true) {
-                    currentSet.addAll(allPaperKeys)
+                } else {
+                    val allYears = paperSubs["all"]?.toList().orEmpty()
+                    if (allYears.isNotEmpty()) {
+                        allYears.forEach { yr ->
+                            allPaperKeys.filter { it != paperKey }.forEach { k ->
+                                addSubscriptionYear(paperSubs, k, yr)
+                            }
+                        }
+                        paperSubs.remove("all")
+                    }
+                    paperSubs.remove(paperKey)
                 }
-                if (grantAccess) currentSet.add(paperKey) else currentSet.remove(paperKey)
-                val hasAll = allPaperKeys.all { currentSet.contains(it) }
-                val nextPapers = if (hasAll) listOf("all") + allPaperKeys else currentSet.toList()
+                val activeKeys = paperSubs.keys
+                val hasAll = activeKeys.contains("all") || allPaperKeys.all { activeKeys.contains(it) }
+                val nextPapers = if (hasAll) listOf("all") + allPaperKeys else activeKeys.filter { it != "all" }.take(10)
                 ref.update(
                     mapOf(
                         "paperGeneratorAccess" to nextPapers.isNotEmpty(),
                         "unlockedPaperSubjects" to nextPapers,
+                        "paperSubscriptions" to paperSubs.mapValues { it.value.toList() },
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
                 ).awaitResult()
@@ -4077,32 +4159,46 @@ class NativeFirebaseBridge(
             val studentId = obj.getString("studentId")
             val subjectId = obj.getString("subjectId")
             val grantAccess = obj.getBoolean("grantAccess")
+            val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
             val ref = localDb.collection("students").document(studentId)
             try {
                 val snap = ref.get().awaitResult()
                 val allSubs = listOf("maths", "science", "social_science", "english", "gujarati", "hindi", "sanskrit")
                 val coreStd10 = listOf("maths", "science", "social_science")
-                val currentSet = linkedSetOf<String>()
-                (snap.get("unlockedSubjects") as? List<*>)?.forEach { item ->
-                    val s = item?.toString().orEmpty()
-                    if (s.isNotBlank() && s != "all") currentSet.add(s)
-                }
-                if (snap.getBoolean("hasQuizAccess") == true) {
-                    currentSet.addAll(allSubs)
-                }
-                if (grantAccess) currentSet.add(subjectId) else currentSet.remove(subjectId)
-                val hasFullAccess = allSubs.all { currentSet.contains(it) } ||
-                    (grantAccess && coreStd10.all { currentSet.contains(it) })
-                val nextSubjects = if (hasFullAccess) {
-                    (listOf("all") + allSubs + currentSet.toList()).distinct().take(12)
+                val quizSubs = seedQuizSubscriptionsFromDoc(snap)
+                if (grantAccess) {
+                    addSubscriptionYear(quizSubs, subjectId, academicYear)
+                    if (subjectId != "tst_quiz" && coreStd10.all { quizSubs[it]?.contains(academicYear) == true }) {
+                        addSubscriptionYear(quizSubs, "all", academicYear)
+                        allSubs.forEach { addSubscriptionYear(quizSubs, it, academicYear) }
+                    }
                 } else {
-                    currentSet.toList().take(12)
+                    if (subjectId != "tst_quiz") {
+                        val allYears = quizSubs["all"]?.toList().orEmpty()
+                        if (allYears.isNotEmpty()) {
+                            allYears.forEach { yr ->
+                                allSubs.filter { it != subjectId }.forEach { s ->
+                                    addSubscriptionYear(quizSubs, s, yr)
+                                }
+                            }
+                            quizSubs.remove("all")
+                        }
+                    }
+                    quizSubs.remove(subjectId)
+                }
+                val allScopeKeys = quizSubs.keys
+                val hasFullAccess = allScopeKeys.contains("all") || allSubs.all { allScopeKeys.contains(it) }
+                val nextSubjects = if (hasFullAccess) {
+                    (listOf("all") + allSubs + allScopeKeys.toList()).distinct().take(12)
+                } else {
+                    allScopeKeys.filter { it != "all" }.take(12)
                 }
                 val existingCode = snap.getString("redeemedCode").orEmpty()
                 ref.update(
                     mapOf(
                         "hasQuizAccess" to hasFullAccess,
                         "unlockedSubjects" to nextSubjects,
+                        "quizSubscriptions" to quizSubs.mapValues { it.value.toList() },
                         "redeemedCode" to if (nextSubjects.isNotEmpty()) existingCode.ifBlank { "ADMIN-GRANTED" } else existingCode,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
@@ -5752,6 +5848,132 @@ class NativeFirebaseBridge(
         }
     }
 
+    private val LEGACY_ACADEMIC_YEAR = "2026-27"
+    private val ACADEMIC_YEAR_REGEX = Regex("^([0-9]{4})-([0-9]{2})$")
+
+    private fun currentAcademicYearIst(): String {
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+        val year = cal.get(java.util.Calendar.YEAR)
+        val month = cal.get(java.util.Calendar.MONTH) + 1
+        val startYear = if (month >= 6) year else year - 1
+        val endShort = ((startYear + 1) % 100).toString().padStart(2, '0')
+        return "$startYear-$endShort"
+    }
+
+    private fun isValidAcademicYear(raw: String?): Boolean {
+        val trimmed = raw?.trim().orEmpty()
+        val m = ACADEMIC_YEAR_REGEX.matchEntire(trimmed) ?: return false
+        val startYear = m.groupValues[1].toIntOrNull() ?: return false
+        val endShort = m.groupValues[2].toIntOrNull() ?: return false
+        return startYear in 2020..2099 && (startYear + 1) % 100 == endShort
+    }
+
+    private fun normalizeAcademicYear(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        return if (isValidAcademicYear(trimmed)) trimmed else currentAcademicYearIst()
+    }
+
+    private fun addSubscriptionYear(
+        map: MutableMap<String, MutableSet<String>>,
+        scopeKey: String,
+        yearId: String
+    ) {
+        val key = scopeKey.trim().lowercase()
+        if (key.isBlank() || !isValidAcademicYear(yearId)) return
+        val set = map.getOrPut(key) { linkedSetOf() }
+        set.add(yearId)
+        val sorted = set.sorted().takeLast(8)
+        set.clear()
+        set.addAll(sorted)
+    }
+
+    private fun addSubscriptionYearToJsonBackup(
+        subsObj: JSONObject,
+        scopeKey: String,
+        yearId: String
+    ) {
+        val key = scopeKey.trim().lowercase()
+        if (key.isBlank() || !isValidAcademicYear(yearId)) return
+        val existingArr = subsObj.optJSONArray(key)
+        val years = linkedSetOf<String>()
+        if (existingArr != null) {
+            for (i in 0 until existingArr.length()) {
+                val y = existingArr.optString(i).trim()
+                if (isValidAcademicYear(y)) years.add(y)
+            }
+        }
+        years.add(yearId)
+        subsObj.put(key, JSONArray(years.sorted().takeLast(8)))
+    }
+
+    private fun jsonSubHasYear(subsObj: JSONObject, scopeKey: String, yearId: String): Boolean {
+        val arr = subsObj.optJSONArray(scopeKey.trim().lowercase()) ?: return false
+        for (i in 0 until arr.length()) {
+            if (arr.optString(i).trim() == yearId) return true
+        }
+        return false
+    }
+
+    private fun parseSubscriptionMapFromDoc(raw: Any?): MutableMap<String, MutableSet<String>> {
+        val out = linkedMapOf<String, MutableSet<String>>()
+        val rawMap = raw as? Map<*, *> ?: return out
+        rawMap.forEach { (k, v) ->
+            val key = k?.toString()?.trim()?.lowercase().orEmpty()
+            if (key.isBlank()) return@forEach
+            val years = (v as? List<*>)
+                ?.mapNotNull { it?.toString()?.trim()?.takeIf { y -> isValidAcademicYear(y) } }
+                ?.distinct()
+                ?.sorted()
+                ?.takeLast(8)
+                .orEmpty()
+            if (years.isNotEmpty()) {
+                out[key] = years.toMutableSet()
+            }
+        }
+        return out
+    }
+
+    private fun seedQuizSubscriptionsFromDoc(doc: DocumentSnapshot): MutableMap<String, MutableSet<String>> {
+        if (doc.contains("quizSubscriptions")) {
+            return parseSubscriptionMapFromDoc(doc.get("quizSubscriptions"))
+        }
+        val out = linkedMapOf<String, MutableSet<String>>()
+        if (doc.getBoolean("hasQuizAccess") == true) {
+            addSubscriptionYear(out, "all", LEGACY_ACADEMIC_YEAR)
+        }
+        (doc.get("unlockedSubjects") as? List<*>)?.forEach { item ->
+            val s = item?.toString()?.trim()?.lowercase().orEmpty()
+            if (s.isNotBlank()) addSubscriptionYear(out, s, LEGACY_ACADEMIC_YEAR)
+        }
+        return out
+    }
+
+    private fun seedPaperSubscriptionsFromDoc(doc: DocumentSnapshot): MutableMap<String, MutableSet<String>> {
+        if (doc.contains("paperSubscriptions")) {
+            return parseSubscriptionMapFromDoc(doc.get("paperSubscriptions"))
+        }
+        val out = linkedMapOf<String, MutableSet<String>>()
+        val existingPapers = doc.get("unlockedPaperSubjects") as? List<*>
+        if (existingPapers != null) {
+            existingPapers.forEach { item ->
+                val s = item?.toString()?.trim()?.lowercase().orEmpty()
+                if (s.isNotBlank()) addSubscriptionYear(out, s, LEGACY_ACADEMIC_YEAR)
+            }
+        } else if (doc.getBoolean("paperGeneratorAccess") == true) {
+            addSubscriptionYear(out, "all", LEGACY_ACADEMIC_YEAR)
+        }
+        return out
+    }
+
+    private fun serializeSubscriptionMap(raw: Any?): JSONObject {
+        val obj = JSONObject()
+        val parsed = parseSubscriptionMapFromDoc(raw)
+        parsed.forEach { (k, years) ->
+            obj.put(k, JSONArray(years.toList()))
+        }
+        return obj
+    }
+
     private fun serializePayment(doc: DocumentSnapshot): JSONObject = JSONObject().apply {
         put("id", doc.id)
         put("userId", doc.getString("userId").orEmpty())
@@ -5768,6 +5990,10 @@ class NativeFirebaseBridge(
         put("assignedCode", doc.getString("assignedCode").orEmpty())
         put("adminNote", doc.getString("adminNote").orEmpty())
         put("subjectId", doc.getString("subjectId") ?: JSONObject.NULL)
+        val yr = doc.getString("academicYear")?.trim()
+        if (isValidAcademicYear(yr)) {
+            put("academicYear", yr)
+        }
         put("createdAt", serializeTimestamp(doc.getTimestamp("createdAt")))
         put("updatedAt", serializeTimestamp(doc.getTimestamp("updatedAt")))
     }
@@ -5801,6 +6027,10 @@ class NativeFirebaseBridge(
             put("usedByName", doc.getString("usedByName").orEmpty())
             put("source", doc.getString("source") ?: "upi_payment")
             put("subjectId", doc.getString("subjectId") ?: JSONObject.NULL)
+            val yr = doc.getString("academicYear")?.trim()
+            if (isValidAcademicYear(yr)) {
+                put("academicYear", yr)
+            }
             put("createdAt", serializeTimestamp(doc.getTimestamp("createdAt")))
             put("updatedAt", serializeTimestamp(doc.getTimestamp("updatedAt")))
         }
@@ -5837,6 +6067,8 @@ class NativeFirebaseBridge(
         } else {
             null
         }
+        val hasQuizSubs = doc.contains("quizSubscriptions")
+        val hasPaperSubs = doc.contains("paperSubscriptions")
         return JSONObject().apply {
             put("id", doc.id)
             put("userId", doc.getString("userId") ?: doc.id)
@@ -5853,6 +6085,12 @@ class NativeFirebaseBridge(
             put("unlockedSubjects", unlockedArr)
             if (unlockedPaperArr != null) {
                 put("unlockedPaperSubjects", unlockedPaperArr)
+            }
+            if (hasQuizSubs) {
+                put("quizSubscriptions", serializeSubscriptionMap(doc.get("quizSubscriptions")))
+            }
+            if (hasPaperSubs) {
+                put("paperSubscriptions", serializeSubscriptionMap(doc.get("paperSubscriptions")))
             }
             put("paperDemoUsed", paperDemoArr)
             put("freeMockUsedSubjects", freeMockArr)
@@ -5917,7 +6155,15 @@ class NativeFirebaseBridge(
         put("remainingSs", (doc.getLong("remainingSs") ?: 0L).toInt())
         put("totalBookUnits", (doc.getLong("totalBookUnits") ?: 0L).toInt())
         put("totalAmount", (doc.getLong("totalAmount") ?: 0L).toInt())
-        put("status", doc.getString("status") ?: "pending")
+        val rawStatus = doc.getString("status")?.trim()?.lowercase() ?: "pending"
+        put(
+            "status",
+            when (rawStatus) {
+                "pending", "completed", "cancelled", "query" -> rawStatus
+                else -> "pending"
+            }
+        )
+        put("customStatus", doc.getString("customStatus").orEmpty().trim().take(120))
         put("source", doc.getString("source") ?: if (doc.id.startsWith("webord_")) "website" else "app")
         put("adminNote", doc.getString("adminNote").orEmpty())
         put("completedAt", serializeTimestamp(doc.getTimestamp("completedAt")))

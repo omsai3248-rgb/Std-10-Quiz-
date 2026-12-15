@@ -51,6 +51,8 @@ import {
   toImageDataUrl,
 } from '../utils/imageUtils';
 import { generateQrMatrix, renderQrToPngDataUrl } from '../utils/qrGenerator';
+import { getCurrentAcademicYear, type AcademicYearId } from '../utils/subscriptionUtils';
+import { AcademicYearChoiceBanner } from './AcademicYearChoiceBanner';
 
 interface SubjectPaymentModalProps {
   isOpen: boolean;
@@ -70,13 +72,15 @@ interface SubjectPaymentModalProps {
     imageBlob: Blob;
     fallbackBase64: string;
     subjectId: string;
+    academicYear?: string;
   }) => Promise<string | undefined>;
   onRedeemCode: (params: {
     code: string;
     name: string;
     mobile: string;
     expectedSubjectId?: string;
-  }) => Promise<{ code: string; subjectId: string } | undefined>;
+    academicYear?: string;
+  }) => Promise<{ code: string; subjectId: string; academicYear?: string } | undefined>;
   onNotify?: (message: string, isError?: boolean) => void;
 }
 
@@ -102,6 +106,9 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'pay' | 'code'>(initialMode);
   const [selectedPlanSubject, setSelectedPlanSubject] = useState<string>(normalizedDefaultPlan);
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState<AcademicYearId>(() =>
+    getCurrentAcademicYear()
+  );
   const [mobileInput, setMobileInput] = useState<string>(studentMobile);
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
@@ -121,6 +128,7 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
     if (!isOpen) return;
     setActiveTab(initialMode);
     setSelectedPlanSubject(normalizedDefaultPlan);
+    setSelectedAcademicYear(getCurrentAcademicYear());
     setCodeInput(initialCode);
     setMobileInput(studentMobile);
     setLocalError(null);
@@ -274,6 +282,7 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
         imageBlob,
         fallbackBase64: imageBase64,
         subjectId: selectedPlanSubject,
+        academicYear: selectedAcademicYear,
       });
 
       if (reqId) {
@@ -296,6 +305,7 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
       mobileNumber: effectiveMobile,
       amountRupees: fixedAmount,
       subjectId: selectedPlanSubject,
+      academicYear: selectedAcademicYear,
       imageDataUrl: effectivePreviewUrl || undefined,
     });
   };
@@ -322,6 +332,7 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
           : defaultSubjectId === 'all'
             ? undefined
             : defaultSubjectId,
+        academicYear: selectedAcademicYear,
       });
       if (res) {
         setCodeInput('');
@@ -349,6 +360,7 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
           : defaultSubjectId === 'all'
             ? undefined
             : defaultSubjectId,
+        academicYear: req.academicYear || selectedAcademicYear,
       });
       if (res) onClose();
     } catch (err) {
@@ -533,6 +545,13 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
                   </button>
                 </div>
               )}
+
+              <AcademicYearChoiceBanner
+                selectedYear={selectedAcademicYear}
+                onSelectYear={setSelectedAcademicYear}
+                lang={lang}
+                compact
+              />
             </section>
 
             {/* Single Clean UPI Payment Card (QR + Copy UPI + Intent Fallback) */}
@@ -794,6 +813,7 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
                             <p className="font-bold truncate">
                               ₹{req.amountRupees} •{' '}
                               {getSubjectDisplayName(resolvePaymentSubjectId(req), lang)}
+                              {req.academicYear ? ` • ${req.academicYear}` : ''}
                             </p>
                             <p className="text-[11px] text-slate-500 truncate">
                               {displayPaymentTransactionRef(req)
@@ -867,6 +887,13 @@ export const SubjectPaymentModal: React.FC<SubjectPaymentModalProps> = ({
             <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
               {t.useCodeSubtitle}
             </p>
+
+            <AcademicYearChoiceBanner
+              selectedYear={selectedAcademicYear}
+              onSelectYear={setSelectedAcademicYear}
+              lang={lang}
+              compact
+            />
 
             {!hasSavedValidMobile && (
               <div>

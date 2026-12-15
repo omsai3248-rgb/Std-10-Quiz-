@@ -23,10 +23,14 @@ import {
   type PaymentRequest,
   type QuizChapter,
   type QuizSubject,
+  type StudentProfile,
 } from '../types/models';
+import { getQuizSubscriptionStatus } from '../utils/subscriptionUtils';
 
 interface SubjectChaptersScreenProps {
   subject: QuizSubject;
+  student?: StudentProfile | null;
+  isAdmin?: boolean;
   hasQuizAccess: boolean;
   hasUsedFreeMock: boolean;
   studentName: string;
@@ -46,13 +50,15 @@ interface SubjectChaptersScreenProps {
     imageBlob: Blob;
     fallbackBase64: string;
     subjectId: string;
+    academicYear?: string;
   }) => Promise<string | undefined>;
   onRedeemCode: (params: {
     code: string;
     name: string;
     mobile: string;
     expectedSubjectId?: string;
-  }) => Promise<{ code: string; subjectId: string } | undefined>;
+    academicYear?: string;
+  }) => Promise<{ code: string; subjectId: string; academicYear?: string } | undefined>;
   onNotify?: (message: string, isError?: boolean) => void;
 }
 
@@ -67,6 +73,8 @@ interface FolderGroupSummary {
 
 export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
   subject,
+  student = null,
+  isAdmin = false,
   hasQuizAccess,
   hasUsedFreeMock,
   studentName,
@@ -147,6 +155,10 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
   const isEnglish = subject.id === 'english';
   const isStrictLocked = isSanskrit || isHindi;
   const isMockUnlocked = isStrictLocked ? hasQuizAccess : hasQuizAccess || !hasUsedFreeMock;
+  const subStatus = useMemo(
+    () => (isAdmin ? { state: 'none' as const } : getQuizSubscriptionStatus(student, subject.id)),
+    [isAdmin, student, subject.id]
+  );
 
   const handleHeaderBack = () => {
     if (hasSubFolders && selectedFolderGroupId !== null) {
@@ -191,18 +203,50 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
             : 'space-y-3.5'
         }`}
       >
+        {/* Active Subscription Validity Strip (Non-admin unlocked users) */}
+        {hasQuizAccess && !isAdmin && subStatus.state === 'active' && subStatus.academicYear && (
+          <div className={useSplitLayout ? 'lg:col-span-12' : ''}>
+            <div className="rounded-xl bg-[#ECFDF5] dark:bg-[#064E3B]/45 border border-[#10B981]/35 px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-bold text-[#065F46] dark:text-[#A7F3D0]">
+              <span>
+                {lang === 'en'
+                  ? `Yearly Subscription (${subStatus.academicYear}) Active`
+                  : `વાર્ષિક સબ્સ્ક્રિપ્શન (${subStatus.academicYear}) ચાલુ છે`}
+              </span>
+              <span className="shrink-0">
+                {lang === 'en'
+                  ? `Valid till ${subStatus.endLabelEn}`
+                  : `${subStatus.endLabelGu} સુધી માન્ય`}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* In-Subject Unlock Banner (When locked in Std 10 or Std 9 TST) */}
         {!hasQuizAccess && (
           <div className={useSplitLayout ? 'lg:col-span-4 lg:sticky lg:top-20' : ''}>
             <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/35 p-4 text-[#92400E] dark:text-[#FDE68A] space-y-2.5">
+              {subStatus.state === 'upcoming' && subStatus.academicYear && (
+                <div className="rounded-xl bg-[#DBEAFE] dark:bg-[#1E3A5F] border border-[#3B82F6]/35 px-3 py-2 text-xs font-extrabold text-[#1E3A8A] dark:text-[#DBEAFE]">
+                  {lang === 'en'
+                    ? `Session ${subStatus.academicYear} booked! Starts ${subStatus.startLabelEn} and valid till ${subStatus.endLabelEn}.`
+                    : `સત્ર ${subStatus.academicYear} બુક થઈ ગયું છે! ${subStatus.startLabelGu} થી શરૂ થશે અને ${subStatus.endLabelGu} સુધી માન્ય રહેશે.`}
+                </div>
+              )}
+              {subStatus.state === 'expired' && subStatus.academicYear && (
+                <div className="rounded-xl bg-[#FEE2E2] dark:bg-[#7F1D1D]/55 border border-[#EF4444]/35 px-3 py-2 text-xs font-extrabold text-[#991B1B] dark:text-[#FECACA]">
+                  {lang === 'en'
+                    ? `Session ${subStatus.academicYear} ended on ${subStatus.endLabelEn}. Renew for the new academic year.`
+                    : `સત્ર ${subStatus.academicYear} (${subStatus.endLabelGu}) પૂર્ણ થયું છે. નવા શૈક્ષણિક વર્ષ માટે રિન્યૂ કરો.`}
+                </div>
+              )}
               <p className="text-xs sm:text-sm font-extrabold">
                 {isTstPractice
                   ? lang === 'en'
-                    ? `Unlock TST Paper 1 & 2 Practice • ₹${PRICE_TST_QUIZ_BUNDLE}`
-                    : `TST પેપર 1 અને 2 બંને અનલૉક કરો • ₹${PRICE_TST_QUIZ_BUNDLE}`
+                    ? `Unlock TST Paper 1 & 2 Practice • ₹${PRICE_TST_QUIZ_BUNDLE}/yr`
+                    : `TST પેપર 1 અને 2 બંને અનલૉક કરો • ₹${PRICE_TST_QUIZ_BUNDLE} (વાર્ષિક)`
                   : lang === 'en'
-                    ? `Unlock ${subject.title} (₹${PRICE_SINGLE_SUBJECT}) or All Subjects (₹${PRICE_ALL_SUBJECTS})`
-                    : `${subject.title} અનલૉક કરો • ₹${PRICE_SINGLE_SUBJECT} અથવા બધા વિષયો ₹${PRICE_ALL_SUBJECTS}`}
+                    ? `Unlock ${subject.title} (₹${PRICE_SINGLE_SUBJECT}/yr) or All Subjects (₹${PRICE_ALL_SUBJECTS}/yr)`
+                    : `${subject.title} અનલૉક કરો • ₹${PRICE_SINGLE_SUBJECT} અથવા બધા વિષયો ₹${PRICE_ALL_SUBJECTS} (વાર્ષિક)`}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button

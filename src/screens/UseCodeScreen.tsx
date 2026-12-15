@@ -49,6 +49,7 @@ import {
   type SubjectId,
 } from '../types/models';
 import { formatTimestampLabel, resolvePaymentImageSrc } from '../utils/imageUtils';
+import { getQuizSubscriptionStatus } from '../utils/subscriptionUtils';
 
 export type HomeFolderId = 'root' | 'std9' | 'std10';
 
@@ -123,13 +124,15 @@ interface UseCodeScreenProps {
     imageBlob: Blob;
     fallbackBase64: string;
     subjectId: string;
+    academicYear?: string;
   }) => Promise<string | undefined>;
   onRedeemCode: (params: {
     code: string;
     name: string;
     mobile: string;
     expectedSubjectId?: string;
-  }) => Promise<{ code: string; subjectId: string } | undefined>;
+    academicYear?: string;
+  }) => Promise<{ code: string; subjectId: string; academicYear?: string } | undefined>;
   onOpenSubject: (subjectId: QuizSubjectId) => void;
   onNotify?: (message: string, isError?: boolean) => void;
   currentVersionName?: string;
@@ -144,6 +147,7 @@ interface UseCodeScreenProps {
 export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   studentName,
   studentMobile,
+  student = null,
   isAdmin = false,
   syncStatus,
   unlockedSubjects,
@@ -209,6 +213,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
   const tst1DemoUsed = !hasTst1Access && freeMockUsedSubjects.includes('tst_paper_1');
   const tst2DemoUsed = !hasTst2Access && freeMockUsedSubjects.includes('tst_paper_2');
 
+  const tstSubStatus = !isAdmin ? getQuizSubscriptionStatus(student, 'tst_quiz') : { state: 'none' as const };
   const allUnlocked = ALL_SUBJECT_IDS.every((id) => hasSubjectAccess(id));
   const anyUnlocked = ALL_SUBJECT_IDS.some((id) => hasSubjectAccess(id));
 
@@ -497,12 +502,21 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                   </span>
                 </div>
 
-                {/* Compact ₹25 TST Practice Unlock Strip (Only when locked) */}
+                {/* Compact TST Practice Unlock Strip (Only when locked) */}
                 {!hasTstPracticeAccess && (
                   <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03]/75 border border-[#F59E0B]/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-[#92400E] dark:text-[#FDE68A]">
-                    <span className="text-xs sm:text-sm font-extrabold">
-                      TST પેપર 1 અને 2 અનલૉક • ₹{PRICE_TST_QUIZ_BUNDLE}
-                    </span>
+                    <div className="space-y-0.5">
+                      <span className="block text-xs sm:text-sm font-extrabold">
+                        TST પેપર 1 અને 2 અનલૉક • ₹{PRICE_TST_QUIZ_BUNDLE}
+                      </span>
+                      {tstSubStatus.state === 'upcoming' && tstSubStatus.academicYear && (
+                        <span className="block text-[11px] font-bold text-[#1E3A8A] dark:text-[#93C5FD]">
+                          {lang === 'en'
+                            ? `Session ${tstSubStatus.academicYear} booked • Starts ${tstSubStatus.startLabelEn}`
+                            : `સત્ર ${tstSubStatus.academicYear} બુક છે • ${tstSubStatus.startLabelGu} થી શરૂ થશે`}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -741,6 +755,9 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
                   {std10SubjectMetas.map((subject) => {
                     const access = hasSubjectAccess(subject.id);
+                    const subStatus = !isAdmin
+                      ? getQuizSubscriptionStatus(student, subject.id)
+                      : { state: 'none' as const };
                     const fStyle = SUBJECT_FOLDER_STYLE[subject.id];
                     return (
                       <button
@@ -754,6 +771,10 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                         <div className="absolute top-3 right-3">
                           {access ? (
                             <CheckCircle2 className="h-4.5 w-4.5 text-[#047857] dark:text-[#34D399]" />
+                          ) : subStatus.state === 'upcoming' ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 px-2 py-0.5 text-[10px] font-extrabold">
+                              {lang === 'en' ? `1 Jun` : '1 જૂન થી'}
+                            </span>
                           ) : (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-extrabold tabular-nums">
                               <Lock className="h-2.5 w-2.5" />
@@ -860,6 +881,7 @@ export const UseCodeScreen: React.FC<UseCodeScreenProps> = ({
                             <div className="min-w-0">
                               <p className="text-xs sm:text-sm font-extrabold truncate">
                                 ₹{req.amountRupees} • {subName}
+                                {req.academicYear ? ` • ${req.academicYear}` : ''}
                               </p>
                               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
                                 {displayPaymentTransactionRef(req)

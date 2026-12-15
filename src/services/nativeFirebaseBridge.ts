@@ -1204,12 +1204,12 @@ export async function submitNativeCustomerBookOrder(payload: Record<string, unkn
 export async function markNativeCustomerBookOrderStatus(
   orderId: string,
   status: CustomerBookOrderStatus,
-  adminNote?: string
+  customStatus = ''
 ): Promise<void> {
   await invokeNativeBridgeCall((callId) => {
     window.AndroidFirebaseBridge?.markCustomerBookOrderStatus?.(
       callId,
-      JSON.stringify({ orderId, status, ...(adminNote !== undefined ? { adminNote } : {}) })
+      JSON.stringify({ orderId, status, customStatus })
     );
   });
 }

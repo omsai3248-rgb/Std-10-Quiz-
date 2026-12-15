@@ -1,17 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
   CheckCircle2,
   Clock,
+  HelpCircle,
   MapPin,
+  MessageSquareText,
   Package,
   Phone,
-  RotateCcw,
+  Save,
   Search,
   Send,
   ShoppingBag,
   Trash2,
   X,
+  XCircle,
 } from 'lucide-react';
 import type {
   AdminFocusedTarget,
@@ -25,9 +28,61 @@ interface AdminCustomerOrdersTabProps {
   focusedTarget?: AdminFocusedTarget | null;
   onClearFocusedTarget?: () => void;
   isBusy: boolean;
-  onToggleOrderStatus: (orderId: string, nextStatus: CustomerBookOrderStatus) => Promise<void> | void;
+  onToggleOrderStatus: (
+    orderId: string,
+    nextStatus: CustomerBookOrderStatus,
+    customStatus: string
+  ) => Promise<void> | void;
   onDeleteOrder: (order: CustomerBookOrder) => void;
   onNotify?: (message: string, isError?: boolean) => void;
+}
+
+const MAX_CUSTOM_STATUS_LENGTH = 120;
+
+const STATUS_OPTIONS: Array<{
+  id: CustomerBookOrderStatus;
+  label: string;
+  guLabel: string;
+  badgeClass: string;
+  chipActiveClass: string;
+  cardBorderClass: string;
+}> = [
+  {
+    id: 'pending',
+    label: 'Pending',
+    guLabel: 'બાકી',
+    badgeClass: 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#451A03] dark:text-[#FDE68A]',
+    chipActiveClass: 'bg-amber-600 text-white border-amber-600',
+    cardBorderClass: 'border-amber-300 dark:border-amber-800/80',
+  },
+  {
+    id: 'completed',
+    label: 'Completed',
+    guLabel: 'પૂર્ણ',
+    badgeClass: 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]',
+    chipActiveClass: 'bg-[#047857] text-white border-[#047857]',
+    cardBorderClass: 'border-emerald-200 dark:border-emerald-900/70',
+  },
+  {
+    id: 'cancelled',
+    label: 'Cancelled',
+    guLabel: 'રદ',
+    badgeClass: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
+    chipActiveClass: 'bg-red-600 text-white border-red-600',
+    cardBorderClass: 'border-red-200 dark:border-red-900/70',
+  },
+  {
+    id: 'query',
+    label: 'Query',
+    guLabel: 'ક્વેરી',
+    badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200',
+    chipActiveClass: 'bg-purple-600 text-white border-purple-600',
+    cardBorderClass: 'border-purple-200 dark:border-purple-900/70',
+  },
+];
+
+function getStatusMeta(status: CustomerBookOrderStatus) {
+  return STATUS_OPTIONS.find((opt) => opt.id === status) ?? STATUS_OPTIONS[0];
 }
 
 function getOrderTimestampSeconds(order: CustomerBookOrder): number {
@@ -38,6 +93,293 @@ function getOrderTimestampSeconds(order: CustomerBookOrder): number {
   return 0;
 }
 
+interface OrderCardProps {
+  order: CustomerBookOrder;
+  isHighlighted: boolean;
+  isBusy: boolean;
+  onSaveStatus: (
+    orderId: string,
+    nextStatus: CustomerBookOrderStatus,
+    customStatus: string
+  ) => Promise<void> | void;
+  onDeleteOrder: (order: CustomerBookOrder) => void;
+}
+
+const CustomerOrderCard: React.FC<OrderCardProps> = ({
+  order,
+  isHighlighted,
+  isBusy,
+  onSaveStatus,
+  onDeleteOrder,
+}) => {
+  const savedCustom = (order.customStatus ?? '').trim();
+  const [selectedStatus, setSelectedStatus] = useState<CustomerBookOrderStatus>(order.status);
+  const [customStatusDraft, setCustomStatusDraft] = useState<string>(order.customStatus ?? '');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setSelectedStatus(order.status);
+    setCustomStatusDraft(order.customStatus ?? '');
+  }, [order.id, order.status, order.customStatus]);
+
+  const statusMeta = getStatusMeta(order.status);
+  const normalizedDraft = customStatusDraft.trim().slice(0, MAX_CUSTOM_STATUS_LENGTH);
+  const hasChanges = selectedStatus !== order.status || normalizedDraft !== savedCustom;
+  const cleanDigits = order.mobileNumber.replace(/\D/g, '').slice(-10);
+
+  const waStatusLine = savedCustom
+    ? `ઓર્ડર સ્ટેટસ: ${savedCustom}`
+    : order.status === 'completed'
+      ? 'તમારો ઓર્ડર Complete / Dispatch કરી દેવામાં આવ્યો છે ✅'
+      : order.status === 'cancelled'
+        ? 'તમારો ઓર્ડર Cancelled કરવામાં આવ્યો છે.'
+        : order.status === 'query'
+          ? 'તમારા ઓર્ડર અંગે અમારે થોડી માહિતી જોઈએ છે, કૃપા કરીને સંપર્ક કરો.'
+          : 'તમારો ઓર્ડર જલ્દીથી મોકલવાની પ્રક્રિયામાં છે.';
+
+  const waMsg = [
+    `નમસ્તે ${order.customerName},`,
+    `તમારો Quick Book Series ઓર્ડર (ID: ${order.id}, કુલ ₹${order.totalAmount}) અમને મળી ગયો છે.`,
+    waStatusLine,
+  ].join('\n');
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await onSaveStatus(order.id, selectedStatus, normalizedDraft);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <article
+      data-testid={`customer_order_card_${order.id}`}
+      className={`rounded-2xl bg-white dark:bg-[#1E293B] border p-4 space-y-3 shadow-sm transition-all ${
+        isHighlighted
+          ? 'border-[#1D4ED8] ring-2 ring-blue-500/30'
+          : statusMeta.cardBorderClass
+      }`}
+    >
+      {/* Header Row: Customer, Date, Order ID & Custom Status */}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm sm:text-base font-extrabold">{order.customerName}</h3>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${statusMeta.badgeClass}`}
+            >
+              {order.status === 'completed' ? 'Completed ✓' : statusMeta.label}
+            </span>
+            {(order.source === 'website' || order.id.startsWith('webord_')) && (
+              <span className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+                Website
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              {formatTimestampLabel(order.createdAt, 'gu')}
+            </span>
+            <span>•</span>
+            <span className="font-mono">ID: {order.id}</span>
+          </p>
+          {savedCustom.length > 0 && (
+            <p
+              data-testid={`customer_order_custom_status_${order.id}`}
+              className="mt-1 inline-flex items-start gap-1.5 rounded-lg bg-slate-100 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-bold text-[#1E3A8A] dark:text-[#93C5FD]"
+            >
+              <MessageSquareText className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <span className="break-words">{savedCustom}</span>
+            </p>
+          )}
+        </div>
+
+        <div className="text-right shrink-0">
+          <p className="text-lg font-extrabold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
+            ₹{order.totalAmount}
+          </p>
+          <p className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+            કુલ {order.totalBookUnits} બુક્સ
+          </p>
+        </div>
+      </div>
+
+      {/* Quantities & Auto-Combo Breakdown */}
+      <div className="rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] p-3 text-xs space-y-1.5">
+        <div className="flex flex-wrap gap-1.5 font-extrabold">
+          {order.mathsQty > 0 && (
+            <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
+              ગણિત: {order.mathsQty}
+            </span>
+          )}
+          {order.scienceQty > 0 && (
+            <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
+              વિજ્ઞાન: {order.scienceQty}
+            </span>
+          )}
+          {order.ssQty > 0 && (
+            <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
+              સા.વિ.: {order.ssQty}
+            </span>
+          )}
+          {order.gujaratiVyakaranQty > 0 && (
+            <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
+              ગુજ. વ્યાકરણ બુકલેટ: {order.gujaratiVyakaranQty}
+            </span>
+          )}
+          {order.comboQty > 0 && (
+            <span className="rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 px-2 py-1">
+              કોમ્બો: {order.comboQty}
+            </span>
+          )}
+        </div>
+
+        {order.totalCombos > 0 && (
+          <div className="space-y-0.5">
+            <p className="text-[11px] font-bold text-[#1E3A8A] dark:text-[#93C5FD] flex items-center gap-1.5">
+              <Package className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                કુલ કોમ્બો: {order.totalCombos}
+                {order.autoComboCount > 0
+                  ? ` (${order.autoComboCount} ઓટો કોમ્બો: ગણિત+વિજ્ઞાન+સા.વિ.)`
+                  : ''}
+                {order.remainingMaths > 0 ? ` • +${order.remainingMaths} ગણિત` : ''}
+                {order.remainingScience > 0 ? ` • +${order.remainingScience} વિજ્ઞાન` : ''}
+                {order.remainingSs > 0 ? ` • +${order.remainingSs} સા.વિ.` : ''}
+              </span>
+            </p>
+            <p className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
+              🎁 ફ્રી કુરિયર + {order.totalCombos} ફ્રી ગુજ. વ્યાકરણ બુકલેટ + ફ્રી એપ એક્સેસ
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Delivery Address & Contact */}
+      <div className="text-xs space-y-1 text-[#334155] dark:text-[#CBD5E1]">
+        <p className="font-bold flex items-center gap-1.5">
+          <Phone className="h-3.5 w-3.5 text-[#047857] shrink-0" />
+          <span className="tabular-nums">+91 {order.mobileNumber}</span>
+        </p>
+        <p className="flex items-start gap-1.5 leading-snug">
+          <MapPin className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-[#93C5FD] shrink-0 mt-0.5" />
+          <span>
+            {order.address} — <strong>Pincode: {order.pincode}</strong>
+          </span>
+        </p>
+      </div>
+
+      {/* Status Control: Preset Chips + Custom Status Message + Save */}
+      <div className="rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {STATUS_OPTIONS.map((opt) => {
+            const active = selectedStatus === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={isBusy || isSaving}
+                data-testid={`customer_order_chip_${order.id}_${opt.id}`}
+                onClick={() => setSelectedStatus(opt.id)}
+                className={`min-h-[38px] px-3 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50 ${
+                  active
+                    ? opt.chipActiveClass
+                    : 'bg-white dark:bg-[#1E293B] border-[#CBD5E1] dark:border-[#334155] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                {opt.id === 'completed' && <CheckCircle2 className="h-3.5 w-3.5" />}
+                {opt.id === 'cancelled' && <XCircle className="h-3.5 w-3.5" />}
+                {opt.id === 'query' && <HelpCircle className="h-3.5 w-3.5" />}
+                {opt.id === 'pending' && <Clock className="h-3.5 w-3.5" />}
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`custom-status-${order.id}`}
+              className="text-[11px] font-extrabold text-[#475569] dark:text-[#94A3B8]"
+            >
+              Custom status message (વેબસાઇટ પર ગ્રાહકને દેખાશે)
+            </label>
+            <span className="text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+              {customStatusDraft.length}/{MAX_CUSTOM_STATUS_LENGTH}
+            </span>
+          </div>
+          <input
+            id={`custom-status-${order.id}`}
+            type="text"
+            maxLength={MAX_CUSTOM_STATUS_LENGTH}
+            value={customStatusDraft}
+            disabled={isBusy || isSaving}
+            data-testid={`customer_order_custom_input_${order.id}`}
+            onChange={(e) => setCustomStatusDraft(e.target.value.slice(0, MAX_CUSTOM_STATUS_LENGTH))}
+            placeholder="દા.ત. Dispatched via India Post / Tracking #... (ખાલી રાખો તો preset status દેખાશે)"
+            className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] px-3 text-xs sm:text-sm font-semibold outline-none focus:border-[#1E3A8A]"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <button
+            type="button"
+            disabled={isBusy || isSaving}
+            data-testid={`customer_order_save_${order.id}`}
+            onClick={() => void handleSave()}
+            className={`min-h-[44px] flex-1 px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 ${
+              hasChanges
+                ? 'bg-[#1E3A8A] hover:bg-[#172E6E] text-white'
+                : 'bg-[#047857] hover:bg-[#065F46] text-white'
+            }`}
+          >
+            <Save className="h-4 w-4" />
+            <span>{isSaving ? 'સેવ થઈ રહ્યું છે...' : 'Save Status'}</span>
+          </button>
+
+          {cleanDigits.length === 10 && (
+            <>
+              <a
+                href={`tel:+91${cleanDigits}`}
+                className="min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-xs font-extrabold inline-flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                <span>Call</span>
+              </a>
+              <button
+                type="button"
+                onClick={() =>
+                  launchExternalUrl(
+                    `https://wa.me/91${cleanDigits}?text=${encodeURIComponent(waMsg)}`
+                  )
+                }
+                className="min-h-[44px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[#047857] dark:text-[#6EE7B7] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>WhatsApp</span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            disabled={isBusy || isSaving}
+            data-testid={`customer_order_delete_${order.id}`}
+            onClick={() => onDeleteOrder(order)}
+            aria-label="ઓર્ડર કાઢી નાખો"
+            className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+};
+
 export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
   orders,
   focusedTarget = null,
@@ -46,23 +388,27 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
   onToggleOrderStatus,
   onDeleteOrder,
 }) => {
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | CustomerBookOrderStatus>('all');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
-  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
-  const pendingCount = useMemo(
-    () => orders.filter((o) => o.status === 'pending').length,
-    [orders]
-  );
-  const completedCount = useMemo(
-    () => orders.filter((o) => o.status === 'completed').length,
-    [orders]
-  );
-  const totalRevenue = useMemo(
-    () => orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0),
-    [orders]
-  );
+  const counts = useMemo(() => {
+    let pending = 0;
+    let completed = 0;
+    let cancelled = 0;
+    let queryCount = 0;
+    let totalRevenue = 0;
+    for (const o of orders) {
+      if (o.status === 'completed') completed += 1;
+      else if (o.status === 'cancelled') cancelled += 1;
+      else if (o.status === 'query') queryCount += 1;
+      else pending += 1;
+      if (o.status !== 'cancelled') {
+        totalRevenue += Number(o.totalAmount) || 0;
+      }
+    }
+    return { pending, completed, cancelled, query: queryCount, totalRevenue };
+  }, [orders]);
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -74,7 +420,8 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
         o.mobileNumber.toLowerCase().includes(q) ||
         o.pincode.toLowerCase().includes(q) ||
         o.address.toLowerCase().includes(q) ||
-        o.id.toLowerCase().includes(q)
+        o.id.toLowerCase().includes(q) ||
+        (o.customStatus ?? '').toLowerCase().includes(q)
       );
     });
 
@@ -85,17 +432,6 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
     });
     return list;
   }, [orders, searchQuery, sortOrder, statusFilter]);
-
-  const handleToggle = async (order: CustomerBookOrder) => {
-    const nextStatus: CustomerBookOrderStatus =
-      order.status === 'completed' ? 'pending' : 'completed';
-    setUpdatingOrderId(order.id);
-    try {
-      await onToggleOrderStatus(order.id, nextStatus);
-    } finally {
-      setUpdatingOrderId(null);
-    }
-  };
 
   return (
     <div className="p-3 sm:p-4 space-y-4" data-testid="admin_customer_orders_tab">
@@ -108,19 +444,19 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
         <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 p-3">
           <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">બાકી (Pending)</p>
           <p className="text-xl font-extrabold text-amber-900 dark:text-amber-200 mt-0.5 tabular-nums">
-            {pendingCount}
+            {counts.pending}
           </p>
         </div>
         <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 p-3">
           <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">પૂર્ણ (Completed)</p>
           <p className="text-xl font-extrabold text-emerald-900 dark:text-emerald-200 mt-0.5 tabular-nums">
-            {completedCount}
+            {counts.completed}
           </p>
         </div>
         <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 p-3">
           <p className="text-[11px] font-bold text-blue-800 dark:text-blue-300">કુલ રકમ</p>
           <p className="text-xl font-extrabold text-[#1E3A8A] dark:text-[#93C5FD] mt-0.5 tabular-nums">
-            ₹{totalRevenue}
+            ₹{counts.totalRevenue}
           </p>
         </div>
       </div>
@@ -151,8 +487,10 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
             {(
               [
                 { id: 'all', label: `બધા (${orders.length})` },
-                { id: 'pending', label: `બાકી (${pendingCount})` },
-                { id: 'completed', label: `પૂર્ણ (${completedCount})` },
+                { id: 'pending', label: `Pending (${counts.pending})` },
+                { id: 'completed', label: `Completed (${counts.completed})` },
+                { id: 'cancelled', label: `Cancelled (${counts.cancelled})` },
+                { id: 'query', label: `Query (${counts.query})` },
               ] as const
             ).map((pill) => (
               <button
@@ -188,7 +526,7 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="નામ, મોબાઇલ, પિનકોડ અથવા સરનામું શોધો..."
+            placeholder="નામ, મોબાઇલ, પિનકોડ, સ્ટેટસ અથવા સરનામું શોધો..."
             className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] pl-9 pr-3 text-xs sm:text-sm font-semibold outline-none focus:border-[#1E3A8A]"
           />
         </div>
@@ -207,200 +545,16 @@ export const AdminCustomerOrdersTab: React.FC<AdminCustomerOrdersTabProps> = ({
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredOrders.map((order) => {
-            const isHighlighted = focusedTarget?.referenceId === order.id;
-            const isCompleted = order.status === 'completed';
-            const isUpdating = updatingOrderId === order.id;
-            const cleanDigits = order.mobileNumber.replace(/\D/g, '').slice(-10);
-            const waMsg = [
-              `નમસ્તે ${order.customerName},`,
-              `તમારો Quick Book Series ઓર્ડર (ID: ${order.id}, કુલ ₹${order.totalAmount}) અમને મળી ગયો છે.`,
-              isCompleted
-                ? 'તમારો ઓર્ડર Complete / Dispatch કરી દેવામાં આવ્યો છે ✅'
-                : 'તમારો ઓર્ડર જલ્દીથી મોકલવાની પ્રક્રિયામાં છે.',
-            ].join('\n');
-
-            return (
-              <article
-                key={order.id}
-                data-testid={`customer_order_card_${order.id}`}
-                className={`rounded-2xl bg-white dark:bg-[#1E293B] border p-4 space-y-3 shadow-sm transition-all ${
-                  isHighlighted
-                    ? 'border-[#1D4ED8] ring-2 ring-blue-500/30'
-                    : isCompleted
-                      ? 'border-emerald-200 dark:border-emerald-900/70'
-                      : 'border-amber-300 dark:border-amber-800/80'
-                }`}
-              >
-                {/* Header Row: Customer, Date & Status */}
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm sm:text-base font-extrabold">{order.customerName}</h3>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                          isCompleted
-                            ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
-                            : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#451A03] dark:text-[#FDE68A]'
-                        }`}
-                      >
-                        {isCompleted ? 'Completed ✓' : 'Pending'}
-                      </span>
-                      {(order.source === 'website' || order.id.startsWith('webord_')) && (
-                        <span className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
-                          Website
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {formatTimestampLabel(order.createdAt, 'gu')}
-                      </span>
-                      <span>•</span>
-                      <span className="font-mono">ID: {order.id}</span>
-                    </p>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <p className="text-lg font-extrabold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
-                      ₹{order.totalAmount}
-                    </p>
-                    <p className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8]">
-                      કુલ {order.totalBookUnits} બુક્સ
-                    </p>
-                  </div>
-                </div>
-
-                {/* Quantities & Auto-Combo Breakdown */}
-                <div className="rounded-xl bg-[#EFF4FA] dark:bg-[#0F172A] p-3 text-xs space-y-1.5">
-                  <div className="flex flex-wrap gap-1.5 font-extrabold">
-                    {order.mathsQty > 0 && (
-                      <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
-                        ગણિત: {order.mathsQty}
-                      </span>
-                    )}
-                    {order.scienceQty > 0 && (
-                      <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
-                        વિજ્ઞાન: {order.scienceQty}
-                      </span>
-                    )}
-                    {order.ssQty > 0 && (
-                      <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
-                        સા.વિ.: {order.ssQty}
-                      </span>
-                    )}
-                    {order.gujaratiVyakaranQty > 0 && (
-                      <span className="rounded-lg bg-white dark:bg-[#1E293B] px-2 py-1 border border-slate-200 dark:border-slate-700">
-                        ગુજ. વ્યાકરણ બુકલેટ: {order.gujaratiVyakaranQty}
-                      </span>
-                    )}
-                    {order.comboQty > 0 && (
-                      <span className="rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 px-2 py-1">
-                        કોમ્બો: {order.comboQty}
-                      </span>
-                    )}
-                  </div>
-
-                  {order.totalCombos > 0 && (
-                    <div className="space-y-0.5">
-                      <p className="text-[11px] font-bold text-[#1E3A8A] dark:text-[#93C5FD] flex items-center gap-1.5">
-                        <Package className="h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          કુલ કોમ્બો: {order.totalCombos}
-                          {order.autoComboCount > 0
-                            ? ` (${order.autoComboCount} ઓટો કોમ્બો: ગણિત+વિજ્ઞાન+સા.વિ.)`
-                            : ''}
-                          {order.remainingMaths > 0 ? ` • +${order.remainingMaths} ગણિત` : ''}
-                          {order.remainingScience > 0 ? ` • +${order.remainingScience} વિજ્ઞાન` : ''}
-                          {order.remainingSs > 0 ? ` • +${order.remainingSs} સા.વિ.` : ''}
-                        </span>
-                      </p>
-                      <p className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
-                        🎁 ફ્રી કુરિયર + {order.totalCombos} ફ્રી ગુજ. વ્યાકરણ બુકલેટ + ફ્રી એપ એક્સેસ
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Delivery Address & Contact */}
-                <div className="text-xs space-y-1 text-[#334155] dark:text-[#CBD5E1]">
-                  <p className="font-bold flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 text-[#047857] shrink-0" />
-                    <span className="tabular-nums">+91 {order.mobileNumber}</span>
-                  </p>
-                  <p className="flex items-start gap-1.5 leading-snug">
-                    <MapPin className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-[#93C5FD] shrink-0 mt-0.5" />
-                    <span>
-                      {order.address} — <strong>Pincode: {order.pincode}</strong>
-                    </span>
-                  </p>
-                </div>
-
-                {/* Actions Row */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={isBusy || isUpdating}
-                    data-testid={`customer_order_toggle_${order.id}`}
-                    onClick={() => void handleToggle(order)}
-                    className={`min-h-[44px] flex-1 px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                      isCompleted
-                        ? 'border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
-                        : 'bg-[#047857] hover:bg-[#065F46] text-white'
-                    }`}
-                  >
-                    {isCompleted ? (
-                      <>
-                        <RotateCcw className="h-4 w-4" />
-                        <span>Pending માં ફેરવો</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>Mark Complete</span>
-                      </>
-                    )}
-                  </button>
-
-                  {cleanDigits.length === 10 && (
-                    <>
-                      <a
-                        href={`tel:+91${cleanDigits}`}
-                        className="min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] dark:border-[#334155] text-xs font-extrabold inline-flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                        <span>Call</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          launchExternalUrl(
-                            `https://wa.me/91${cleanDigits}?text=${encodeURIComponent(waMsg)}`
-                          )
-                        }
-                        className="min-h-[44px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[#047857] dark:text-[#6EE7B7] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        <span>WhatsApp</span>
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    data-testid={`customer_order_delete_${order.id}`}
-                    onClick={() => onDeleteOrder(order)}
-                    aria-label="ઓર્ડર કાઢી નાખો"
-                    className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center cursor-pointer"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+          {filteredOrders.map((order) => (
+            <CustomerOrderCard
+              key={order.id}
+              order={order}
+              isHighlighted={focusedTarget?.referenceId === order.id}
+              isBusy={isBusy}
+              onSaveStatus={onToggleOrderStatus}
+              onDeleteOrder={onDeleteOrder}
+            />
+          ))}
         </div>
       )}
     </div>

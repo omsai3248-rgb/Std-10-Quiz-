@@ -20,6 +20,15 @@ import { StudentMobileLoginScreen } from './screens/StudentMobileLoginScreen';
 import { UseCodeScreen, type HomeFolderId } from './screens/UseCodeScreen';
 import type { AdminLiveAlert, AdminTabId } from './screens/AdminPanelScreen';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
+import {
+  addSubscriptionYear,
+  getAcademicYearBounds,
+  getActiveQuizSubjectsForCurrentYear,
+  getCurrentAcademicYear,
+  normalizeAcademicYear,
+  seedLegacyPaperSubscriptions,
+  seedLegacyQuizSubscriptions,
+} from './utils/subscriptionUtils';
 import { quizAudioPlayer } from './services/audioPlayer';
 import { extractReadableErrorMessage } from './services/firestoreErrorHandler';
 import {
@@ -1225,13 +1234,11 @@ const AppContent: React.FC = () => {
   }, [activeMockChapter?.subjectId, loadedSubjects, route]);
 
   const effectiveUnlockedSubjects = useMemo(() => {
-    const base = student ? (student.unlockedSubjects ?? []) : localUnlockedSubjects;
-    const set = new Set<string>(base);
-    if (
-      Boolean(student?.hasQuizAccess) ||
-      set.has('all') ||
-      CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => set.has(s))
-    ) {
+    if (student) {
+      return getActiveQuizSubjectsForCurrentYear(student);
+    }
+    const set = new Set<string>(localUnlockedSubjects);
+    if (set.has('all') || CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => set.has(s))) {
       set.add('all');
       ALL_SUBJECT_IDS.forEach((s) => set.add(s));
     }
@@ -2306,6 +2313,7 @@ const AppContent: React.FC = () => {
     imageBlob: Blob;
     fallbackBase64: string;
     subjectId: string;
+    academicYear?: string;
   }): Promise<string | undefined> => {
     setIsBusy(true);
     setBanner(null);
@@ -2325,7 +2333,8 @@ const AppContent: React.FC = () => {
     name: string;
     mobile: string;
     expectedSubjectId?: string;
-  }): Promise<{ code: string; subjectId: string } | undefined> => {
+    academicYear?: string;
+  }): Promise<{ code: string; subjectId: string; academicYear?: string } | undefined> => {
     setIsBusy(true);
     setBanner(null);
     persistUserMeta(params.name, params.mobile);
@@ -2335,102 +2344,134 @@ const AppContent: React.FC = () => {
         userName: params.name,
         mobileNumber: params.mobile,
         expectedSubjectId: params.expectedSubjectId,
+        academicYear: params.academicYear,
       });
+      const currentYear = getCurrentAcademicYear();
+      const redeemedYear = normalizeAcademicYear(res.academicYear ?? params.academicYear);
+      const isUpcoming = redeemedYear !== currentYear;
+      const bounds = getAcademicYearBounds(redeemedYear);
       let bonusTriggered = Boolean(res.bonusUnlockedStd10);
+
       if (isPaperCodeScope(res.subjectId)) {
         const unlockKey = paperCodeScopeToUnlockKey(res.subjectId);
-        const existingPapers = Array.isArray(student?.unlockedPaperSubjects)
-          ? student.unlockedPaperSubjects
-          : student?.paperGeneratorAccess
-            ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
-            : [];
-        const previewPaperSet = new Set<string>(existingPapers);
-        const hadAllStd10PaperBefore =
-          previewPaperSet.has('all') ||
-          STD10_PAPER_UNLOCK_KEYS.every((k) => previewPaperSet.has(k));
-        if (unlockKey !== 'all') {
-          previewPaperSet.add(unlockKey);
-          if (
-            !hadAllStd10PaperBefore &&
-            CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => previewPaperSet.has(k))
-          ) {
-            bonusTriggered = true;
-          }
-        }
         setStudent((prev) => {
           if (!prev) return prev;
+          let nextPaperSubs = seedLegacyPaperSubscriptions(prev);
+          if (unlockKey === 'all') {
+            nextPaperSubs = addSubscriptionYear(nextPaperSubs, 'all', redeemedYear);
+            ALL_PAPER_UNLOCK_KEYS.forEach((k) => {
+              nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, redeemedYear);
+            });
+          } else {
+            nextPaperSubs = addSubscriptionYear(nextPaperSubs, unlockKey, redeemedYear);
+            const hasCoreForYear = CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) =>
+              (nextPaperSubs[k] ?? []).includes(redeemedYear)
+            );
+            if (hasCoreForYear) {
+              STD10_PAPER_UNLOCK_KEYS.forEach((k) => {
+                nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, redeemedYear);
+              });
+            }
+            if (ALL_PAPER_UNLOCK_KEYS.every((k) => (nextPaperSubs[k] ?? []).includes(redeemedYear))) {
+              nextPaperSubs = addSubscriptionYear(nextPaperSubs, 'all', redeemedYear);
+            }
+          }
           const base = Array.isArray(prev.unlockedPaperSubjects)
             ? prev.unlockedPaperSubjects
             : prev.paperGeneratorAccess
               ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
               : [];
           const nextSet = new Set(base);
-          if (unlockKey === 'all') {
-            nextSet.add('all');
-            ALL_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
-          } else {
-            nextSet.add(unlockKey);
-            if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => nextSet.has(k))) {
-              STD10_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
-            }
-            if (ALL_PAPER_UNLOCK_KEYS.every((k) => nextSet.has(k))) {
+          if (!isUpcoming) {
+            if (unlockKey === 'all') {
               nextSet.add('all');
+              ALL_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
+            } else {
+              nextSet.add(unlockKey);
+              if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => nextSet.has(k))) {
+                STD10_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
+              }
+              if (ALL_PAPER_UNLOCK_KEYS.every((k) => nextSet.has(k))) {
+                nextSet.add('all');
+              }
             }
           }
           return {
             ...prev,
-            paperGeneratorAccess: true,
+            paperGeneratorAccess: prev.paperGeneratorAccess || !isUpcoming,
             unlockedPaperSubjects: Array.from(nextSet),
+            paperSubscriptions: nextPaperSubs,
             redeemedCode: res.code,
           };
         });
       } else {
-        const existingStudentUnlocks = student?.unlockedSubjects ?? [];
-        const previewSet = new Set<string>([...localUnlockedSubjects, ...existingStudentUnlocks]);
-        const hadAllStd10Before =
-          previewSet.has('all') || ALL_SUBJECT_IDS.every((s) => previewSet.has(s));
-        if (res.subjectId === 'all') {
-          previewSet.add('all');
-          ALL_SUBJECT_IDS.forEach((s) => previewSet.add(s));
-        } else {
-          previewSet.add(res.subjectId);
-          if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => previewSet.has(s))) {
-            previewSet.add('all');
-            ALL_SUBJECT_IDS.forEach((s) => previewSet.add(s));
-            if (!hadAllStd10Before) {
-              bonusTriggered = true;
-            }
-          }
+        if (!isUpcoming) {
+          const existingStudentUnlocks = student
+            ? getActiveQuizSubjectsForCurrentYear(student)
+            : [];
+          persistUnlockedSubject(res.subjectId, params.mobile, existingStudentUnlocks);
         }
-        persistUnlockedSubject(res.subjectId, params.mobile, existingStudentUnlocks);
         setStudent((prev) => {
           if (!prev) return prev;
-          const nextSet = new Set<string>(prev.unlockedSubjects ?? []);
+          let nextQuizSubs = seedLegacyQuizSubscriptions(prev);
+          const hadAllForYear =
+            (nextQuizSubs.all ?? []).includes(redeemedYear) ||
+            ALL_SUBJECT_IDS.every((s) => (nextQuizSubs[s] ?? []).includes(redeemedYear));
           if (res.subjectId === 'all') {
-            nextSet.add('all');
-            ALL_SUBJECT_IDS.forEach((s) => nextSet.add(s));
+            nextQuizSubs = addSubscriptionYear(nextQuizSubs, 'all', redeemedYear);
+            ALL_SUBJECT_IDS.forEach((s) => {
+              nextQuizSubs = addSubscriptionYear(nextQuizSubs, s, redeemedYear);
+            });
           } else {
-            nextSet.add(res.subjectId);
-            if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => nextSet.has(s))) {
+            nextQuizSubs = addSubscriptionYear(nextQuizSubs, res.subjectId, redeemedYear);
+            const hasCoreForYear = CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) =>
+              (nextQuizSubs[s] ?? []).includes(redeemedYear)
+            );
+            if (hasCoreForYear) {
+              nextQuizSubs = addSubscriptionYear(nextQuizSubs, 'all', redeemedYear);
+              ALL_SUBJECT_IDS.forEach((s) => {
+                nextQuizSubs = addSubscriptionYear(nextQuizSubs, s, redeemedYear);
+              });
+              if (!hadAllForYear) {
+                bonusTriggered = true;
+              }
+            }
+          }
+          const nextSet = new Set<string>(prev.unlockedSubjects ?? []);
+          if (!isUpcoming) {
+            if (res.subjectId === 'all') {
               nextSet.add('all');
               ALL_SUBJECT_IDS.forEach((s) => nextSet.add(s));
+            } else {
+              nextSet.add(res.subjectId);
+              if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => nextSet.has(s))) {
+                nextSet.add('all');
+                ALL_SUBJECT_IDS.forEach((s) => nextSet.add(s));
+              }
             }
           }
           const hasFull =
             nextSet.has('all') || ALL_SUBJECT_IDS.every((s) => nextSet.has(s));
           return {
             ...prev,
-            hasQuizAccess: prev.hasQuizAccess || hasFull,
+            hasQuizAccess: prev.hasQuizAccess || (!isUpcoming && hasFull),
             unlockedSubjects: Array.from(nextSet).slice(0, 12),
+            quizSubscriptions: nextQuizSubs,
             redeemedCode: res.code,
           };
         });
       }
       setBanner({
         isError: false,
-        message: bonusTriggered
-          ? `ગણિત, વિજ્ઞાન અને સામાજિક વિજ્ઞાન અનલૉક થવાથી ધોરણ 10 ના બાકીના બધા વિષયો પણ અનલૉક થઈ ગયા છે! (${res.code})`
-          : `${t.codeSuccessTitle} (${res.code})`,
+        message: isUpcoming
+          ? lang === 'en'
+            ? `Session ${redeemedYear} booked! Starts ${bounds.startLabelEn}, valid till ${bounds.endLabelEn}. (${res.code})`
+            : `સત્ર ${redeemedYear} સબ્સ્ક્રિપ્શન સફળ! ${bounds.startLabelGu} થી શરૂ થશે અને ${bounds.endLabelGu} સુધી માન્ય રહેશે. (${res.code})`
+          : bonusTriggered
+            ? `ગણિત, વિજ્ઞાન અને સામાજિક વિજ્ઞાન અનલૉક થવાથી ધોરણ 10 ના બાકીના બધા વિષયો પણ ${bounds.endLabelGu} સુધી અનલૉક થઈ ગયા છે! (${res.code})`
+            : lang === 'en'
+              ? `${t.codeSuccessTitle} • Valid till ${bounds.endLabelEn} (${res.code})`
+              : `${t.codeSuccessTitle} • ${bounds.endLabelGu} સુધી માન્ય (${res.code})`,
       });
       return res;
     } finally {
@@ -2518,22 +2559,26 @@ const AppContent: React.FC = () => {
   const handleApprovePayment = async (
     req: PaymentRequest,
     adminNote: string,
-    subjectId: string
+    subjectId: string,
+    academicYear?: string
   ) => {
     setIsBusy(true);
     setBanner(null);
     const resolvedSub = subjectId || resolvePaymentSubjectId(req);
+    const resolvedYear = normalizeAcademicYear(academicYear ?? req.academicYear);
     try {
       const code = await approvePaymentAndAssignCode({
         paymentRequest: req,
         adminNote,
         approvedSubjectId: resolvedSub,
+        academicYear: resolvedYear,
       });
       const approvedReq: PaymentRequest = {
         ...req,
         status: 'approved',
         assignedCode: code,
         subjectId: resolvedSub,
+        academicYear: resolvedYear,
         adminNote: adminNote.trim() || req.adminNote,
       };
       setApprovedConfirmation(approvedReq);
@@ -2541,8 +2586,8 @@ const AppContent: React.FC = () => {
         isError: false,
         message:
           lang === 'en'
-            ? `Approved! Generated 8-char code: ${code}`
-            : `મંજૂર! 8-અક્ષરનો કોડ જનરેટ થયો: ${code}`,
+            ? `Approved (${resolvedYear})! Generated 8-char code: ${code}`
+            : `મંજૂર (${resolvedYear})! 8-અક્ષરનો કોડ જનરેટ થયો: ${code}`,
       });
     } catch (err) {
       setBanner({
@@ -2573,17 +2618,24 @@ const AppContent: React.FC = () => {
   const handleGenerateBulkCodes = async (
     count: number,
     batchName: string,
-    subjectId: string
+    subjectId: string,
+    academicYear?: string
   ): Promise<{ batchName: string; codes: string[] } | null> => {
     setIsBusy(true);
     try {
       const normalizedSubject = isValidAccessScope(subjectId)
         ? subjectId.trim().toLowerCase()
         : 'all';
+      const resolvedYear = normalizeAcademicYear(academicYear);
       const cleanBatch = (
         batchName.trim() || `${getSubjectDisplayName(normalizedSubject)} Batch`
       ).slice(0, 60);
-      const codes = await generateBulkAccessCodes(count, cleanBatch, normalizedSubject);
+      const codes = await generateBulkAccessCodes(
+        count,
+        cleanBatch,
+        normalizedSubject,
+        resolvedYear
+      );
       setLastGeneratedBatch(codes);
 
       const nowSec = Math.floor(Date.now() / 1000);
@@ -2611,6 +2663,7 @@ const AppContent: React.FC = () => {
         usedByName: '',
         source: 'book',
         subjectId: normalizedSubject,
+        academicYear: resolvedYear,
         createdAt: optimisticTs,
         updatedAt: optimisticTs,
       }));
@@ -2624,8 +2677,8 @@ const AppContent: React.FC = () => {
         isError: false,
         message:
           lang === 'en'
-            ? `${codes.length} codes generated in folder "${cleanBatch}"`
-            : `"${cleanBatch}" ફોલ્ડરમાં ${codes.length} નવા કોડ બની ગયા છે`,
+            ? `${codes.length} codes (${resolvedYear}) generated in folder "${cleanBatch}"`
+            : `"${cleanBatch}" ફોલ્ડરમાં ${codes.length} નવા કોડ (${resolvedYear}) બની ગયા છે`,
       });
       return { batchName: cleanBatch, codes };
     } catch (err) {
@@ -2694,6 +2747,7 @@ const AppContent: React.FC = () => {
     mobileNumber: string;
     userName?: string;
     subjectId: string;
+    academicYear?: string;
   }): Promise<DirectMobileCodeResult> => {
     setIsBusy(true);
     setBanner(null);
@@ -2703,8 +2757,8 @@ const AppContent: React.FC = () => {
         isError: false,
         message:
           lang === 'en'
-            ? `Code ${result.code} created for +91 ${result.mobileNumber}`
-            : `+91 ${result.mobileNumber} માટે કોડ ${result.code} તૈયાર છે`,
+            ? `Code ${result.code} (${result.academicYear || getCurrentAcademicYear()}) created for +91 ${result.mobileNumber}`
+            : `+91 ${result.mobileNumber} માટે કોડ ${result.code} (${result.academicYear || getCurrentAcademicYear()}) તૈયાર છે`,
       });
       return result;
     } catch (err) {
@@ -2716,19 +2770,24 @@ const AppContent: React.FC = () => {
     }
   };
 
-  const handleToggleStudentAccess = async (st: StudentProfile, grantAccess: boolean) => {
+  const handleToggleStudentAccess = async (
+    st: StudentProfile,
+    grantAccess: boolean,
+    academicYear?: string
+  ) => {
     setIsBusy(true);
+    const yr = normalizeAcademicYear(academicYear);
     try {
-      await toggleStudentQuizAccess(st, grantAccess);
+      await toggleStudentQuizAccess(st, grantAccess, yr);
       setBanner({
         isError: false,
         message: grantAccess
           ? lang === 'en'
-            ? `Full Quiz Access unlocked for ${st.fullName}`
-            : `${st.fullName} માટે બધા વિષયો અનલૉક થયા`
+            ? `Full Quiz Access (${yr}) unlocked for ${st.fullName}`
+            : `${st.fullName} માટે બધા વિષયો (${yr}) અનલૉક થયા`
           : lang === 'en'
-            ? `Updated access for ${st.fullName}`
-            : `${st.fullName} માટે એક્સેસ અપડેટ થયું`,
+            ? `Updated access (${yr}) for ${st.fullName}`
+            : `${st.fullName} માટે એક્સેસ (${yr}) અપડેટ થયું`,
       });
     } catch (err) {
       setBanner({
@@ -2740,19 +2799,24 @@ const AppContent: React.FC = () => {
     }
   };
 
-  const handleToggleStudentPaperAccess = async (st: StudentProfile, grantAccess: boolean) => {
+  const handleToggleStudentPaperAccess = async (
+    st: StudentProfile,
+    grantAccess: boolean,
+    academicYear?: string
+  ) => {
     setIsBusy(true);
+    const yr = normalizeAcademicYear(academicYear);
     try {
-      await toggleStudentPaperAccess(st, grantAccess);
+      await toggleStudentPaperAccess(st, grantAccess, yr);
       setBanner({
         isError: false,
         message: grantAccess
           ? lang === 'en'
-            ? `All Papers unlocked for ${st.fullName}`
-            : `${st.fullName} માટે બધા પેપર અનલૉક કરવામાં આવ્યા`
+            ? `All Papers (${yr}) unlocked for ${st.fullName}`
+            : `${st.fullName} માટે બધા પેપર (${yr}) અનલૉક કરવામાં આવ્યા`
           : lang === 'en'
-            ? `Paper Generator access revoked for ${st.fullName}`
-            : `${st.fullName} નું બધા પેપરનું એક્સેસ બંધ કરવામાં આવ્યું`,
+            ? `Paper Generator access (${yr}) revoked for ${st.fullName}`
+            : `${st.fullName} નું બધા પેપરનું એક્સેસ (${yr}) બંધ કરવામાં આવ્યું`,
       });
     } catch (err) {
       setBanner({
@@ -2767,21 +2831,23 @@ const AppContent: React.FC = () => {
   const handleUpdateStudentPaperSubjectAccess = async (
     st: StudentProfile,
     paperKey: PaperUnlockKey,
-    grantAccess: boolean
+    grantAccess: boolean,
+    academicYear?: string
   ) => {
     setIsBusy(true);
+    const yr = normalizeAcademicYear(academicYear);
     try {
-      await updateStudentPaperSubjectAccess(st, paperKey, grantAccess);
+      await updateStudentPaperSubjectAccess(st, paperKey, grantAccess, yr);
       const label = getPaperUnlockDisplayName(paperKey, lang);
       setBanner({
         isError: false,
         message: grantAccess
           ? lang === 'en'
-            ? `${label} unlocked for ${st.fullName}`
-            : `${st.fullName} માટે ${label} અનલૉક થયું`
+            ? `${label} (${yr}) unlocked for ${st.fullName}`
+            : `${st.fullName} માટે ${label} (${yr}) અનલૉક થયું`
           : lang === 'en'
-            ? `${label} locked for ${st.fullName}`
-            : `${st.fullName} માટે ${label} લૉક કરવામાં આવ્યું`,
+            ? `${label} (${yr}) locked for ${st.fullName}`
+            : `${st.fullName} માટે ${label} (${yr}) લૉક કરવામાં આવ્યું`,
       });
     } catch (err) {
       setBanner({
@@ -2796,20 +2862,22 @@ const AppContent: React.FC = () => {
   const handleUpdateStudentSubjectAccess = async (
     st: StudentProfile,
     subjectId: SubjectId | 'tst_quiz',
-    grantAccess: boolean
+    grantAccess: boolean,
+    academicYear?: string
   ) => {
     setIsBusy(true);
+    const yr = normalizeAcademicYear(academicYear);
     try {
-      await updateStudentSubjectAccess(st, subjectId, grantAccess);
+      await updateStudentSubjectAccess(st, subjectId, grantAccess, yr);
       setBanner({
         isError: false,
         message: grantAccess
           ? lang === 'en'
-            ? `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} unlocked`
-            : `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} અનલૉક થયું`
+            ? `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} (${yr}) unlocked`
+            : `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} (${yr}) અનલૉક થયું`
           : lang === 'en'
-            ? `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} updated`
-            : `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} અપડેટ થયું`,
+            ? `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} (${yr}) updated`
+            : `${st.fullName} • ${getSubjectDisplayName(subjectId, lang)} (${yr}) અપડેટ થયું`,
       });
     } catch (err) {
       setBanner({
@@ -3164,18 +3232,20 @@ const AppContent: React.FC = () => {
           onSignOut={() => void handleAdminSignOut()}
           onGenerateBulkCodes={handleGenerateBulkCodes}
           onGenerateDirectCode={handleGenerateDirectCode}
-          onApprovePayment={(r, n, s) => void handleApprovePayment(r, n, s)}
+          onApprovePayment={(r, n, s, yr) => void handleApprovePayment(r, n, s, yr)}
           onRejectPayment={(r, reason) => void handleRejectPayment(r, reason)}
-          onToggleStudentAccess={(st, grant) => void handleToggleStudentAccess(st, grant)}
-          onToggleStudentPaperAccess={(st, grant) =>
-            void handleToggleStudentPaperAccess(st, grant)
+          onToggleStudentAccess={(st, grant, yr) =>
+            void handleToggleStudentAccess(st, grant, yr)
           }
-          onUpdateStudentPaperSubjectAccess={(st, paperKey, grant) =>
-            void handleUpdateStudentPaperSubjectAccess(st, paperKey, grant)
+          onToggleStudentPaperAccess={(st, grant, yr) =>
+            void handleToggleStudentPaperAccess(st, grant, yr)
+          }
+          onUpdateStudentPaperSubjectAccess={(st, paperKey, grant, yr) =>
+            void handleUpdateStudentPaperSubjectAccess(st, paperKey, grant, yr)
           }
           onOpenPaperGenerator={() => setRoute({ name: 'paper_generator', returnTo: 'admin' })}
-          onUpdateStudentSubjectAccess={(st, subId, grant) =>
-            void handleUpdateStudentSubjectAccess(st, subId, grant)
+          onUpdateStudentSubjectAccess={(st, subId, grant, yr) =>
+            void handleUpdateStudentSubjectAccess(st, subId, grant, yr)
           }
           onPublishAppUpdate={handlePublishAppUpdate}
           onDeleteReleaseHistory={handleDeleteReleaseHistory}
@@ -3311,15 +3381,26 @@ const AppContent: React.FC = () => {
             }
           }}
           customerOrders={customerBookOrders}
-          onToggleCustomerOrderStatus={async (orderId, nextStatus: CustomerBookOrderStatus) => {
+          onToggleCustomerOrderStatus={async (
+            orderId,
+            nextStatus: CustomerBookOrderStatus,
+            customStatus: string
+          ) => {
             try {
-              await markCustomerBookOrderStatusAdmin(orderId, nextStatus);
+              await markCustomerBookOrderStatusAdmin(orderId, nextStatus, customStatus);
+              const statusLabel =
+                nextStatus === 'completed'
+                  ? 'Completed ✓'
+                  : nextStatus === 'cancelled'
+                    ? 'Cancelled'
+                    : nextStatus === 'query'
+                      ? 'Query'
+                      : 'Pending';
               setBanner({
                 isError: false,
-                message:
-                  nextStatus === 'completed'
-                    ? 'ઓર્ડર Complete તરીકે અપડેટ થયો ✓'
-                    : 'ઓર્ડર ફરી Pending માં મૂકાયો.',
+                message: customStatus.trim()
+                  ? `ઓર્ડર સ્ટેટસ અપડેટ થયું: ${statusLabel} (${customStatus.trim()})`
+                  : `ઓર્ડર સ્ટેટસ ${statusLabel} તરીકે અપડેટ થયું.`,
               });
             } catch (err) {
               setBanner({ isError: true, message: formatAppError(err, 'ઓર્ડર સ્થિતિ બદલવામાં ભૂલ આવી.') });
@@ -3350,6 +3431,8 @@ const AppContent: React.FC = () => {
         <Suspense fallback={routeSpinner}>
           <LazySubjectChaptersScreen
             subject={subject}
+            student={effectiveStudentForPaper}
+            isAdmin={isAdmin}
             hasQuizAccess={hasAccess}
             hasUsedFreeMock={hasUsedFreeMock}
             studentName={effectiveStudentName}

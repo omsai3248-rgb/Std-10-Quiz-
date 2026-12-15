@@ -139,27 +139,44 @@ interface AdminPanelScreenProps {
   onGenerateBulkCodes: (
     count: number,
     batchName: string,
-    subjectId: string
+    subjectId: string,
+    academicYear?: string
   ) => Promise<{ batchName: string; codes: string[] } | null> | void;
   onGenerateDirectCode: (params: {
     mobileNumber: string;
     userName?: string;
     subjectId: string;
+    academicYear?: string;
   }) => Promise<DirectMobileCodeResult>;
-  onApprovePayment: (req: PaymentRequest, adminNote: string, subjectId: string) => void;
+  onApprovePayment: (
+    req: PaymentRequest,
+    adminNote: string,
+    subjectId: string,
+    academicYear?: string
+  ) => void;
   onRejectPayment: (req: PaymentRequest, reason: string) => void;
-  onToggleStudentAccess: (student: StudentProfile, grantAccess: boolean) => void;
-  onToggleStudentPaperAccess?: (student: StudentProfile, grantAccess: boolean) => void;
+  onToggleStudentAccess: (
+    student: StudentProfile,
+    grantAccess: boolean,
+    academicYear?: string
+  ) => void;
+  onToggleStudentPaperAccess?: (
+    student: StudentProfile,
+    grantAccess: boolean,
+    academicYear?: string
+  ) => void;
   onUpdateStudentPaperSubjectAccess?: (
     student: StudentProfile,
     paperKey: PaperUnlockKey,
-    grantAccess: boolean
+    grantAccess: boolean,
+    academicYear?: string
   ) => void;
   onOpenPaperGenerator?: () => void;
   onUpdateStudentSubjectAccess: (
     student: StudentProfile,
     subjectId: SubjectId | 'tst_quiz',
-    grantAccess: boolean
+    grantAccess: boolean,
+    academicYear?: string
   ) => void;
   onPublishAppUpdate: (
     input: PublishAppUpdateInput
@@ -227,7 +244,8 @@ interface AdminPanelScreenProps {
   customerOrders?: CustomerBookOrder[];
   onToggleCustomerOrderStatus?: (
     orderId: string,
-    nextStatus: CustomerBookOrderStatus
+    nextStatus: CustomerBookOrderStatus,
+    customStatus: string
   ) => Promise<void>;
   onDeleteCustomerBookOrder?: (order: CustomerBookOrder) => Promise<void>;
 }
@@ -934,9 +952,9 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
             focusedTarget={focusedTarget?.tab === 'customer_orders' ? focusedTarget : null}
             onClearFocusedTarget={onClearFocusedTarget}
             isBusy={isBusy}
-            onToggleOrderStatus={(id, next) =>
+            onToggleOrderStatus={(id, next, customStatus) =>
               onToggleCustomerOrderStatus
-                ? onToggleCustomerOrderStatus(id, next)
+                ? onToggleCustomerOrderStatus(id, next, customStatus)
                 : Promise.resolve()
             }
             onDeleteOrder={(order) =>

@@ -110,6 +110,16 @@ import {
   type QueuedSyncOperation,
 } from './syncManager';
 import {
+  addSubscriptionYear,
+  getCurrentAcademicYear,
+  isValidAcademicYear,
+  normalizeAcademicYear,
+  sanitizeSubscriptionMap,
+  seedLegacyPaperSubscriptions,
+  seedLegacyQuizSubscriptions,
+  type SubscriptionMap,
+} from '../utils/subscriptionUtils';
+import {
   ALL_FREE_MOCK_SUBJECT_IDS,
   ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
@@ -128,7 +138,6 @@ import {
   paperCodeScopeToUnlockKey,
   resolveCodeSubjectId,
   resolvePaymentSubjectId,
-  studentHasAllPapersUnlocked,
   type AccessCode,
   type AccessCodeUsedBy,
   type QuizSubjectId,
@@ -903,6 +912,12 @@ function mapStudentDoc(id: string, d: Record<string, unknown>): StudentProfile {
     ...(Array.isArray(d.unlockedPaperSubjects)
       ? { unlockedPaperSubjects: d.unlockedPaperSubjects.map((x) => String(x)) }
       : {}),
+    ...(d.quizSubscriptions !== undefined
+      ? { quizSubscriptions: sanitizeSubscriptionMap(d.quizSubscriptions) ?? {} }
+      : {}),
+    ...(d.paperSubscriptions !== undefined
+      ? { paperSubscriptions: sanitizeSubscriptionMap(d.paperSubscriptions) ?? {} }
+      : {}),
     paperDemoUsed: Array.isArray(d.paperDemoUsed)
       ? d.paperDemoUsed.map((x) => String(x))
       : [],
@@ -1331,6 +1346,7 @@ export async function submitPaymentRequest(params: {
   imageBlob: Blob;
   fallbackBase64: string;
   subjectId?: string;
+  academicYear?: string;
 }): Promise<string> {
   const cleanName = params.studentName.trim().slice(0, 60);
   const cleanMobile = params.mobileNumber.replace(/\D/g, '').slice(-10);
@@ -1346,6 +1362,7 @@ export async function submitPaymentRequest(params: {
       ? rawPaySubject
       : 'all';
   const cleanAmount = getFixedPlanPrice(normalizedSubject);
+  const effectiveAcademicYear = normalizeAcademicYear(params.academicYear);
 
   if (!cleanName) throw new Error('INVALID_NAME');
   if (!/^[0-9]{10}$/.test(cleanMobile)) throw new Error('INVALID_MOBILE');
@@ -1376,6 +1393,7 @@ export async function submitPaymentRequest(params: {
           utrNormalized,
           screenshotBase64,
           subjectId: normalizedSubject,
+          academicYear: effectiveAcademicYear,
         })
       );
     });
@@ -1384,7 +1402,7 @@ export async function submitPaymentRequest(params: {
       notifId: `pay_${requestId}`,
       category: 'payment',
       title: `નવી પેમેન્ટ વિનંતી: ${cleanName}`,
-      body: `₹${cleanAmount} (${getSubjectDisplayName(normalizedSubject)}) • +91 ${cleanMobile}`,
+      body: `₹${cleanAmount} (${getSubjectDisplayName(normalizedSubject)} • સત્ર ${effectiveAcademicYear}) • +91 ${cleanMobile}`,
       actorName: cleanName,
       actorMobile: cleanMobile,
       actorId: studentId,
@@ -1452,6 +1470,7 @@ export async function submitPaymentRequest(params: {
         assignedCode: '',
         adminNote: '',
         subjectId: normalizedSubject,
+        academicYear: effectiveAcademicYear,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -1499,7 +1518,7 @@ export async function submitPaymentRequest(params: {
       notifId: `pay_${requestId}`,
       category: 'payment',
       title: `નવી પેમેન્ટ વિનંતી: ${cleanName}`,
-      body: `₹${cleanAmount} (${getSubjectDisplayName(normalizedSubject)}) • +91 ${cleanMobile}`,
+      body: `₹${cleanAmount} (${getSubjectDisplayName(normalizedSubject)} • સત્ર ${effectiveAcademicYear}) • +91 ${cleanMobile}`,
       actorName: cleanName,
       actorMobile: cleanMobile,
       actorId: studentId,
@@ -1533,6 +1552,7 @@ export async function approvePaymentAndAssignCode(params: {
   paymentRequest: PaymentRequest;
   adminNote?: string;
   approvedSubjectId?: string;
+  academicYear?: string;
 }): Promise<string> {
   const {
     paymentRequest,
@@ -1546,17 +1566,23 @@ export async function approvePaymentAndAssignCode(params: {
     : isValidAccessScope(rawApproveSubject)
       ? rawApproveSubject
       : 'all';
+  const effectiveAcademicYear = normalizeAcademicYear(
+    params.academicYear || paymentRequest.academicYear
+  );
 
   if (hasNativeFirebaseBridge()) {
-    const amount = Math.max(0, Math.round(Number(paymentRequest.amountRupees ?? 24)));
-    const noteText = adminNote.trim() || `₹${amount} Approved (${getSubjectDisplayName(normalizedSubject)})`;
+    const amount = Math.max(0, Math.round(Number(paymentRequest.amountRupees ?? 49)));
+    const noteText =
+      adminNote.trim() ||
+      `₹${amount} Approved (${getSubjectDisplayName(normalizedSubject)} • ${effectiveAcademicYear})`;
     return invokeNativeBridgeCall<string>((callId) => {
       window.AndroidFirebaseBridge?.approvePayment?.(
         callId,
         JSON.stringify({
           requestId: paymentRequest.id,
           subjectId: normalizedSubject,
-          batchName: `${getSubjectDisplayName(normalizedSubject)} • ₹${amount}`,
+          academicYear: effectiveAcademicYear,
+          batchName: `${getSubjectDisplayName(normalizedSubject)} • ${effectiveAcademicYear} • ₹${amount}`,
           adminNote: noteText,
         })
       );
@@ -1592,8 +1618,13 @@ export async function approvePaymentAndAssignCode(params: {
       }
 
       const codeRef = doc(db, COLLECTION_ACCESS_CODES, chosenCode);
-      const amount = Math.max(0, Math.round(Number(reqData.amountRupees ?? paymentRequest.amountRupees ?? 24)));
-      const noteText = adminNote.trim() || `₹${amount} Approved (${getSubjectDisplayName(normalizedSubject)})`;
+      const amount = Math.max(0, Math.round(Number(reqData.amountRupees ?? paymentRequest.amountRupees ?? 49)));
+      const resolvedYear = normalizeAcademicYear(
+        params.academicYear || String(reqData.academicYear ?? paymentRequest.academicYear ?? '')
+      );
+      const noteText =
+        adminNote.trim() ||
+        `₹${amount} Approved (${getSubjectDisplayName(normalizedSubject)} • ${resolvedYear})`;
 
       tx.set(codeRef, {
         code: chosenCode,
@@ -1601,7 +1632,7 @@ export async function approvePaymentAndAssignCode(params: {
         userName: String(reqData.studentName ?? paymentRequest.studentName).slice(0, 60),
         mobileNumber: String(reqData.mobileNumber ?? paymentRequest.mobileNumber).slice(0, 15),
         amountRupees: amount,
-        batchName: `${getSubjectDisplayName(normalizedSubject)} • ₹${amount}`.slice(0, 60),
+        batchName: `${getSubjectDisplayName(normalizedSubject)} • ${resolvedYear} • ₹${amount}`.slice(0, 60),
         status: 'unused',
         isUsed: false,
         usedAt: null,
@@ -1611,6 +1642,7 @@ export async function approvePaymentAndAssignCode(params: {
         usedByName: '',
         source: 'upi_payment',
         subjectId: normalizedSubject,
+        academicYear: resolvedYear,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -1619,6 +1651,7 @@ export async function approvePaymentAndAssignCode(params: {
         status: 'approved',
         assignedCode: chosenCode,
         subjectId: normalizedSubject,
+        academicYear: resolvedYear,
         adminNote: noteText.slice(0, 200),
         updatedAt: serverTimestamp(),
       });
@@ -1688,15 +1721,20 @@ export async function redeemAccessCodePublic(params: {
   userName: string;
   mobileNumber: string;
   expectedSubjectId?: string;
+  academicYear?: string;
 }): Promise<{
   code: string;
   subjectId: string;
   amountRupees: number;
+  academicYear: string;
   bonusUnlockedStd10?: boolean;
 }> {
   const cleanCode = params.rawCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
   const cleanName = params.userName.trim().slice(0, 60);
   const cleanMobile = params.mobileNumber.replace(/\D/g, '').slice(-10);
+  const chosenAcademicYear = isValidAcademicYear(params.academicYear)
+    ? params.academicYear
+    : getCurrentAcademicYear();
 
   if (!/^[A-Z0-9_-]{4,32}$/.test(cleanCode)) {
     throw new Error('INVALID_CODE_FORMAT');
@@ -1718,6 +1756,7 @@ export async function redeemAccessCodePublic(params: {
       code: string;
       subjectId: string;
       amountRupees: number;
+      academicYear?: string;
       bonusUnlockedStd10?: boolean;
     }>((callId) => {
       window.AndroidFirebaseBridge?.redeemAccessCode?.(
@@ -1730,10 +1769,14 @@ export async function redeemAccessCodePublic(params: {
           cleanMobile,
           deviceInfo: deviceInfo || 'Android App',
           expectedSubjectId: params.expectedSubjectId ?? '',
+          academicYear: chosenAcademicYear,
         })
       );
     });
-    return res;
+    return {
+      ...res,
+      academicYear: normalizeAcademicYear(res.academicYear || chosenAcademicYear),
+    };
   }
 
   const codeRef = doc(db, COLLECTION_ACCESS_CODES, cleanCode);
@@ -1832,38 +1875,72 @@ export async function redeemAccessCodePublic(params: {
           updatedAt: serverTimestamp(),
         });
 
+        const rawCodeYear = typeof d.academicYear === 'string' ? d.academicYear.trim() : '';
+        const effectiveAcademicYear = isValidAcademicYear(rawCodeYear)
+          ? rawCodeYear
+          : chosenAcademicYear;
+
         let bonusUnlockedStd10 = false;
         if (canSyncStudent && stSnap && stSnap.exists()) {
+          const stData = stSnap.data();
           if (codeIsPaper) {
-            const stData = stSnap.data();
             const existingPaperList: string[] = Array.isArray(stData.unlockedPaperSubjects)
               ? stData.unlockedPaperSubjects.map((x: unknown) => String(x))
               : stData.paperGeneratorAccess === true
                 ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
                 : [];
+            let nextPaperSubs: SubscriptionMap = seedLegacyPaperSubscriptions({
+              paperGeneratorAccess: Boolean(stData.paperGeneratorAccess),
+              unlockedPaperSubjects: Array.isArray(stData.unlockedPaperSubjects)
+                ? existingPaperList
+                : undefined,
+              paperSubscriptions:
+                stData.paperSubscriptions !== undefined
+                  ? sanitizeSubscriptionMap(stData.paperSubscriptions) ?? {}
+                  : undefined,
+            });
             const paperSet = new Set<string>(existingPaperList);
-            const hadAllStd10PapersBefore =
-              paperSet.has('all') || STD10_PAPER_UNLOCK_KEYS.every((k) => paperSet.has(k));
+            const hadAllStd10PapersBeforeForYear =
+              (nextPaperSubs.all ?? []).includes(effectiveAcademicYear) ||
+              STD10_PAPER_UNLOCK_KEYS.every((k) => (nextPaperSubs[k] ?? []).includes(effectiveAcademicYear));
             const unlockKey = paperCodeScopeToUnlockKey(codeSubjectId);
             if (unlockKey === 'all') {
               paperSet.add('all');
               ALL_PAPER_UNLOCK_KEYS.forEach((k) => paperSet.add(k));
+              nextPaperSubs = addSubscriptionYear(nextPaperSubs, 'all', effectiveAcademicYear);
+              ALL_PAPER_UNLOCK_KEYS.forEach((k) => {
+                nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, effectiveAcademicYear);
+              });
             } else {
               paperSet.add(unlockKey);
-              if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => paperSet.has(k))) {
-                STD10_PAPER_UNLOCK_KEYS.forEach((k) => paperSet.add(k));
-                if (!hadAllStd10PapersBefore) {
+              nextPaperSubs = addSubscriptionYear(nextPaperSubs, unlockKey, effectiveAcademicYear);
+              if (
+                CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) =>
+                  (nextPaperSubs[k] ?? []).includes(effectiveAcademicYear)
+                )
+              ) {
+                STD10_PAPER_UNLOCK_KEYS.forEach((k) => {
+                  paperSet.add(k);
+                  nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, effectiveAcademicYear);
+                });
+                if (!hadAllStd10PapersBeforeForYear) {
                   bonusUnlockedStd10 = true;
                 }
               }
-              if (ALL_PAPER_UNLOCK_KEYS.every((k) => paperSet.has(k))) {
+              if (
+                ALL_PAPER_UNLOCK_KEYS.every((k) =>
+                  (nextPaperSubs[k] ?? []).includes(effectiveAcademicYear)
+                )
+              ) {
                 paperSet.add('all');
+                nextPaperSubs = addSubscriptionYear(nextPaperSubs, 'all', effectiveAcademicYear);
               }
             }
             const nextUnlockedPapers = Array.from(paperSet).slice(0, 10);
             tx.update(studentRef, {
               paperGeneratorAccess: true,
               unlockedPaperSubjects: nextUnlockedPapers,
+              paperSubscriptions: nextPaperSubs,
               redeemedCode: cleanCode,
               updatedAt: serverTimestamp(),
             });
@@ -1875,28 +1952,50 @@ export async function redeemAccessCodePublic(params: {
                   ...existingBackup,
                   paperGeneratorAccess: true,
                   unlockedPaperSubjects: nextUnlockedPapers,
+                  paperSubscriptions: nextPaperSubs,
                   redeemedCode: cleanCode,
                 },
                 false
               );
             }
           } else {
-            const unlockedSet = new Set<string>(
-              Array.isArray(stSnap.data().unlockedSubjects)
-                ? stSnap.data().unlockedSubjects.map((x: unknown) => String(x))
-                : []
-            );
-            const hadAllStd10Before =
-              unlockedSet.has('all') || ALL_SUBJECT_IDS.every((s) => unlockedSet.has(s));
+            const existingUnlocked: string[] = Array.isArray(stData.unlockedSubjects)
+              ? stData.unlockedSubjects.map((x: unknown) => String(x))
+              : [];
+            let nextQuizSubs: SubscriptionMap = seedLegacyQuizSubscriptions({
+              hasQuizAccess: Boolean(stData.hasQuizAccess),
+              unlockedSubjects: existingUnlocked,
+              quizSubscriptions:
+                stData.quizSubscriptions !== undefined
+                  ? sanitizeSubscriptionMap(stData.quizSubscriptions) ?? {}
+                  : undefined,
+            });
+            const unlockedSet = new Set<string>(existingUnlocked);
+            const hadAllStd10BeforeForYear =
+              (nextQuizSubs.all ?? []).includes(effectiveAcademicYear) ||
+              ALL_SUBJECT_IDS.every((s) => (nextQuizSubs[s] ?? []).includes(effectiveAcademicYear));
             if (codeSubjectId === 'all') {
               unlockedSet.add('all');
               ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
+              nextQuizSubs = addSubscriptionYear(nextQuizSubs, 'all', effectiveAcademicYear);
+              ALL_SUBJECT_IDS.forEach((s) => {
+                nextQuizSubs = addSubscriptionYear(nextQuizSubs, s, effectiveAcademicYear);
+              });
             } else {
               unlockedSet.add(codeSubjectId);
-              if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => unlockedSet.has(s))) {
+              nextQuizSubs = addSubscriptionYear(nextQuizSubs, codeSubjectId, effectiveAcademicYear);
+              if (
+                CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) =>
+                  (nextQuizSubs[s] ?? []).includes(effectiveAcademicYear)
+                )
+              ) {
                 unlockedSet.add('all');
                 ALL_SUBJECT_IDS.forEach((s) => unlockedSet.add(s));
-                if (!hadAllStd10Before) {
+                nextQuizSubs = addSubscriptionYear(nextQuizSubs, 'all', effectiveAcademicYear);
+                ALL_SUBJECT_IDS.forEach((s) => {
+                  nextQuizSubs = addSubscriptionYear(nextQuizSubs, s, effectiveAcademicYear);
+                });
+                if (!hadAllStd10BeforeForYear) {
                   bonusUnlockedStd10 = true;
                 }
               }
@@ -1909,6 +2008,7 @@ export async function redeemAccessCodePublic(params: {
               hasQuizAccess: hasFull,
               redeemedCode: cleanCode,
               unlockedSubjects: nextUnlocked,
+              quizSubscriptions: nextQuizSubs,
               updatedAt: serverTimestamp(),
             });
 
@@ -1920,6 +2020,7 @@ export async function redeemAccessCodePublic(params: {
                   hasQuizAccess: hasFull,
                   redeemedCode: cleanCode,
                   unlockedSubjects: nextUnlocked,
+                  quizSubscriptions: nextQuizSubs,
                 },
                 false
               );
@@ -1932,6 +2033,7 @@ export async function redeemAccessCodePublic(params: {
           code: cleanCode,
           subjectId: codeSubjectId,
           amountRupees: Number(d.amountRupees ?? 0),
+          academicYear: effectiveAcademicYear,
           bonusUnlockedStd10,
         };
       });
@@ -1969,7 +2071,8 @@ export async function redeemAccessCodePublic(params: {
 export async function generateBulkAccessCodes(
   count: number,
   batchName: string,
-  subjectId = 'all'
+  subjectId = 'all',
+  academicYear?: string
 ): Promise<string[]> {
   const safeCount = Math.floor(Number(count));
   if (!Number.isFinite(safeCount) || safeCount < 1) {
@@ -1977,8 +2080,9 @@ export async function generateBulkAccessCodes(
   }
 
   const normalizedSubject = isValidAccessScope(subjectId) ? subjectId.trim().toLowerCase() : 'all';
+  const effectiveAcademicYear = normalizeAcademicYear(academicYear);
   const subjectLabel = getSubjectDisplayName(normalizedSubject);
-  const cleanBatch = (batchName.trim() || `${subjectLabel} Batch`).slice(0, 60);
+  const cleanBatch = (batchName.trim() || `${subjectLabel} • ${effectiveAcademicYear}`).slice(0, 60);
   const defaultAmount =
     isPaperCodeScope(normalizedSubject) || normalizedSubject === 'tst_quiz'
       ? getFixedPlanPrice(normalizedSubject)
@@ -1988,7 +2092,12 @@ export async function generateBulkAccessCodes(
     return invokeNativeBridgeCall<string[]>((callId) => {
       window.AndroidFirebaseBridge?.generateBulkCodes?.(
         callId,
-        JSON.stringify({ count: safeCount, batchName: cleanBatch, subjectId: normalizedSubject })
+        JSON.stringify({
+          count: safeCount,
+          batchName: cleanBatch,
+          subjectId: normalizedSubject,
+          academicYear: effectiveAcademicYear,
+        })
       );
     });
   }
@@ -2027,6 +2136,7 @@ export async function generateBulkAccessCodes(
           usedByName: '',
           source: 'book',
           subjectId: normalizedSubject,
+          academicYear: effectiveAcademicYear,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -2047,12 +2157,14 @@ export interface DirectMobileCodeResult {
   userName: string;
   subjectId: string;
   amountRupees: number;
+  academicYear?: string;
 }
 
 export async function generateDirectCodeForMobile(params: {
   mobileNumber: string;
   userName?: string;
   subjectId?: string;
+  academicYear?: string;
 }): Promise<DirectMobileCodeResult> {
   const cleanMobile = params.mobileNumber.replace(/\D/g, '').slice(-10);
   if (!/^[0-9]{10}$/.test(cleanMobile)) {
@@ -2062,23 +2174,29 @@ export async function generateDirectCodeForMobile(params: {
   const normalizedSubject = isValidAccessScope(params.subjectId ?? '')
     ? (params.subjectId ?? '').trim().toLowerCase()
     : 'all';
+  const effectiveAcademicYear = normalizeAcademicYear(params.academicYear);
 
   if (hasNativeFirebaseBridge()) {
-    return invokeNativeBridgeCall<DirectMobileCodeResult>((callId) => {
+    const res = await invokeNativeBridgeCall<DirectMobileCodeResult>((callId) => {
       window.AndroidFirebaseBridge?.generateDirectCodeForMobile?.(
         callId,
         JSON.stringify({
           mobileNumber: cleanMobile,
           userName: rawName,
           subjectId: normalizedSubject,
+          academicYear: effectiveAcademicYear,
         })
       );
     });
+    return {
+      ...res,
+      academicYear: normalizeAcademicYear(res.academicYear || effectiveAcademicYear),
+    };
   }
 
   requireUserId();
   const amountRupees = getFixedPlanPrice(normalizedSubject);
-  const batchLabel = `${getSubjectDisplayName(normalizedSubject)} • ₹${amountRupees}`.slice(0, 60);
+  const batchLabel = `${getSubjectDisplayName(normalizedSubject)} • ${effectiveAcademicYear} • ₹${amountRupees}`.slice(0, 60);
 
   let effectiveName = rawName;
   if (!effectiveName) {
@@ -2133,6 +2251,7 @@ export async function generateDirectCodeForMobile(params: {
         usedByName: '',
         source: 'upi_payment',
         subjectId: normalizedSubject,
+        academicYear: effectiveAcademicYear,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -2146,6 +2265,7 @@ export async function generateDirectCodeForMobile(params: {
       userName: effectiveName,
       subjectId: normalizedSubject,
       amountRupees,
+      academicYear: effectiveAcademicYear,
     };
   } catch (error) {
     markServerSyncError(error);
@@ -2170,6 +2290,9 @@ function mapPaymentDoc(id: string, d: Record<string, unknown>): PaymentRequest {
     assignedCode: String(d.assignedCode ?? ''),
     adminNote: String(d.adminNote ?? ''),
     subjectId: typeof d.subjectId === 'string' ? d.subjectId : undefined,
+    academicYear: typeof d.academicYear === 'string' && isValidAcademicYear(d.academicYear)
+      ? d.academicYear
+      : undefined,
     createdAt: (d.createdAt as PaymentRequest['createdAt']) ?? null,
     updatedAt: (d.updatedAt as PaymentRequest['updatedAt']) ?? null,
   };
@@ -2211,6 +2334,9 @@ function mapAccessCodeDoc(id: string, d: Record<string, unknown>): AccessCode {
     usedByName: String(d.usedByName ?? ''),
     source: (d.source as AccessCode['source']) ?? 'upi_payment',
     subjectId: typeof d.subjectId === 'string' ? d.subjectId : undefined,
+    academicYear: typeof d.academicYear === 'string' && isValidAcademicYear(d.academicYear)
+      ? d.academicYear
+      : undefined,
     createdAt: (d.createdAt as AccessCode['createdAt']) ?? null,
     updatedAt: (d.updatedAt as AccessCode['updatedAt']) ?? null,
   };
@@ -2955,11 +3081,10 @@ export async function flushPendingSyncOperations(options: { forceDue?: boolean }
 
 export async function toggleStudentQuizAccess(
   student: StudentProfile,
-  grantAccess: boolean
+  grantAccess: boolean,
+  academicYear?: string
 ): Promise<void> {
-  if (student.hasQuizAccess === grantAccess && (grantAccess ? student.unlockedSubjects.includes('all') : student.unlockedSubjects.length === 0)) {
-    return;
-  }
+  const effectiveYear = normalizeAcademicYear(academicYear);
   const studentId = (student.id || student.userId).trim();
   if (hasNativeFirebaseBridge()) {
     await invokeNativeBridgeCall((callId) => {
@@ -2968,6 +3093,7 @@ export async function toggleStudentQuizAccess(
         JSON.stringify({
           studentId,
           grantAccess,
+          academicYear: effectiveYear,
           redeemedCode: student.redeemedCode || '',
         })
       );
@@ -2986,9 +3112,14 @@ export async function toggleStudentQuizAccess(
   const studentRef = doc(db, COLLECTION_STUDENTS, studentId);
   try {
     if (grantAccess) {
+      let nextSubs = seedLegacyQuizSubscriptions(student);
+      for (const scope of ['all', ...ALL_SUBJECT_IDS, 'tst_quiz']) {
+        nextSubs = addSubscriptionYear(nextSubs, scope, effectiveYear);
+      }
       await updateDoc(studentRef, {
         hasQuizAccess: true,
         unlockedSubjects: ['all', ...ALL_SUBJECT_IDS, 'tst_quiz'],
+        quizSubscriptions: nextSubs,
         redeemedCode: student.redeemedCode || 'ADMIN-GRANTED',
         updatedAt: serverTimestamp(),
       });
@@ -2996,6 +3127,7 @@ export async function toggleStudentQuizAccess(
       await updateDoc(studentRef, {
         hasQuizAccess: false,
         unlockedSubjects: [],
+        quizSubscriptions: {},
         updatedAt: serverTimestamp(),
       });
     }
@@ -3015,15 +3147,10 @@ export async function toggleStudentQuizAccess(
 
 export async function toggleStudentPaperAccess(
   student: StudentProfile,
-  grantAccess: boolean
+  grantAccess: boolean,
+  academicYear?: string
 ): Promise<void> {
-  const hasAllNow = studentHasAllPapersUnlocked(student);
-  const hasNoneNow =
-    !student.paperGeneratorAccess &&
-    (!Array.isArray(student.unlockedPaperSubjects) || student.unlockedPaperSubjects.length === 0);
-  if ((grantAccess && hasAllNow) || (!grantAccess && hasNoneNow)) {
-    return;
-  }
+  const effectiveYear = normalizeAcademicYear(academicYear);
   const studentId = (student.id || student.userId).trim();
   if (hasNativeFirebaseBridge()) {
     await invokeNativeBridgeCall((callId) => {
@@ -3032,6 +3159,7 @@ export async function toggleStudentPaperAccess(
         JSON.stringify({
           studentId,
           grantAccess,
+          academicYear: effectiveYear,
         })
       );
     });
@@ -3040,10 +3168,18 @@ export async function toggleStudentPaperAccess(
   requireUserId();
   const studentRef = doc(db, COLLECTION_STUDENTS, studentId);
   const nextPaperSubjects = grantAccess ? ['all', ...ALL_PAPER_UNLOCK_KEYS] : [];
+  let nextPaperSubs: SubscriptionMap = {};
+  if (grantAccess) {
+    nextPaperSubs = seedLegacyPaperSubscriptions(student);
+    for (const key of ['all', ...ALL_PAPER_UNLOCK_KEYS]) {
+      nextPaperSubs = addSubscriptionYear(nextPaperSubs, key, effectiveYear);
+    }
+  }
   try {
     await updateDoc(studentRef, {
       paperGeneratorAccess: grantAccess,
       unlockedPaperSubjects: nextPaperSubjects,
+      paperSubscriptions: nextPaperSubs,
       updatedAt: serverTimestamp(),
     });
     markServerSyncSuccess();
@@ -3056,8 +3192,10 @@ export async function toggleStudentPaperAccess(
 export async function updateStudentPaperSubjectAccess(
   student: StudentProfile,
   paperKey: PaperUnlockKey,
-  grantAccess: boolean
+  grantAccess: boolean,
+  academicYear?: string
 ): Promise<void> {
+  const effectiveYear = normalizeAcademicYear(academicYear);
   const studentId = (student.id || student.userId).trim();
   if (hasNativeFirebaseBridge()) {
     await invokeNativeBridgeCall((callId) => {
@@ -3067,6 +3205,7 @@ export async function updateStudentPaperSubjectAccess(
           studentId,
           paperKey,
           grantAccess,
+          academicYear: effectiveYear,
         })
       );
     });
@@ -3074,27 +3213,43 @@ export async function updateStudentPaperSubjectAccess(
   }
   requireUserId();
   const studentRef = doc(db, COLLECTION_STUDENTS, studentId);
-  const baseKeys = Array.isArray(student.unlockedPaperSubjects)
-    ? student.unlockedPaperSubjects.includes('all')
-      ? ALL_PAPER_UNLOCK_KEYS
-      : student.unlockedPaperSubjects.filter((k) => k !== 'all')
-    : student.paperGeneratorAccess
-      ? ALL_PAPER_UNLOCK_KEYS
-      : [];
-  const currentSet = new Set<string>(baseKeys);
-  if (currentSet.has(paperKey) === grantAccess) return;
+  let nextPaperSubs = seedLegacyPaperSubscriptions(student);
 
   if (grantAccess) {
-    currentSet.add(paperKey);
+    nextPaperSubs = addSubscriptionYear(nextPaperSubs, paperKey, effectiveYear);
+    if (ALL_PAPER_UNLOCK_KEYS.every((k) => (nextPaperSubs[k] ?? []).includes(effectiveYear))) {
+      nextPaperSubs = addSubscriptionYear(nextPaperSubs, 'all', effectiveYear);
+    }
   } else {
-    currentSet.delete(paperKey);
+    // Expand any 'all' entry into individual keys before removing the revoked key
+    const allYears = nextPaperSubs.all ?? [];
+    if (allYears.length > 0) {
+      for (const yr of allYears) {
+        if (isValidAcademicYear(yr)) {
+          for (const k of ALL_PAPER_UNLOCK_KEYS) {
+            if (k !== paperKey) {
+              nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, yr);
+            }
+          }
+        }
+      }
+      delete nextPaperSubs.all;
+    }
+    delete nextPaperSubs[paperKey];
   }
-  const hasAll = ALL_PAPER_UNLOCK_KEYS.every((k) => currentSet.has(k));
-  const nextPaperSubjects = hasAll ? ['all', ...ALL_PAPER_UNLOCK_KEYS] : Array.from(currentSet);
+
+  const activeKeys = new Set<string>(Object.keys(nextPaperSubs));
+  const hasAll =
+    activeKeys.has('all') || ALL_PAPER_UNLOCK_KEYS.every((k) => activeKeys.has(k));
+  const nextPaperSubjects = hasAll
+    ? ['all', ...ALL_PAPER_UNLOCK_KEYS]
+    : Array.from(activeKeys).filter((k) => k !== 'all').slice(0, 10);
+
   try {
     await updateDoc(studentRef, {
       paperGeneratorAccess: nextPaperSubjects.length > 0,
       unlockedPaperSubjects: nextPaperSubjects,
+      paperSubscriptions: nextPaperSubs,
       updatedAt: serverTimestamp(),
     });
     markServerSyncSuccess();
@@ -3107,8 +3262,10 @@ export async function updateStudentPaperSubjectAccess(
 export async function updateStudentSubjectAccess(
   student: StudentProfile,
   subjectId: SubjectId | 'tst_quiz',
-  grantAccess: boolean
+  grantAccess: boolean,
+  academicYear?: string
 ): Promise<void> {
+  const effectiveYear = normalizeAcademicYear(academicYear);
   if (hasNativeFirebaseBridge()) {
     await invokeNativeBridgeCall((callId) => {
       window.AndroidFirebaseBridge?.updateStudentSubjectAccess?.(
@@ -3117,6 +3274,7 @@ export async function updateStudentSubjectAccess(
           studentId: student.id || student.userId,
           subjectId,
           grantAccess,
+          academicYear: effectiveYear,
         })
       );
     });
@@ -3124,28 +3282,49 @@ export async function updateStudentSubjectAccess(
   }
   requireUserId();
   const studentRef = doc(db, COLLECTION_STUDENTS, student.id || student.userId);
-  const currentSet = new Set<string>(
-    (student.unlockedSubjects ?? []).filter((s) => s !== 'all')
-  );
-  if (student.hasQuizAccess) {
-    ALL_SUBJECT_IDS.forEach((s) => currentSet.add(s));
-  }
-  const alreadyHas = currentSet.has(subjectId);
-  if (alreadyHas === grantAccess) return;
+  let nextQuizSubs = seedLegacyQuizSubscriptions(student);
 
   if (grantAccess) {
-    currentSet.add(subjectId);
+    nextQuizSubs = addSubscriptionYear(nextQuizSubs, subjectId, effectiveYear);
+    if (
+      subjectId !== 'tst_quiz' &&
+      CORE_STD10_BUNDLE_SUBJECT_IDS.every((s) => (nextQuizSubs[s] ?? []).includes(effectiveYear))
+    ) {
+      nextQuizSubs = addSubscriptionYear(nextQuizSubs, 'all', effectiveYear);
+      ALL_SUBJECT_IDS.forEach((s) => {
+        nextQuizSubs = addSubscriptionYear(nextQuizSubs, s, effectiveYear);
+      });
+    }
   } else {
-    currentSet.delete(subjectId);
+    if (subjectId !== 'tst_quiz') {
+      const allYears = nextQuizSubs.all ?? [];
+      if (allYears.length > 0) {
+        for (const yr of allYears) {
+          if (isValidAcademicYear(yr)) {
+            for (const s of ALL_SUBJECT_IDS) {
+              if (s !== subjectId) {
+                nextQuizSubs = addSubscriptionYear(nextQuizSubs, s, yr);
+              }
+            }
+          }
+        }
+        delete nextQuizSubs.all;
+      }
+    }
+    delete nextQuizSubs[subjectId];
   }
-  const hasFullAccess = ALL_SUBJECT_IDS.every((s) => currentSet.has(s));
+
+  const allScopeKeys = new Set<string>(Object.keys(nextQuizSubs));
+  const hasFullAccess =
+    allScopeKeys.has('all') || ALL_SUBJECT_IDS.every((s) => allScopeKeys.has(s));
   const nextSubjects = hasFullAccess
-    ? Array.from(new Set(['all', ...ALL_SUBJECT_IDS, ...Array.from(currentSet)])).slice(0, 12)
-    : Array.from(currentSet).slice(0, 12);
+    ? Array.from(new Set(['all', ...ALL_SUBJECT_IDS, ...Array.from(allScopeKeys)])).slice(0, 12)
+    : Array.from(allScopeKeys).filter((k) => k !== 'all').slice(0, 12);
   try {
     await updateDoc(studentRef, {
       hasQuizAccess: hasFullAccess,
       unlockedSubjects: nextSubjects,
+      quizSubscriptions: nextQuizSubs,
       redeemedCode:
         nextSubjects.length > 0 ? student.redeemedCode || 'ADMIN-GRANTED' : student.redeemedCode,
       updatedAt: serverTimestamp(),
@@ -5114,7 +5293,14 @@ function mapCustomerBookOrderDoc(
       Math.round(Number(data.totalBookUnits ?? mathsQty + scienceQty + ssQty + gujaratiVyakaranQty + comboQty * 3))
     ),
     totalAmount: Math.max(0, Math.round(Number(data.totalAmount ?? 0) || 0)),
-    status: data.status === 'completed' ? 'completed' : 'pending',
+    status:
+      data.status === 'completed' ||
+      data.status === 'cancelled' ||
+      data.status === 'query' ||
+      data.status === 'pending'
+        ? data.status
+        : 'pending',
+    customStatus: typeof data.customStatus === 'string' ? data.customStatus.trim().slice(0, 120) : '',
     source: data.source === 'website' || id.startsWith('webord_') ? 'website' : 'app',
     adminNote: typeof data.adminNote === 'string' ? data.adminNote.trim() : '',
     completedAt: (data.completedAt as Timestamp | null) ?? null,
@@ -5268,34 +5454,32 @@ export async function submitCustomerBookOrder(
 export async function markCustomerBookOrderStatusAdmin(
   orderId: string,
   nextStatus: import('../types/models').CustomerBookOrderStatus,
-  adminNote?: string
+  customStatus = ''
 ): Promise<void> {
   const cleanId = orderId.trim();
   if (!cleanId) return;
-  const status = nextStatus === 'completed' ? 'completed' : 'pending';
+  const status: import('../types/models').CustomerBookOrderStatus =
+    nextStatus === 'completed' ||
+    nextStatus === 'cancelled' ||
+    nextStatus === 'query' ||
+    nextStatus === 'pending'
+      ? nextStatus
+      : 'pending';
+  const cleanCustomStatus = customStatus.trim().slice(0, 120);
 
   if (hasNativeFirebaseBridge()) {
-    await markNativeCustomerBookOrderStatus(cleanId, status, adminNote);
+    await markNativeCustomerBookOrderStatus(cleanId, status, cleanCustomStatus);
     return;
   }
 
   requireUserId();
   const orderRef = doc(db, COLLECTION_CUSTOMER_BOOK_ORDERS, cleanId);
   try {
-    const payload: {
-      status: 'pending' | 'completed';
-      completedAt: FieldValue | null;
-      updatedAt: FieldValue;
-      adminNote?: string;
-    } = {
+    await updateDoc(orderRef, {
       status,
-      completedAt: status === 'completed' ? serverTimestamp() : null,
+      customStatus: cleanCustomStatus,
       updatedAt: serverTimestamp(),
-    };
-    if (adminNote !== undefined) {
-      payload.adminNote = adminNote.trim().slice(0, 300);
-    }
-    await updateDoc(orderRef, payload);
+    });
     markServerSyncSuccess();
   } catch (error) {
     markServerSyncError(error);

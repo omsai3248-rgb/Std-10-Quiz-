@@ -270,6 +270,7 @@ export function buildDirectCodeWhatsAppHref(
     userName?: string;
     subjectId: string;
     amountRupees?: number;
+    academicYear?: string;
   },
   lang: 'gu' | 'en' = 'gu'
 ): string {
@@ -280,6 +281,12 @@ export function buildDirectCodeWhatsAppHref(
   const greetingEn = displayName ? `Hello ${displayName},` : 'Hello,';
   const amt = params.amountRupees ?? getFixedPlanPrice(params.subjectId);
   const isPaper = isPaperCodeScope(params.subjectId);
+  const yearLineGu = params.academicYear
+    ? `• સત્ર (Validity): ${params.academicYear} (1 જૂન થી 31 મે સુધી)`
+    : '';
+  const yearLineEn = params.academicYear
+    ? `• Session (Validity): ${params.academicYear} (1 June to 31 May)`
+    : '';
 
   const lines =
     lang === 'en'
@@ -291,6 +298,7 @@ export function buildDirectCodeWhatsAppHref(
           '',
           `🔑 Access Code: *${params.code}*`,
           `• ${isPaper ? 'Paper' : 'Subject'}: ${subjectName} (₹${amt})`,
+          ...(yearLineEn ? [yearLineEn] : []),
           `• Mobile: +91 ${cleanMob}`,
           '',
           isPaper
@@ -305,6 +313,7 @@ export function buildDirectCodeWhatsAppHref(
           '',
           `🔑 એક્સેસ કોડ: *${params.code}*`,
           `• ${isPaper ? 'પેપર' : 'વિષય'}: ${subjectName} (₹${amt})`,
+          ...(yearLineGu ? [yearLineGu] : []),
           `• મોબાઇલ: +91 ${cleanMob}`,
           '',
           isPaper
@@ -321,6 +330,7 @@ export function buildPaperUnlockRequestWhatsAppHref(params: {
   mobileNumber: string;
   paperLabel: string;
   priceInr: number;
+  academicYear?: string;
 }): string {
   const cleanName = params.studentName.trim() || 'વિદ્યાર્થી';
   const cleanMob = params.mobileNumber.replace(/\D/g, '').slice(-10);
@@ -329,6 +339,7 @@ export function buildPaperUnlockRequestWhatsAppHref(params: {
     `• નામ: ${cleanName}`,
     ...(cleanMob ? [`• મોબાઇલ: +91 ${cleanMob}`] : []),
     `• પેપર: ${params.paperLabel}`,
+    ...(params.academicYear ? [`• શૈક્ષણિક વર્ષ (સત્ર): ${params.academicYear}`] : []),
     `• ફી: ₹${params.priceInr}`,
     'કૃપા કરીને અનલૉક કોડ અથવા એડમિન અનલૉક કરી આપશો.',
   ];
@@ -340,6 +351,7 @@ export function launchWhatsAppPaymentWithScreenshot(params: {
   mobileNumber: string;
   amountRupees: number;
   subjectId: string;
+  academicYear?: string;
   imageDataUrl?: string;
 }): void {
   const subjectLabel = getSubjectDisplayName(params.subjectId, 'gu');
@@ -348,6 +360,7 @@ export function launchWhatsAppPaymentWithScreenshot(params: {
     `• નામ: ${params.studentName}`,
     `• મોબાઇલ: +91 ${params.mobileNumber}`,
     `• વિષય: ${subjectLabel}`,
+    ...(params.academicYear ? [`• શૈક્ષણિક વર્ષ (સત્ર): ${params.academicYear}`] : []),
     'કૃપા કરીને પેમેન્ટ સ્ક્રીનશોટ ચેક કરી એક્સેસ કોડ આપશો.',
   ];
   const message = lines.join('\n');
