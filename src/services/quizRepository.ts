@@ -35,6 +35,7 @@ import {
   deleteNativeBookOrder,
   deleteNativeCustomerBookOrder,
   deleteNativePushBroadcast,
+  fetchNativeMyCustomerBookOrders,
   forceRefreshNativeAdminListeners,
   getActiveFirebaseSummary,
   getNativeActiveStudentSnapshot,
@@ -87,6 +88,8 @@ import {
   triggerNativeActiveSessionCheck,
   updateNativeAdminNotificationPrefs,
   updateNativeBookStock,
+  updateNativeStudentDisplayName,
+  updateNativeStudentStreak,
   type AppAuthUser,
 } from './nativeFirebaseBridge';
 import {
@@ -927,6 +930,16 @@ function mapStudentDoc(id: string, d: Record<string, unknown>): StudentProfile {
     paymentRequestIds: Array.isArray(d.paymentRequestIds)
       ? d.paymentRequestIds.map((x) => String(x))
       : [],
+    ...(d.dailyStreak !== undefined ? { dailyStreak: Math.max(0, Number(d.dailyStreak) || 0) } : {}),
+    ...(d.longestStreak !== undefined ? { longestStreak: Math.max(0, Number(d.longestStreak) || 0) } : {}),
+    ...(typeof d.lastStreakDate === 'string' ? { lastStreakDate: d.lastStreakDate } : {}),
+    ...(typeof d.todayQuizDate === 'string' ? { todayQuizDate: d.todayQuizDate } : {}),
+    ...(d.todayQuestionsCount !== undefined
+      ? { todayQuestionsCount: Math.max(0, Number(d.todayQuestionsCount) || 0) }
+      : {}),
+    ...(Array.isArray(d.streakHistoryDates)
+      ? { streakHistoryDates: d.streakHistoryDates.map((x) => String(x)).slice(-14) }
+      : {}),
     createdAt: (d.createdAt as StudentProfile['createdAt']) ?? null,
     updatedAt: (d.updatedAt as StudentProfile['updatedAt']) ?? null,
   };
@@ -5504,5 +5517,146 @@ export async function deleteCustomerBookOrderAdmin(orderId: string): Promise<voi
   } catch (error) {
     markServerSyncError(error);
     handleFirestoreError(error, OperationType.DELETE, orderRef.path);
+  }
+}
+
+export async function fetchMyCustomerBookOrders(
+  userId?: string
+): Promise<import('../types/models').CustomerBookOrder[]> {
+  if (hasNativeFirebaseBridge()) {
+    return fetchNativeMyCustomerBookOrders();
+  }
+  const uid = (userId || auth.currentUser?.uid || '').trim();
+  if (!uid) return [];
+  const q = query(
+    collection(db, COLLECTION_CUSTOMER_BOOK_ORDERS),
+    where('userId', '==', uid)
+  );
+  try {
+    const snap = await getDocs(q);
+    markServerSyncSuccess();
+    return snap.docs
+      .map((d) => mapCustomerBookOrderDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+  } catch (error) {
+    markServerSyncError(error);
+    handleFirestoreError(error, OperationType.LIST, COLLECTION_CUSTOMER_BOOK_ORDERS);
+    return [];
+  }
+}
+
+export async function updateStudentDisplayName(params: {
+  studentId: string;
+  uid?: string;
+  newName: string;
+}): Promise<string> {
+  const cleanName = params.newName.trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (cleanName.length < 2) {
+    throw new Error('કૃપા કરીને ઓછામાં ઓછા 2 અક્ષરનું માન્ય નામ દાખલ કરો.');
+  }
+  const cleanStudentId = params.studentId.trim();
+  if (hasNativeFirebaseBridge()) {
+    await updateNativeStudentDisplayName({
+      studentId: cleanStudentId,
+      newName: cleanName,
+    });
+    return cleanName;
+  }
+
+  const uid = (params.uid || auth.currentUser?.uid || '').trim();
+  const tasks: Promise<unknown>[] = [];
+  if (cleanStudentId) {
+    const studentRef = doc(db, COLLECTION_STUDENTS, cleanStudentId);
+    tasks.push(
+      updateDoc(studentRef, {
+        fullName: cleanName,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  }
+  if (uid) {
+    const userRef = doc(db, COLLECTION_USERS, uid);
+    tasks.push(
+      updateDoc(userRef, {
+        name: cleanName,
+        lastLoginAt: serverTimestamp(),
+      }).catch(() => undefined)
+    );
+  }
+  try {
+    await Promise.all(tasks);
+    if (cleanStudentId) {
+      const existing = loadWebStudentBackup(cleanStudentId);
+      if (existing) {
+        saveWebStudentBackup({ ...existing, fullName: cleanName }, false);
+      }
+    }
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
+    handleFirestoreError(error, OperationType.UPDATE, `${COLLECTION_STUDENTS}/${cleanStudentId}`);
+  }
+  return cleanName;
+}
+
+export async function updateStudentStreak(params: {
+  studentId: string;
+  dailyStreak: number;
+  longestStreak: number;
+  lastStreakDate: string;
+  todayQuizDate: string;
+  todayQuestionsCount: number;
+  streakHistoryDates: string[];
+}): Promise<void> {
+  const cleanId = params.studentId.trim();
+  if (!cleanId) return;
+
+  const payload = {
+    studentId: cleanId,
+    dailyStreak: Math.max(0, Math.min(10000, Math.round(params.dailyStreak))),
+    longestStreak: Math.max(0, Math.min(10000, Math.round(params.longestStreak))),
+    lastStreakDate: params.lastStreakDate.trim().slice(0, 10),
+    todayQuizDate: params.todayQuizDate.trim().slice(0, 10),
+    todayQuestionsCount: Math.max(0, Math.min(10000, Math.round(params.todayQuestionsCount))),
+    streakHistoryDates: params.streakHistoryDates.slice(-14),
+  };
+
+  if (hasNativeFirebaseBridge()) {
+    await updateNativeStudentStreak(payload).catch(() => false);
+    return;
+  }
+
+  const existing = loadWebStudentBackup(cleanId);
+  if (existing) {
+    saveWebStudentBackup(
+      {
+        ...existing,
+        dailyStreak: payload.dailyStreak,
+        longestStreak: payload.longestStreak,
+        lastStreakDate: payload.lastStreakDate,
+        todayQuizDate: payload.todayQuizDate,
+        todayQuestionsCount: payload.todayQuestionsCount,
+        streakHistoryDates: payload.streakHistoryDates,
+      },
+      false
+    );
+  }
+
+  if (!canHitServer()) return;
+  const studentRef = doc(db, COLLECTION_STUDENTS, cleanId);
+  try {
+    await updateDoc(studentRef, {
+      dailyStreak: payload.dailyStreak,
+      longestStreak: payload.longestStreak,
+      lastStreakDate: payload.lastStreakDate,
+      todayQuizDate: payload.todayQuizDate,
+      todayQuestionsCount: payload.todayQuestionsCount,
+      streakHistoryDates: payload.streakHistoryDates,
+      updatedAt: serverTimestamp(),
+    });
+    markServerSyncSuccess();
+  } catch (error) {
+    markServerSyncError(error);
+    // Keep silent so streak local cache still works cleanly
   }
 }

@@ -2340,3 +2340,121 @@ test("yearly academic-year subscriptions (quizSubscriptions, paperSubscriptions,
   await assertSucceeds(paperRedeemBatch.commit());
 });
 
+test("student daily streak self-update, display name edit, and own customer_book_orders listing", async () => {
+  const now = new Date();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@example.com", email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@example.com", email_verified: true }).firestore();
+
+  // Seed Alice's student doc via security-rules-disabled setup
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection("students").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      fullName: "Alice Initial",
+      mobileNumber: "9898776655",
+      email: "alice@example.com",
+      standard: "Std 10",
+      hasQuizAccess: false,
+      redeemedCode: "",
+      paymentStatus: "none",
+      totalQuizzesTaken: 0,
+      bestScorePercent: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.collection("customer_book_orders").doc("custord_alice_own_1").set({
+      userId: ALICE_UID,
+      customerName: "Alice Initial",
+      mobileNumber: "9898776655",
+      address: "12 Gandhi Road",
+      city: "Surat",
+      district: "Surat",
+      pincode: "395003",
+      mathsQty: 1,
+      scienceQty: 1,
+      ssQty: 1,
+      gujaratiQty: 0,
+      comboQty: 1,
+      autoComboCount: 1,
+      manualComboCount: 0,
+      freeGujaratiCount: 1,
+      bookTotal: 350,
+      courierCharge: 0,
+      grandTotal: 350,
+      status: "query",
+      customStatus: "તમારું પાર્સલ આજે ડિસ્પેચ થયું છે",
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  // 1. Alice CAN update her daily streak fields (even without paid subscription)
+  await assertSucceeds(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      dailyStreak: 3,
+      longestStreak: 5,
+      lastStreakDate: "2026-12-15",
+      todayQuizDate: "2026-12-15",
+      todayQuestionsCount: 24,
+      streakHistoryDates: ["2026-12-13", "2026-12-14", "2026-12-15"],
+      updatedAt: now,
+    })
+  );
+
+  // 2. Alice CANNOT write invalid streak values (negative count, malformed date, >14 history items, or bundled hasQuizAccess)
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      dailyStreak: -1,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      lastStreakDate: "15-12-2026",
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      streakHistoryDates: [
+        "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05",
+        "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10",
+        "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15",
+      ],
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      dailyStreak: 4,
+      hasQuizAccess: true,
+      updatedAt: now,
+    })
+  );
+
+  // 3. Bob CANNOT update Alice's streak
+  await assertFails(
+    bobDb.collection("students").doc(ALICE_UID).update({
+      dailyStreak: 99,
+      updatedAt: now,
+    })
+  );
+
+  // 4. Alice CAN edit her display name (fullName)
+  await assertSucceeds(
+    aliceDb.collection("students").doc(ALICE_UID).update({
+      fullName: "Alice Updated Name",
+      updatedAt: now,
+    })
+  );
+
+  // 5. Alice CAN list her own customer_book_orders, Bob CANNOT list Alice's
+  await assertSucceeds(
+    aliceDb.collection("customer_book_orders").where("userId", "==", ALICE_UID).get()
+  );
+  await assertFails(
+    bobDb.collection("customer_book_orders").where("userId", "==", ALICE_UID).get()
+  );
+});
+
+

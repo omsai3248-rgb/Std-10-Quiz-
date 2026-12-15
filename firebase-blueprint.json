@@ -54,6 +54,12 @@
         "paymentRequestIds": { "type": "array", "items": { "type": "string" } },
         "activeDeviceId": { "type": "string" },
         "activeDeviceName": { "type": "string" },
+        "dailyStreak": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "lastStreakDate": { "type": "string" },
+        "todayQuizDate": { "type": "string" },
+        "todayQuestionsCount": { "type": "integer" },
+        "streakHistoryDates": { "type": "array", "items": { "type": "string" } },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

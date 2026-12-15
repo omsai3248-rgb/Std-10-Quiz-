@@ -2,10 +2,11 @@ import React from 'react';
 import {
   Bell,
   BellOff,
+  ChevronRight,
   FileText,
+  Flame,
   Languages,
   LogOut,
-  Monitor,
   Moon,
   ShieldCheck,
   Smartphone,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
 import { useTranslation } from '../i18n/translations';
+import type { EffectiveStreakSnapshot } from '../utils/streakUtils';
 
 export type PublicTabId = 'quiz' | 'admin';
 
@@ -33,7 +35,8 @@ interface TopNavHeaderProps {
   onStudentLogout: () => void;
   onOpenProfile?: () => void;
   onToggleTheme: () => void;
-  onOpenDisplaySettings?: () => void;
+  streakSnapshot?: EffectiveStreakSnapshot | null;
+  onOpenStreak?: () => void;
   notificationPermissionStatus?: 'granted' | 'denied' | 'default';
   pushBroadcastCount?: number;
   onOpenNotifications?: () => void;
@@ -56,7 +59,8 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   onStudentLogout,
   onOpenProfile,
   onToggleTheme,
-  onOpenDisplaySettings,
+  streakSnapshot = null,
+  onOpenStreak,
   notificationPermissionStatus = 'default',
   pushBroadcastCount = 0,
   onOpenNotifications,
@@ -65,8 +69,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   const {
     isLargeScreen,
     isTvOrSmartBoard,
-    isFullScreen,
-    displayMode,
     isCompactWidth,
     isCompactHeight,
   } = useAdaptiveDisplay();
@@ -89,6 +91,10 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     : isCompactWidth
       ? 'min-h-[40px] min-w-[40px]'
       : 'min-h-[42px] min-w-[42px]';
+
+  const streakCount = streakSnapshot?.currentStreak ?? 0;
+  const streakCompletedToday = Boolean(streakSnapshot?.completedToday);
+  const streakAtRisk = Boolean(streakSnapshot?.atRiskToday);
 
   return (
     <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#334155]">
@@ -173,19 +179,34 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             </button>
           )}
 
-          {onOpenDisplaySettings && (
+          {/* Daily Quiz Streak Button (replaces desktop/Android display menu in header) */}
+          {isStudentLoggedIn && onOpenStreak && (
             <button
               type="button"
-              data-testid="open_display_settings_btn"
-              onClick={onOpenDisplaySettings}
-              aria-label={t.displaySettingsTitle}
-              title={t.displaySettingsTitle}
-              className={`${controlHeightCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 font-bold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer`}
+              data-testid="open_daily_streak_btn"
+              onClick={onOpenStreak}
+              aria-label={lang === 'en' ? `Daily Quiz Streak: ${streakCount} days` : `દૈનિક ક્વિઝ સ્ટ્રીક: ${streakCount} દિવસ`}
+              title={lang === 'en' ? 'Daily Quiz Streak' : 'દૈનિક ક્વિઝ સ્ટ્રીક'}
+              className={`${controlHeightCls} relative rounded-xl font-extrabold flex items-center gap-1 transition-all cursor-pointer tabular-nums ${
+                streakCompletedToday
+                  ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-white shadow-xs hover:brightness-105'
+                  : streakAtRisk
+                    ? 'border border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                    : 'border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
             >
-              <Monitor className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD] shrink-0" />
-              <span className="hidden md:inline">{t.displaySettingsBtn}</span>
-              {(isFullScreen || displayMode !== 'auto_adaptive') && (
-                <span className="h-2 w-2 rounded-full bg-[#047857] dark:bg-[#6EE7B7] shrink-0" />
+              <Flame
+                className={`h-4 w-4 shrink-0 ${
+                  streakCompletedToday
+                    ? 'text-amber-100 fill-amber-100'
+                    : streakCount > 0
+                      ? 'text-orange-500 fill-orange-400/50'
+                      : 'text-orange-500'
+                }`}
+              />
+              <span>{streakCount}</span>
+              {streakAtRisk && (
+                <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white dark:ring-[#1E293B]" />
               )}
             </button>
           )}
@@ -221,7 +242,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             data-testid="open_user_profile_btn"
             onClick={() => onOpenProfile?.()}
             title={studentEmail || identityLabel}
-            className="flex items-center gap-2 min-w-0 text-left rounded-xl px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
+            className="flex items-center gap-2 min-w-0 flex-1 text-left rounded-xl px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
           >
             {studentPhotoUrl ? (
               <img
@@ -235,11 +256,15 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
                 <Smartphone className="h-3.5 w-3.5" />
               </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
                 <span className="truncate">{identityLabel}</span>
+                <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-[#EEF2FF] dark:bg-[#1E3A8A]/40 text-[#1E3A8A] dark:text-[#93C5FD] px-2 py-0.5 text-[10px] font-extrabold">
+                  <span>{lang === 'en' ? 'Profile' : 'પ્રોફાઇલ'}</span>
+                  <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+                </span>
                 {!mobileVerified && (
-                  <span className="hidden sm:inline-block shrink-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 text-[9px] font-extrabold">
+                  <span className="hidden md:inline-block shrink-0 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 text-[9px] font-extrabold">
                     {lang === 'en' ? 'Unverified' : 'OTP બાકી'}
                   </span>
                 )}

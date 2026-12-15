@@ -126,6 +126,9 @@ interface AndroidFirebaseBridgeApi {
   submitCustomerBookOrder?: (callId: string, payloadJson: string) => void;
   markCustomerBookOrderStatus?: (callId: string, payloadJson: string) => void;
   deleteCustomerBookOrder?: (callId: string, orderId: string) => void;
+  fetchMyCustomerBookOrders?: (callId: string) => void;
+  updateStudentDisplayName?: (callId: string, payloadJson: string) => void;
+  updateStudentStreak?: (callId: string, payloadJson: string) => void;
 }
 
 declare global {
@@ -1218,4 +1221,36 @@ export async function deleteNativeCustomerBookOrder(orderId: string): Promise<vo
   await invokeNativeBridgeCall((callId) => {
     window.AndroidFirebaseBridge?.deleteCustomerBookOrder?.(callId, orderId);
   });
+}
+
+export async function fetchNativeMyCustomerBookOrders(): Promise<CustomerBookOrder[]> {
+  const rawList = await invokeNativeBridgeCall<CustomerBookOrder[]>((callId) => {
+    window.AndroidFirebaseBridge?.fetchMyCustomerBookOrders?.(callId);
+  });
+  return Array.isArray(rawList) ? rawList : [];
+}
+
+export async function updateNativeStudentDisplayName(payload: {
+  studentId: string;
+  newName: string;
+}): Promise<boolean> {
+  const res = await invokeNativeBridgeCall<boolean>((callId) => {
+    window.AndroidFirebaseBridge?.updateStudentDisplayName?.(callId, JSON.stringify(payload));
+  });
+  return Boolean(res);
+}
+
+export async function updateNativeStudentStreak(payload: {
+  studentId: string;
+  dailyStreak: number;
+  longestStreak: number;
+  lastStreakDate: string;
+  todayQuizDate: string;
+  todayQuestionsCount: number;
+  streakHistoryDates: string[];
+}): Promise<boolean> {
+  const res = await invokeNativeBridgeCall<boolean>((callId) => {
+    window.AndroidFirebaseBridge?.updateStudentStreak?.(callId, JSON.stringify(payload));
+  });
+  return Boolean(res);
 }

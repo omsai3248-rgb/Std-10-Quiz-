@@ -3075,6 +3075,141 @@ class NativeFirebaseBridge(
     }
 
     @JavascriptInterface
+    fun fetchMyCustomerBookOrders(callId: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Firebase Firestore is not initialized.")
+            return
+        }
+        val uid = auth?.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            resolveCallSuccess(callId, "[]")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val snap = localDb.collection("customer_book_orders")
+                    .whereEqualTo("userId", uid)
+                    .get()
+                    .awaitResult()
+                val sorted = snap.documents.sortedByDescending { doc ->
+                    doc.getTimestamp("createdAt")?.seconds ?: 0L
+                }
+                val arr = JSONArray()
+                sorted.forEach { arr.put(serializeCustomerBookOrder(it)) }
+                resolveCallSuccess(callId, arr.toString())
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.LIST, "customer_book_orders")
+                resolveCallError(callId, e.localizedMessage ?: "ઓર્ડર લોડ કરવામાં ભૂલ આવી.")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun updateStudentDisplayName(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallError(callId, "Firebase Firestore is not initialized.")
+            return
+        }
+        val uid = auth?.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            resolveCallError(callId, "Authentication required.")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val obj = JSONObject(payloadJson)
+                val studentId = obj.optString("studentId", "").trim().ifEmpty { uid }
+                val newName = obj.optString("newName", "").trim().replace(Regex("\\s+"), " ").take(60)
+                if (newName.length < 2) {
+                    resolveCallError(callId, "કૃપા કરીને ઓછામાં ઓછા 2 અક્ષરનું માન્ય નામ દાખલ કરો.")
+                    return@launch
+                }
+                val studentRef = localDb.collection("students").document(studentId)
+                studentRef.update(
+                    mapOf(
+                        "fullName" to newName,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).awaitResult()
+                runCatching {
+                    localDb.collection("users").document(uid).update(
+                        mapOf(
+                            "name" to newName,
+                            "lastLoginAt" to FieldValue.serverTimestamp(),
+                        )
+                    ).awaitResult()
+                }
+                loadLocalStudentBackup(studentId)?.let { backup ->
+                    backup.put("fullName", newName)
+                    saveLocalStudentBackup(backup, pendingSync = backup.optBoolean("pendingServerSync", false))
+                }
+                resolveCallSuccess(callId, "true")
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.UPDATE, "students")
+                resolveCallError(callId, e.localizedMessage ?: "નામ અપડેટ કરવામાં ભૂલ આવી.")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun updateStudentStreak(callId: String, payloadJson: String) {
+        val localDb = db ?: run {
+            resolveCallSuccess(callId, "false")
+            return
+        }
+        val uid = auth?.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            resolveCallSuccess(callId, "false")
+            return
+        }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val obj = JSONObject(payloadJson)
+                val studentId = obj.optString("studentId", "").trim().ifEmpty { uid }
+                val dailyStreak = obj.optInt("dailyStreak", 0).coerceIn(0, 10000)
+                val longestStreak = obj.optInt("longestStreak", 0).coerceIn(0, 10000)
+                val lastStreakDate = obj.optString("lastStreakDate", "").trim().take(10)
+                val todayQuizDate = obj.optString("todayQuizDate", "").trim().take(10)
+                val todayQuestionsCount = obj.optInt("todayQuestionsCount", 0).coerceIn(0, 10000)
+                val histArr = obj.optJSONArray("streakHistoryDates")
+                val historyList = mutableListOf<String>()
+                if (histArr != null) {
+                    for (i in 0 until minOf(histArr.length(), 14)) {
+                        val s = histArr.optString(i, "").trim()
+                        if (s.matches(Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))) {
+                            historyList.add(s)
+                        }
+                    }
+                }
+                loadLocalStudentBackup(studentId)?.let { backup ->
+                    backup.put("dailyStreak", dailyStreak)
+                    backup.put("longestStreak", longestStreak)
+                    backup.put("lastStreakDate", lastStreakDate)
+                    backup.put("todayQuizDate", todayQuizDate)
+                    backup.put("todayQuestionsCount", todayQuestionsCount)
+                    backup.put("streakHistoryDates", JSONArray(historyList))
+                    saveLocalStudentBackup(backup, pendingSync = backup.optBoolean("pendingServerSync", false))
+                }
+                localDb.collection("students").document(studentId).update(
+                    mapOf(
+                        "dailyStreak" to dailyStreak,
+                        "longestStreak" to longestStreak,
+                        "lastStreakDate" to lastStreakDate,
+                        "todayQuizDate" to todayQuizDate,
+                        "todayQuestionsCount" to todayQuestionsCount,
+                        "streakHistoryDates" to historyList,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).awaitResult()
+                resolveCallSuccess(callId, "true")
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.UPDATE, "students/streak")
+                resolveCallSuccess(callId, "false")
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun updateBookStock(callId: String, payloadJson: String) {
         val localDb = db ?: run {
             resolveCallError(callId, "Firebase Firestore is not initialized.")
@@ -6095,6 +6230,28 @@ class NativeFirebaseBridge(
             put("paperDemoUsed", paperDemoArr)
             put("freeMockUsedSubjects", freeMockArr)
             put("paymentRequestIds", payIdsArr)
+            if (doc.contains("dailyStreak")) {
+                put("dailyStreak", (doc.getLong("dailyStreak") ?: 0L).toInt())
+            }
+            if (doc.contains("longestStreak")) {
+                put("longestStreak", (doc.getLong("longestStreak") ?: 0L).toInt())
+            }
+            if (doc.contains("lastStreakDate")) {
+                put("lastStreakDate", doc.getString("lastStreakDate").orEmpty())
+            }
+            if (doc.contains("todayQuizDate")) {
+                put("todayQuizDate", doc.getString("todayQuizDate").orEmpty())
+            }
+            if (doc.contains("todayQuestionsCount")) {
+                put("todayQuestionsCount", (doc.getLong("todayQuestionsCount") ?: 0L).toInt())
+            }
+            if (doc.contains("streakHistoryDates")) {
+                val histArr = JSONArray()
+                (doc.get("streakHistoryDates") as? List<*>)?.takeLast(14)?.forEach { item ->
+                    item?.toString()?.let { histArr.put(it) }
+                }
+                put("streakHistoryDates", histArr)
+            }
             put("createdAt", serializeTimestamp(doc.getTimestamp("createdAt")))
             put("updatedAt", serializeTimestamp(doc.getTimestamp("updatedAt")))
         }

@@ -151,22 +151,34 @@ service cloud.firestore {
           )));
     }
 
+    function isValidStudentKeys(keySet) {
+      return keySet.hasOnly([
+        'userId', 'fullName', 'mobileNumber', 'email', 'standard',
+        'hasQuizAccess', 'paperGeneratorAccess', 'redeemedCode', 'paymentStatus',
+        'totalQuizzesTaken', 'bestScorePercent', 'unlockedSubjects',
+        'unlockedPaperSubjects', 'quizSubscriptions', 'paperSubscriptions', 'paperDemoUsed',
+        'freeMockUsedSubjects', 'paymentRequestIds', 'activeDeviceId', 'activeDeviceName',
+        'dailyStreak', 'longestStreak', 'lastStreakDate', 'todayQuizDate',
+        'todayQuestionsCount', 'streakHistoryDates',
+        'createdAt', 'updatedAt'
+      ]);
+    }
+
     function isValidStudent(data) {
-      return data.keys().hasAll([
-               'userId', 'fullName', 'mobileNumber', 'email', 'standard',
-               'hasQuizAccess', 'redeemedCode', 'paymentStatus',
-               'totalQuizzesTaken', 'bestScorePercent', 'createdAt', 'updatedAt'
-             ]) &&
-             data.keys().hasOnly([
-               'userId', 'fullName', 'mobileNumber', 'email', 'standard',
-               'hasQuizAccess', 'paperGeneratorAccess', 'redeemedCode', 'paymentStatus',
-               'totalQuizzesTaken', 'bestScorePercent', 'unlockedSubjects',
-               'unlockedPaperSubjects', 'quizSubscriptions', 'paperSubscriptions', 'paperDemoUsed',
-               'freeMockUsedSubjects', 'paymentRequestIds', 'activeDeviceId', 'activeDeviceName',
-               'createdAt', 'updatedAt'
-             ]) &&
+      return 'userId' in data &&
+             'fullName' in data &&
+             'mobileNumber' in data &&
+             'email' in data &&
+             'standard' in data &&
+             'hasQuizAccess' in data &&
+             'redeemedCode' in data &&
+             'paymentStatus' in data &&
+             'totalQuizzesTaken' in data &&
+             'bestScorePercent' in data &&
+             'createdAt' in data &&
+             'updatedAt' in data &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 60 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
              data.mobileNumber is string && data.mobileNumber.matches('^[0-9]{10}$') &&
              data.email is string && data.email.size() <= 120 &&
              data.standard is string && data.standard.size() >= 1 && data.standard.size() <= 30 &&
@@ -185,6 +197,12 @@ service cloud.firestore {
              (!('paymentRequestIds' in data) || (data.paymentRequestIds is list && data.paymentRequestIds.size() <= 25)) &&
              (!('activeDeviceId' in data) || (data.activeDeviceId is string && data.activeDeviceId.size() <= 128)) &&
              (!('activeDeviceName' in data) || (data.activeDeviceName is string && data.activeDeviceName.size() <= 120)) &&
+             (!('dailyStreak' in data) || (data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 10000)) &&
+             (!('longestStreak' in data) || (data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000)) &&
+             (!('lastStreakDate' in data) || (data.lastStreakDate is string && (data.lastStreakDate == '' || data.lastStreakDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))) &&
+             (!('todayQuizDate' in data) || (data.todayQuizDate is string && (data.todayQuizDate == '' || data.todayQuizDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))) &&
+             (!('todayQuestionsCount' in data) || (data.todayQuestionsCount is int && data.todayQuestionsCount >= 0 && data.todayQuestionsCount <= 10000)) &&
+             (!('streakHistoryDates' in data) || (data.streakHistoryDates is list && data.streakHistoryDates.size() <= 14)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -666,6 +684,7 @@ service cloud.firestore {
       allow list: if isAdmin();
 
       allow create: if isValidId(userId) &&
+                       isValidStudentKeys(incoming().keys()) &&
                        isValidStudent(incoming()) &&
                        canUseReservedAdminMobile(incoming()) &&
                        (isAdmin() || isStudentDocOwnerOnCreate(userId, incoming())) &&
@@ -682,64 +701,64 @@ service cloud.firestore {
                        (!('paperSubscriptions' in incoming()) || incoming().paperSubscriptions.size() == 0) &&
                        (!('paperDemoUsed' in incoming()) || incoming().paperDemoUsed.size() == 0) &&
                        (!('freeMockUsedSubjects' in incoming()) || incoming().freeMockUsedSubjects.size() == 0) &&
-                       (!('paymentRequestIds' in incoming()) || incoming().paymentRequestIds.size() == 0);
+                       (!('paymentRequestIds' in incoming()) || incoming().paymentRequestIds.size() == 0) &&
+                       (!('dailyStreak' in incoming()) || incoming().dailyStreak == 0) &&
+                       (!('longestStreak' in incoming()) || incoming().longestStreak == 0) &&
+                       (!('lastStreakDate' in incoming()) || incoming().lastStreakDate == '') &&
+                       (!('todayQuizDate' in incoming()) || incoming().todayQuizDate == '') &&
+                       (!('todayQuestionsCount' in incoming()) || incoming().todayQuestionsCount == 0) &&
+                       (!('streakHistoryDates' in incoming()) || incoming().streakHistoryDates.size() == 0);
 
       function isAllowedStudentSelfUpdate(uid, inc, ext) {
         let changed = inc.diff(ext).affectedKeys();
-        return changed.hasOnly(['fullName', 'email', 'updatedAt']) ||
-               (
-                 'activeDeviceId' in inc &&
-                 inc.activeDeviceId is string &&
-                 inc.activeDeviceId.size() >= 1 &&
-                 changed.hasOnly(['fullName', 'email', 'activeDeviceId', 'activeDeviceName', 'updatedAt'])
+        return (
+                 changed.hasOnly(['fullName', 'email', 'mobileNumber', 'activeDeviceId', 'activeDeviceName', 'updatedAt']) &&
+                 (!changed.hasAny(['mobileNumber']) || (isSignedIn() && request.auth.uid == uid)) &&
+                 (
+                   !changed.hasAny(['activeDeviceId', 'activeDeviceName']) ||
+                   (
+                     'activeDeviceId' in inc &&
+                     inc.activeDeviceId is string &&
+                     (
+                       inc.activeDeviceId.size() >= 1 ||
+                       (inc.activeDeviceId == '' && (!('activeDeviceName' in inc) || inc.activeDeviceName == ''))
+                     )
+                   )
+                 )
                ) ||
+               changed.hasOnly(['dailyStreak', 'longestStreak', 'lastStreakDate', 'todayQuizDate', 'todayQuestionsCount', 'streakHistoryDates', 'updatedAt']) ||
                (
-                 'activeDeviceId' in inc &&
-                 inc.activeDeviceId == '' &&
-                 (!('activeDeviceName' in inc) || inc.activeDeviceName == '') &&
-                 changed.hasOnly(['activeDeviceId', 'activeDeviceName', 'updatedAt'])
-               ) ||
-               (
-                 isSignedIn() &&
-                 request.auth.uid == uid &&
-                 changed.hasOnly(['fullName', 'mobileNumber', 'email', 'activeDeviceId', 'activeDeviceName', 'updatedAt'])
-               ) ||
-               (
+                 changed.hasOnly(['freeMockUsedSubjects', 'updatedAt']) &&
                  'freeMockUsedSubjects' in inc &&
-                 inc.freeMockUsedSubjects is list &&
-                 inc.freeMockUsedSubjects.size() <= 10 &&
-                 inc.freeMockUsedSubjects.hasOnly(['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_paper_1', 'tst_paper_2']) &&
-                 (!('freeMockUsedSubjects' in ext) || inc.freeMockUsedSubjects.hasAll(ext.freeMockUsedSubjects)) &&
-                 changed.hasOnly(['freeMockUsedSubjects', 'updatedAt'])
+                 (!('freeMockUsedSubjects' in ext) || inc.freeMockUsedSubjects.hasAll(ext.freeMockUsedSubjects))
                ) ||
                (
+                 changed.hasOnly(['paperDemoUsed', 'updatedAt']) &&
                  'paperDemoUsed' in inc &&
-                 inc.paperDemoUsed is list &&
-                 inc.paperDemoUsed.size() <= 10 &&
-                 inc.paperDemoUsed.hasOnly(['maths', 'science', 'social_science', 'gujarati', 'english', 'hindi', 'sanskrit', 'tst_paper_1', 'tst_paper_2']) &&
-                 (!('paperDemoUsed' in ext) || inc.paperDemoUsed.hasAll(ext.paperDemoUsed)) &&
-                 changed.hasOnly(['paperDemoUsed', 'updatedAt'])
+                 (!('paperDemoUsed' in ext) || inc.paperDemoUsed.hasAll(ext.paperDemoUsed))
                ) ||
                (
-                 inc.paymentStatus == 'pending' &&
-                 changed.hasOnly(['paymentStatus', 'paymentRequestIds', 'updatedAt'])
+                 changed.hasOnly(['paymentStatus', 'paymentRequestIds', 'updatedAt']) &&
+                 inc.paymentStatus == 'pending'
+               ) ||
+               (
+                 changed.hasOnly(['totalQuizzesTaken', 'bestScorePercent', 'updatedAt']) &&
+                 (ext.hasQuizAccess == true || ('unlockedSubjects' in ext && ext.unlockedSubjects.size() >= 1) || ('quizSubscriptions' in ext && ext.quizSubscriptions.size() >= 1)) &&
+                 inc.totalQuizzesTaken >= ext.totalQuizzesTaken
                ) ||
                (
                  inc.redeemedCode.size() >= 4 &&
-                 exists(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)) &&
-                 get(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)).data.isUsed == false &&
-                 getAfter(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)).data.isUsed == true &&
-                 getAfter(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)).data.usedByUserId == uid &&
                  (
                    (
+                     changed.hasOnly(['hasQuizAccess', 'redeemedCode', 'unlockedSubjects', 'quizSubscriptions', 'updatedAt']) &&
                      (
                        inc.hasQuizAccess == true ||
                        ('unlockedSubjects' in inc && inc.unlockedSubjects.size() >= 1) ||
                        ('quizSubscriptions' in inc && inc.quizSubscriptions.size() >= 1)
-                     ) &&
-                     changed.hasOnly(['hasQuizAccess', 'redeemedCode', 'unlockedSubjects', 'quizSubscriptions', 'updatedAt'])
+                     )
                    ) ||
                    (
+                     changed.hasOnly(['paperGeneratorAccess', 'unlockedPaperSubjects', 'paperSubscriptions', 'redeemedCode', 'updatedAt']) &&
                      (
                        (
                          inc.paperGeneratorAccess == true &&
@@ -747,27 +766,28 @@ service cloud.firestore {
                          inc.unlockedPaperSubjects.size() >= 1
                        ) ||
                        ('paperSubscriptions' in inc && inc.paperSubscriptions.size() >= 1)
-                     ) &&
-                     changed.hasOnly(['paperGeneratorAccess', 'unlockedPaperSubjects', 'paperSubscriptions', 'redeemedCode', 'updatedAt'])
+                     )
                    )
-                 )
-               ) ||
-               (
-                 (ext.hasQuizAccess == true || ('unlockedSubjects' in ext && ext.unlockedSubjects.size() >= 1) || ('quizSubscriptions' in ext && ext.quizSubscriptions.size() >= 1)) &&
-                 inc.totalQuizzesTaken >= ext.totalQuizzesTaken &&
-                 changed.hasOnly(['totalQuizzesTaken', 'bestScorePercent', 'updatedAt'])
+                 ) &&
+                 exists(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)) &&
+                 get(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)).data.isUsed == false &&
+                 getAfter(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)).data.isUsed == true &&
+                 getAfter(/databases/$(database)/documents/access_codes/$(inc.redeemedCode)).data.usedByUserId == uid
                );
       }
 
       allow update: if isValidId(userId) &&
-                       isValidStudent(incoming()) &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt && (
-                         isAdmin() ||
+                       request.resource.data.userId == resource.data.userId &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       isValidStudent(request.resource.data) && (
                          (
-                           isStudentDocOwner(userId, incoming()) &&
-                           canUseReservedAdminMobile(incoming()) &&
-                           isAllowedStudentSelfUpdate(userId, incoming(), existing())
+                           isAdmin() &&
+                           isValidStudentKeys(request.resource.data.diff(resource.data).affectedKeys())
+                         ) ||
+                         (
+                           isStudentDocOwner(userId, request.resource.data) &&
+                           canUseReservedAdminMobile(request.resource.data) &&
+                           isAllowedStudentSelfUpdate(userId, request.resource.data, resource.data)
                          )
                        );
 

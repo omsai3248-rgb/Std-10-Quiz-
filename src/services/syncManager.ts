@@ -1,5 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 import type { AccessCode, PaymentRequest, QuizAttempt, StudentProfile } from '../types/models';
+import { mergeStreakData } from '../utils/streakUtils';
 
 export type SyncErrorKind = 'none' | 'network' | 'quota' | 'permission' | 'unknown';
 export type LiveSyncState = 'active' | 'paused';
@@ -538,6 +539,17 @@ export function mergeStudentProfilesConflictSafe(
       ? remote.paperSubscriptions
       : local.paperSubscriptions;
 
+  const hasAnyStreak =
+    remote.dailyStreak !== undefined ||
+    local.dailyStreak !== undefined ||
+    remote.todayQuestionsCount !== undefined ||
+    local.todayQuestionsCount !== undefined ||
+    Boolean(remote.lastStreakDate) ||
+    Boolean(local.lastStreakDate);
+  const mergedStreak = hasAnyStreak
+    ? mergeStreakData(remote, local)
+    : undefined;
+
   return {
     ...remote,
     hasQuizAccess: hasFull,
@@ -546,6 +558,16 @@ export function mergeStudentProfilesConflictSafe(
     ...(mergedUnlockedPapers !== undefined ? { unlockedPaperSubjects: mergedUnlockedPapers } : {}),
     ...(mergedQuizSubs !== undefined ? { quizSubscriptions: mergedQuizSubs } : {}),
     ...(mergedPaperSubs !== undefined ? { paperSubscriptions: mergedPaperSubs } : {}),
+    ...(mergedStreak
+      ? {
+          dailyStreak: mergedStreak.dailyStreak,
+          longestStreak: mergedStreak.longestStreak,
+          lastStreakDate: mergedStreak.lastStreakDate,
+          todayQuizDate: mergedStreak.todayQuizDate,
+          todayQuestionsCount: mergedStreak.todayQuestionsCount,
+          streakHistoryDates: mergedStreak.streakHistoryDates,
+        }
+      : {}),
     paperDemoUsed: mergedPaperDemos,
     freeMockUsedSubjects: mergedFreeMocks,
     redeemedCode: remote.redeemedCode || local.redeemedCode,
@@ -654,7 +676,7 @@ export function saveCachedMyAttempts(studentId: string, items: QuizAttempt[]): v
   try {
     localStorage.setItem(
       `${STORAGE_KEYS.ATTEMPTS_CACHE_PREFIX}${studentId.trim()}`,
-      JSON.stringify(items.slice(0, 20))
+      JSON.stringify(items.slice(0, 50))
     );
   } catch {
     // Ignore

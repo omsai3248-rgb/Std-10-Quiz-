@@ -12,8 +12,8 @@ import {
   UpdateAvailableModal,
   UpdateModalErrorBoundary,
 } from './components/AppUpdateComponents';
+import { DailyStreakModal } from './components/DailyStreakModal';
 import { DisplaySettingsModal } from './components/DisplaySettingsModal';
-import { UserProfileModal } from './components/UserProfileModal';
 import { AdaptiveDisplayProvider, useAdaptiveDisplay } from './context/AdaptiveDisplayContext';
 import { useTranslation } from './i18n/translations';
 import { StudentMobileLoginScreen } from './screens/StudentMobileLoginScreen';
@@ -29,6 +29,14 @@ import {
   seedLegacyPaperSubscriptions,
   seedLegacyQuizSubscriptions,
 } from './utils/subscriptionUtils';
+import {
+  applyQuizQuestionsToStreak,
+  computeEffectiveStreakSnapshot,
+  loadLocalStreakData,
+  mergeStreakData,
+  saveLocalStreakData,
+  type StreakData,
+} from './utils/streakUtils';
 import { quizAudioPlayer } from './services/audioPlayer';
 import { extractReadableErrorMessage } from './services/firestoreErrorHandler';
 import {
@@ -127,7 +135,9 @@ import {
   toggleStudentQuizAccess,
   updateAdminNotificationPrefs,
   updateBookStockAdmin,
+  updateStudentDisplayName,
   updateStudentPaperSubjectAccess,
+  updateStudentStreak,
   updateStudentSubjectAccess,
   verifyActiveSessionOnResume,
   type AdminPasscodeAuthResult,
@@ -222,11 +232,21 @@ const LazyPaperGeneratorScreen = lazy(() =>
 const LazyQuickBookDemoScreen = lazy(() =>
   import('./screens/QuickBookDemoScreen').then((m) => ({ default: m.QuickBookDemoScreen }))
 );
+const LazyUserProfileScreen = lazy(() =>
+  import('./screens/UserProfileScreen').then((m) => ({ default: m.UserProfileScreen }))
+);
 
 type AppRoute =
   | { name: 'public'; tab: PublicTabId }
+  | { name: 'profile' }
   | { name: 'subject'; subjectId: QuizSubjectId }
-  | { name: 'quiz'; subjectId: QuizSubjectId; chapterId: string }
+  | {
+      name: 'quiz';
+      subjectId: QuizSubjectId;
+      chapterId: string;
+      questionCount?: number;
+      shuffleQuestions?: boolean;
+    }
   | { name: 'paper_generator'; returnTo?: 'quiz' | 'admin'; focusFolder?: 'std10' | 'std9' }
   | { name: 'quick_book_demo'; initialView?: 'demos' | 'order' };
 
@@ -452,7 +472,10 @@ const AppContent: React.FC = () => {
   const [authInitialized, setAuthInitialized] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isUserProfileLoading, setIsUserProfileLoading] = useState(false);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [showStreakModal, setShowStreakModal] = useState(false);
+  const [localStreakState, setLocalStreakState] = useState<StreakData | null>(null);
+  const streakSyncTimerRef = useRef<number | null>(null);
+  const pendingStreakSyncRef = useRef<{ studentId: string; data: StreakData } | null>(null);
 
   const [syncStatus, setSyncStatus] = useState<SyncStatusSnapshot>(getSyncStatus);
   const [isDocumentVisible, setIsDocumentVisible] = useState<boolean>(() =>
@@ -668,7 +691,7 @@ const AppContent: React.FC = () => {
         setVerifiedAdminUid('');
         setUserProfile(null);
         setIsUserProfileLoading(false);
-        setIsProfileModalOpen(false);
+        setShowStreakModal(false);
         setAllPayments([]);
         setAllCodes([]);
         setAllStudents([]);
@@ -1280,7 +1303,7 @@ const AppContent: React.FC = () => {
         });
         return Array.from(map.values())
           .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0))
-          .slice(0, 20);
+          .slice(0, 50);
       });
     });
 
@@ -2073,8 +2096,154 @@ const AppContent: React.FC = () => {
     await hydrateLinkedStudentAccount(updatedProfile, true, true);
   };
 
+  const latestStudentForStreakRef = useRef<StudentProfile | null>(student);
+  latestStudentForStreakRef.current = student;
+  const latestLocalStreakRef = useRef<StreakData | null>(localStreakState);
+  latestLocalStreakRef.current = localStreakState;
+
+  useEffect(() => {
+    if (!studentDocId) {
+      setLocalStreakState(null);
+      return;
+    }
+    setLocalStreakState(loadLocalStreakData(studentDocId));
+  }, [studentDocId]);
+
+  const mergedStreakData = useMemo(
+    () => mergeStreakData(student, localStreakState),
+    [student, localStreakState]
+  );
+
+  const streakSnapshot = useMemo(
+    () => computeEffectiveStreakSnapshot(mergedStreakData),
+    [mergedStreakData]
+  );
+
+  const flushPendingStreakToCloud = useCallback(() => {
+    if (streakSyncTimerRef.current !== null) {
+      window.clearTimeout(streakSyncTimerRef.current);
+      streakSyncTimerRef.current = null;
+    }
+    const pending = pendingStreakSyncRef.current;
+    if (!pending) return;
+    pendingStreakSyncRef.current = null;
+    void updateStudentStreak({
+      studentId: pending.studentId,
+      dailyStreak: pending.data.dailyStreak,
+      longestStreak: pending.data.longestStreak,
+      lastStreakDate: pending.data.lastStreakDate,
+      todayQuizDate: pending.data.todayQuizDate,
+      todayQuestionsCount: pending.data.todayQuestionsCount,
+      streakHistoryDates: pending.data.streakHistoryDates,
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      flushPendingStreakToCloud();
+    };
+  }, [flushPendingStreakToCloud]);
+
+  const handleQuestionsPracticed = useCallback(
+    (deltaCount: number) => {
+      const safeDelta = Math.max(0, Math.round(deltaCount));
+      if (safeDelta <= 0) return;
+      const targetStudentId = studentDocId || (authUser?.uid ?? '');
+      const currentMerged = mergeStreakData(
+        latestStudentForStreakRef.current,
+        latestLocalStreakRef.current
+      );
+      const { nextState, justCompletedToday } = applyQuizQuestionsToStreak(
+        currentMerged,
+        safeDelta
+      );
+      latestLocalStreakRef.current = nextState;
+      setLocalStreakState(nextState);
+      if (targetStudentId) {
+        saveLocalStreakData(targetStudentId, nextState);
+      }
+      setStudent((prev) =>
+        prev
+          ? {
+              ...prev,
+              dailyStreak: nextState.dailyStreak,
+              longestStreak: nextState.longestStreak,
+              lastStreakDate: nextState.lastStreakDate,
+              todayQuizDate: nextState.todayQuizDate,
+              todayQuestionsCount: nextState.todayQuestionsCount,
+              streakHistoryDates: nextState.streakHistoryDates,
+            }
+          : prev
+      );
+
+      if (targetStudentId) {
+        pendingStreakSyncRef.current = { studentId: targetStudentId, data: nextState };
+        if (justCompletedToday) {
+          flushPendingStreakToCloud();
+        } else {
+          if (streakSyncTimerRef.current !== null) {
+            window.clearTimeout(streakSyncTimerRef.current);
+          }
+          streakSyncTimerRef.current = window.setTimeout(() => {
+            flushPendingStreakToCloud();
+          }, 4000);
+        }
+      }
+
+      if (justCompletedToday) {
+        setBanner({
+          isError: false,
+          message:
+            lang === 'en'
+              ? `Daily Streak Complete! ${nextState.dailyStreak} day${nextState.dailyStreak === 1 ? '' : 's'} in a row (20+ questions today).`
+              : `આજની 20 પ્રશ્નોની સ્ટ્રીક પૂર્ણ! સતત ${nextState.dailyStreak} દિવસની સ્ટ્રીક ચાલુ છે.`,
+        });
+      }
+    },
+    [authUser?.uid, flushPendingStreakToCloud, lang, studentDocId]
+  );
+
+  const handleUpdateDisplayName = useCallback(
+    async (newName: string) => {
+      const trimmed = newName.trim().slice(0, 80);
+      if (trimmed.length < 2) {
+        throw new Error(
+          lang === 'en'
+            ? 'Please enter at least 2 characters for your name.'
+            : 'કૃપા કરીને ઓછામાં ઓછા 2 અક્ષરનું નામ લખો.'
+        );
+      }
+      await updateStudentDisplayName({
+        studentId: studentDocId,
+        uid: authUser?.uid ?? userProfile?.uid ?? '',
+        newName: trimmed,
+      });
+      setStudent((prev) => (prev ? { ...prev, fullName: trimmed } : prev));
+      setUserProfile((prev) => (prev ? { ...prev, name: trimmed } : prev));
+      persistUserMeta(trimmed, linkedMobile10 || savedUserMeta.mobile);
+      setBanner({
+        isError: false,
+        message:
+          lang === 'en'
+            ? `Name updated to "${trimmed}".`
+            : `તમારું નામ "${trimmed}" તરીકે અપડેટ થઈ ગયું છે.`,
+      });
+    },
+    [
+      authUser?.uid,
+      lang,
+      linkedMobile10,
+      persistUserMeta,
+      savedUserMeta.mobile,
+      studentDocId,
+      userProfile?.uid,
+    ]
+  );
+
   const handleStudentLogout = async () => {
-    setIsProfileModalOpen(false);
+    flushPendingStreakToCloud();
+    setShowStreakModal(false);
+    setRoute({ name: 'public', tab: 'quiz' });
     try {
       await signOutUserSession();
     } catch {
@@ -2084,6 +2253,7 @@ const AppContent: React.FC = () => {
     setVerifiedAdminUid('');
     saveAdminSessionPref(false);
     setUserProfile(null);
+    setLocalStreakState(null);
     setHomeFolder('root');
     setLocalPaperDemoUsed([]);
     clearLocalStudentSession();
@@ -2987,7 +3157,7 @@ const AppContent: React.FC = () => {
       setVerifiedAdminUid('');
       saveAdminSessionPref(false);
       setUserProfile(null);
-      setIsProfileModalOpen(false);
+      setShowStreakModal(false);
       setApprovedConfirmation(null);
       clearLocalStudentSession();
       setRoute({ name: 'public', tab: 'quiz' });
@@ -3186,6 +3356,52 @@ const AppContent: React.FC = () => {
             }
           }}
           onNotify={(msg, isErr) => setBanner({ isError: Boolean(isErr), message: msg })}
+        />
+      </Suspense>
+    );
+  } else if (route.name === 'profile' && canAccessAppHome) {
+    bodyNode = (
+      <Suspense fallback={routeSpinner}>
+        <LazyUserProfileScreen
+          userProfile={userProfile}
+          student={effectiveStudentForPaper}
+          studentId={studentDocId}
+          isAdmin={isAdmin}
+          unlockedSubjects={effectiveUnlockedSubjects}
+          myAttempts={myAttempts}
+          myPayments={myPayments}
+          streakSnapshot={streakSnapshot}
+          isDarkTheme={isDarkTheme}
+          notificationPermissionStatus={notificationPermissionStatus}
+          currentVersionName={currentVersionName}
+          currentVersionCode={currentVersionCode}
+          hasAvailableUpdate={Boolean(availableUpdate?.isUpdateAvailable)}
+          latestVersionName={availableUpdate?.versionName ?? ''}
+          isCheckingUpdate={isCheckingUpdate}
+          onBack={() => setRoute({ name: 'public', tab: 'quiz' })}
+          onUpdateDisplayName={handleUpdateDisplayName}
+          onOpenStreak={() => setShowStreakModal(true)}
+          onOpenDisplaySettings={() => setShowDisplaySettings(true)}
+          onToggleTheme={() => setIsDarkTheme((prev) => !prev)}
+          onRequestNotifications={() => {
+            if (notificationPermissionStatus === 'denied' && hasNativeFirebaseBridge()) {
+              openAppNotificationSettings();
+            } else {
+              void handleRequestNotificationsWithFeedback();
+            }
+          }}
+          onOpenQuickBookOrder={() =>
+            setRoute({ name: 'quick_book_demo', initialView: 'order' })
+          }
+          onCheckUpdate={() => void checkForUpdates(true)}
+          onOpenUpdateModal={() => {
+            if (availableUpdate) {
+              setIsUpdateModalOpen(true);
+            } else {
+              void checkForUpdates(true);
+            }
+          }}
+          onLogout={() => void handleStudentLogout()}
         />
       </Suspense>
     );
@@ -3441,10 +3657,17 @@ const AppContent: React.FC = () => {
             isBusy={isBusy}
             initialModalMode={pendingSubjectUnlockModal}
             onConsumeInitialModalMode={() => setPendingSubjectUnlockModal(null)}
+            streakSnapshot={streakSnapshot}
             onBack={() => setRoute({ name: 'public', tab: 'quiz' })}
             onStartMockTest={() => startSubjectMockTest(subject)}
-            onStartChapterQuiz={(ch) =>
-              setRoute({ name: 'quiz', subjectId: subject.id, chapterId: ch.id })
+            onStartChapterQuiz={(ch, options) =>
+              setRoute({
+                name: 'quiz',
+                subjectId: subject.id,
+                chapterId: ch.id,
+                questionCount: options?.questionCount,
+                shuffleQuestions: options?.shuffleQuestions,
+              })
             }
             onSubmitPayment={handleSubmitPayment}
             onRedeemCode={handleRedeemCode}
@@ -3471,15 +3694,20 @@ const AppContent: React.FC = () => {
           <LazyQuizPlayScreen
             subject={subject}
             chapter={chapter}
+            questionLimit={isMockRoute ? undefined : route.questionCount}
+            shuffleQuestions={isMockRoute ? false : Boolean(route.shuffleQuestions)}
             hasFolderAccess={hasFolderAccess}
             onConsumeFreeMockTest={() => handleConsumeFreeMockTest(subject.id)}
             onRebuildMockTest={() => setActiveMockChapter(buildBoardExamMockTestChapter(subject))}
             onRequestUnlockForMockTest={() => {
+              flushPendingStreakToCloud();
               setActiveMockChapter(null);
               setPendingSubjectUnlockModal('pay');
               setRoute({ name: 'subject', subjectId: subject.id });
             }}
+            onQuestionsPracticed={handleQuestionsPracticed}
             onQuizCompleted={(score, total, elapsedSeconds) => {
+              flushPendingStreakToCloud();
               void recordQuizAttempt({
                 studentId: studentDocId,
                 studentName: effectiveStudentName || student?.fullName || '',
@@ -3495,7 +3723,9 @@ const AppContent: React.FC = () => {
               })
                 .then((attempt) => {
                   if (attempt) {
-                    setMyAttempts((prev) => [attempt, ...prev.filter((a) => a.id !== attempt.id)].slice(0, 20));
+                    setMyAttempts((prev) =>
+                      [attempt, ...prev.filter((a) => a.id !== attempt.id)].slice(0, 50)
+                    );
                     const pct = attempt.percentage;
                     setStudent((prev) =>
                       prev
@@ -3511,6 +3741,7 @@ const AppContent: React.FC = () => {
                 .catch(() => {});
             }}
             onExit={() => {
+              flushPendingStreakToCloud();
               setActiveMockChapter(null);
               setRoute({ name: 'subject', subjectId: subject.id });
             }}
@@ -3545,9 +3776,10 @@ const AppContent: React.FC = () => {
           isDarkTheme={isDarkTheme}
           onSelectTab={(tab) => setRoute({ name: 'public', tab })}
           onStudentLogout={() => void handleStudentLogout()}
-          onOpenProfile={() => setIsProfileModalOpen(true)}
+          onOpenProfile={() => setRoute({ name: 'profile' })}
           onToggleTheme={() => setIsDarkTheme((prev) => !prev)}
-          onOpenDisplaySettings={() => setShowDisplaySettings(true)}
+          streakSnapshot={streakSnapshot}
+          onOpenStreak={() => setShowStreakModal(true)}
           notificationPermissionStatus={notificationPermissionStatus}
           pushBroadcastCount={pushBroadcasts.length}
           onOpenNotifications={() => {
@@ -3672,15 +3904,6 @@ const AppContent: React.FC = () => {
             />
           )}
         </main>
-
-        <UserProfileModal
-          isOpen={isProfileModalOpen}
-          userProfile={userProfile}
-          student={student}
-          unlockedSubjects={effectiveUnlockedSubjects}
-          onClose={() => setIsProfileModalOpen(false)}
-          onLogout={() => void handleStudentLogout()}
-        />
       </div>
     );
   }
@@ -3871,6 +4094,12 @@ const AppContent: React.FC = () => {
             }}
           />
         )}
+
+      <DailyStreakModal
+        isOpen={showStreakModal}
+        streak={streakSnapshot}
+        onClose={() => setShowStreakModal(false)}
+      />
 
       <DisplaySettingsModal
         isOpen={showDisplaySettings}

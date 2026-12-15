@@ -105,6 +105,12 @@ export interface StudentProfile {
   paymentRequestIds?: string[];
   activeDeviceId?: string;
   activeDeviceName?: string;
+  dailyStreak?: number;
+  longestStreak?: number;
+  lastStreakDate?: string;
+  todayQuizDate?: string;
+  todayQuestionsCount?: number;
+  streakHistoryDates?: string[];
   isReturningUser?: boolean;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;

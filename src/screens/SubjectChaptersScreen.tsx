@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
+import { QuestionCountSelectorModal } from '../components/QuestionCountSelectorModal';
 import { SubjectPaymentModal } from '../components/SubjectPaymentModal';
 import { useTranslation } from '../i18n/translations';
 import {
@@ -25,6 +26,8 @@ import {
   type QuizSubject,
   type StudentProfile,
 } from '../types/models';
+import { buildInteractiveChapterQuestions } from '../utils/interactiveQuestionParser';
+import type { EffectiveStreakSnapshot } from '../utils/streakUtils';
 import { getQuizSubscriptionStatus } from '../utils/subscriptionUtils';
 
 interface SubjectChaptersScreenProps {
@@ -39,9 +42,13 @@ interface SubjectChaptersScreenProps {
   isBusy?: boolean;
   initialModalMode?: 'pay' | 'code' | null;
   onConsumeInitialModalMode?: () => void;
+  streakSnapshot?: EffectiveStreakSnapshot | null;
   onBack: () => void;
   onStartMockTest: () => void;
-  onStartChapterQuiz: (chapter: QuizChapter) => void;
+  onStartChapterQuiz: (
+    chapter: QuizChapter,
+    options?: { questionCount?: number; shuffleQuestions?: boolean }
+  ) => void;
   onSubmitPayment: (params: {
     studentName: string;
     mobileNumber: string;
@@ -83,6 +90,7 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
   isBusy = false,
   initialModalMode = null,
   onConsumeInitialModalMode,
+  streakSnapshot = null,
   onBack,
   onStartMockTest,
   onStartChapterQuiz,
@@ -95,9 +103,14 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
     useAdaptiveDisplay();
   const [modalMode, setModalMode] = useState<'pay' | 'code' | null>(null);
   const [selectedFolderGroupId, setSelectedFolderGroupId] = useState<string | null>(null);
+  const [pendingPracticeChapter, setPendingPracticeChapter] = useState<{
+    chapter: QuizChapter;
+    totalAvailable: number;
+  } | null>(null);
 
   useEffect(() => {
     setSelectedFolderGroupId(null);
+    setPendingPracticeChapter(null);
   }, [subject.id]);
 
   useEffect(() => {
@@ -463,7 +476,15 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
                 type="button"
                 onClick={() => {
                   if (isChapterUnlocked) {
-                    onStartChapterQuiz(chapter);
+                    const playableCount = buildInteractiveChapterQuestions(chapter).length;
+                    if (playableCount <= 1) {
+                      onStartChapterQuiz(chapter);
+                    } else {
+                      setPendingPracticeChapter({
+                        chapter,
+                        totalAvailable: playableCount,
+                      });
+                    }
                   } else {
                     setModalMode('pay');
                   }
@@ -522,6 +543,22 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
           })}
         </div>
       </main>
+
+      <QuestionCountSelectorModal
+        isOpen={pendingPracticeChapter !== null}
+        chapter={pendingPracticeChapter?.chapter ?? null}
+        subject={subject}
+        totalAvailable={pendingPracticeChapter?.totalAvailable ?? 1}
+        streakSnapshot={streakSnapshot}
+        onClose={() => setPendingPracticeChapter(null)}
+        onConfirm={(questionCount, shuffleQuestions) => {
+          const target = pendingPracticeChapter?.chapter;
+          setPendingPracticeChapter(null);
+          if (target) {
+            onStartChapterQuiz(target, { questionCount, shuffleQuestions });
+          }
+        }}
+      />
 
       <SubjectPaymentModal
         isOpen={modalMode !== null && !hasQuizAccess}

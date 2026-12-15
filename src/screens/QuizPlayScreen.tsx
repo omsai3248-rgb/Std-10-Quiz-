@@ -116,10 +116,13 @@ function shuffleQuestionOptions(question: QuizQuestion): QuizQuestion {
 interface QuizPlayScreenProps {
   subject: QuizSubject;
   chapter: QuizChapter;
+  questionLimit?: number;
+  shuffleQuestions?: boolean;
   hasFolderAccess?: boolean;
   onConsumeFreeMockTest?: () => void;
   onRebuildMockTest?: () => void;
   onRequestUnlockForMockTest?: () => void;
+  onQuestionsPracticed?: (deltaCount: number) => void;
   onQuizCompleted: (score: number, total: number, elapsedSeconds: number) => void;
   onExit: () => void;
 }
@@ -129,10 +132,13 @@ const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   subject,
   chapter,
+  questionLimit,
+  shuffleQuestions = false,
   hasFolderAccess = true,
   onConsumeFreeMockTest,
   onRebuildMockTest,
   onRequestUnlockForMockTest,
+  onQuestionsPracticed,
   onQuizCompleted,
   onExit,
 }) => {
@@ -170,6 +176,9 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   const splitLeftScrollRef = useRef<HTMLDivElement | null>(null);
   const splitRightScrollRef = useRef<HTMLDivElement | null>(null);
   const hasConsumedFreeMockRef = useRef(false);
+  const reportedAnsweredCountRef = useRef(0);
+  const onQuestionsPracticedRef = useRef(onQuestionsPracticed);
+  onQuestionsPracticedRef.current = onQuestionsPracticed;
 
   // Lock body scroll while in full-screen quiz viewport so there is never double-scrolling on Android
   useEffect(() => {
@@ -181,6 +190,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
 
   useEffect(() => {
     hasConsumedFreeMockRef.current = false;
+    reportedAnsweredCountRef.current = 0;
     setShuffleSeed((prev) => prev + 1);
     setCurrentIndex(0);
     setSelectedAnswers({});
@@ -194,13 +204,37 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     setElapsedSeconds(0);
     setIsFinished(false);
     setShowNavigatorDialog(false);
-  }, [chapter.id, chapter.questions]);
+  }, [chapter.id, chapter.questions, questionLimit, shuffleQuestions]);
 
-  const questions = useMemo(
-    () => buildInteractiveChapterQuestions(chapter).map((q) => shuffleQuestionOptions(q)),
+  // Report each newly answered question to the daily streak tracker (never double-counted)
+  useEffect(() => {
+    const answeredNow = Object.keys(selectedAnswers).length;
+    if (answeredNow > reportedAnsweredCountRef.current) {
+      const delta = answeredNow - reportedAnsweredCountRef.current;
+      reportedAnsweredCountRef.current = answeredNow;
+      onQuestionsPracticedRef.current?.(delta);
+    }
+  }, [selectedAnswers]);
+
+  const questions = useMemo(() => {
+    const base = buildInteractiveChapterQuestions(chapter);
+    if (chapter.isMockTest) {
+      return base.map((q) => shuffleQuestionOptions(q));
+    }
+    const working = [...base];
+    if (shuffleQuestions) {
+      for (let i = working.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [working[i], working[j]] = [working[j], working[i]];
+      }
+    }
+    const limited =
+      typeof questionLimit === 'number' && questionLimit > 0 && questionLimit < working.length
+        ? working.slice(0, questionLimit)
+        : working;
+    return limited.map((q) => shuffleQuestionOptions(q));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chapter.id, chapter.questions, shuffleSeed]
-  );
+  }, [chapter.id, chapter.questions, chapter.isMockTest, shuffleSeed, questionLimit, shuffleQuestions]);
 
   const totalPossibleMarks = useMemo(
     () => questions.reduce((sum, q) => sum + (q.marksWeight ?? 1), 0),
@@ -502,6 +536,7 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
     if (chapter.isMockTest && onRebuildMockTest) {
       onRebuildMockTest();
     }
+    reportedAnsweredCountRef.current = 0;
     setShuffleSeed((prev) => prev + 1);
     setSelectedAnswers({});
     setEarnedMarksByQuestion({});
