@@ -40,6 +40,7 @@ import {
   ALL_SUBJECT_IDS,
   PRICE_PAPER_ALL,
   PRICE_PAPER_SINGLE,
+  PRICE_PAPER_STD10_ALL,
   PRICE_PAPER_TST_BUNDLE,
   PRICE_TST_QUIZ_BUNDLE,
   displayPaymentTransactionRef,
@@ -1228,8 +1229,8 @@ export const AdminAllCodesTab: React.FC<{
             <p className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8]">
               {genCategory === 'paper'
                 ? lang === 'en'
-                  ? `Select Paper Scope (₹${PRICE_PAPER_SINGLE} per Std 10 subject, ₹${PRICE_PAPER_TST_BUNDLE} TST bundle, ₹${PRICE_PAPER_ALL} All Papers)`
-                  : `પેપર વિષય પસંદ કરો (ધો.10 દરેક વિષય ₹${PRICE_PAPER_SINGLE}, TST બંને પેપર ₹${PRICE_PAPER_TST_BUNDLE}, બધા ₹${PRICE_PAPER_ALL})`
+                  ? `Select Paper Scope (₹${PRICE_PAPER_SINGLE}/subject, ₹${PRICE_PAPER_STD10_ALL} All Std 10, ₹${PRICE_PAPER_TST_BUNDLE} TST, ₹${PRICE_PAPER_ALL} All Papers)`
+                  : `પેપર વિષય પસંદ કરો (ધો.10 વિષય ₹${PRICE_PAPER_SINGLE}, ધો.10 બધા ₹${PRICE_PAPER_STD10_ALL}, TST ₹${PRICE_PAPER_TST_BUNDLE}, બધા ₹${PRICE_PAPER_ALL})`
                 : lang === 'en'
                   ? 'Select Quiz Subject Scope'
                   : 'ક્વિઝ વિષય પસંદ કરો'}

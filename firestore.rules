@@ -244,7 +244,7 @@ service cloud.firestore {
              data.usedByMobile is string && data.usedByMobile.size() <= 15 &&
              data.usedByName is string && data.usedByName.size() <= 60 &&
              data.source in ['book', 'upi_payment'] &&
-             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_hindi', 'paper_sanskrit', 'paper_tst_9', 'paper_all']) &&
+             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_hindi', 'paper_sanskrit', 'paper_std10_all', 'paper_tst_9', 'paper_all']) &&
              (!('academicYear' in data) || (data.academicYear is string && data.academicYear.matches('^[0-9]{4}-[0-9]{2}$'))) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
@@ -277,7 +277,7 @@ service cloud.firestore {
              data.status in ['pending', 'approved', 'rejected'] &&
              data.assignedCode is string && data.assignedCode.size() <= 32 &&
              data.adminNote is string && data.adminNote.size() <= 200 &&
-             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_hindi', 'paper_sanskrit', 'paper_tst_9', 'paper_all']) &&
+             (!('subjectId' in data) || data.subjectId in ['maths', 'science', 'social_science', 'english', 'gujarati', 'hindi', 'sanskrit', 'tst_quiz', 'all', 'paper_maths', 'paper_science', 'paper_social_science', 'paper_gujarati', 'paper_english', 'paper_hindi', 'paper_sanskrit', 'paper_std10_all', 'paper_tst_9', 'paper_all']) &&
              (!('academicYear' in data) || (data.academicYear is string && data.academicYear.matches('^[0-9]{4}-[0-9]{2}$'))) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;

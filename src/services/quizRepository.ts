@@ -1855,8 +1855,20 @@ export async function redeemAccessCodePublic(params: {
             if (!codeIsPaper) {
               throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
             }
+          } else if (expectedClean === 'paper_std10_all') {
+            if (
+              !codeIsPaper ||
+              (codeSubjectId !== 'paper_all' && codeSubjectId !== 'paper_std10_all')
+            ) {
+              throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
+            }
           } else if (isPaperCodeScope(expectedClean)) {
-            if (!codeIsPaper || (codeSubjectId !== 'paper_all' && codeSubjectId !== expectedClean)) {
+            const isStd10PaperTarget = expectedClean !== 'paper_tst_9' && expectedClean !== 'paper_all';
+            const matchesStd10All = isStd10PaperTarget && codeSubjectId === 'paper_std10_all';
+            if (
+              !codeIsPaper ||
+              (codeSubjectId !== 'paper_all' && !matchesStd10All && codeSubjectId !== expectedClean)
+            ) {
               throw new Error(`SUBJECT_MISMATCH:${codeSubjectId}`);
             }
           } else if (isTstQuizScope(expectedClean)) {
@@ -1924,6 +1936,22 @@ export async function redeemAccessCodePublic(params: {
               ALL_PAPER_UNLOCK_KEYS.forEach((k) => {
                 nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, effectiveAcademicYear);
               });
+            } else if (unlockKey === 'std10_all') {
+              STD10_PAPER_UNLOCK_KEYS.forEach((k) => {
+                paperSet.add(k);
+                nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, effectiveAcademicYear);
+              });
+              if (
+                ALL_PAPER_UNLOCK_KEYS.every((k) =>
+                  (nextPaperSubs[k] ?? []).includes(effectiveAcademicYear)
+                )
+              ) {
+                paperSet.add('all');
+                nextPaperSubs = addSubscriptionYear(nextPaperSubs, 'all', effectiveAcademicYear);
+              }
+              if (!hadAllStd10PapersBeforeForYear) {
+                bonusUnlockedStd10 = true;
+              }
             } else {
               paperSet.add(unlockKey);
               nextPaperSubs = addSubscriptionYear(nextPaperSubs, unlockKey, effectiveAcademicYear);

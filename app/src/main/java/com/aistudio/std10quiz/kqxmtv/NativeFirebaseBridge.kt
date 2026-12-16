@@ -1900,7 +1900,8 @@ class NativeFirebaseBridge(
                     val upperCode = cleanCode.trim().uppercase()
                     val validPaperScopes = listOf(
                         "paper_maths", "paper_science", "paper_social_science",
-                        "paper_gujarati", "paper_english", "paper_hindi", "paper_sanskrit", "paper_tst_9", "paper_all"
+                        "paper_gujarati", "paper_english", "paper_hindi", "paper_sanskrit",
+                        "paper_std10_all", "paper_tst_9", "paper_all"
                     )
                     val codeSub = when {
                         rawSub in validPaperScopes -> rawSub
@@ -1913,6 +1914,7 @@ class NativeFirebaseBridge(
                         upperCode.startsWith("PEN") -> "paper_english"
                         upperCode.startsWith("PHN") -> "paper_hindi"
                         upperCode.startsWith("PSK") -> "paper_sanskrit"
+                        upperCode.startsWith("P10") -> "paper_std10_all"
                         upperCode.startsWith("TST") -> "paper_tst_9"
                         upperCode.startsWith("PAL") -> "paper_all"
                         upperCode.startsWith("TQZ") -> "tst_quiz"
@@ -1926,6 +1928,7 @@ class NativeFirebaseBridge(
                         upperCode.startsWith("ALL") -> "all"
                         batchName.contains("tst") && (batchName.contains("quiz") || batchName.contains("practice") || batchName.contains("પ્રેક્ટિસ") || batchName.contains("ક્વિઝ")) -> "tst_quiz"
                         batchName.contains("tst") -> "paper_tst_9"
+                        (batchName.contains("ધો.10") || batchName.contains("std 10")) && (batchName.contains("બધા પેપર") || batchName.contains("all std 10 papers")) -> "paper_std10_all"
                         batchName.contains("maths") -> "maths"
                         batchName.contains("english") || batchName.contains("અંગ્રેજી") -> "english"
                         batchName.contains("gujarati") || batchName.contains("ગુજરાતી") -> "gujarati"
@@ -1944,8 +1947,15 @@ class NativeFirebaseBridge(
                             expectedClean == "paper_any" -> {
                                 if (!codeIsPaper) throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
                             }
+                            expectedClean == "paper_std10_all" -> {
+                                if (!codeIsPaper || (codeSub != "paper_all" && codeSub != "paper_std10_all")) {
+                                    throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
+                                }
+                            }
                             expectedClean in validPaperScopes -> {
-                                if (!codeIsPaper || (codeSub != "paper_all" && codeSub != expectedClean)) {
+                                val isStd10Target = expectedClean != "paper_tst_9" && expectedClean != "paper_all"
+                                val matchesStd10All = isStd10Target && codeSub == "paper_std10_all"
+                                if (!codeIsPaper || (codeSub != "paper_all" && !matchesStd10All && codeSub != expectedClean)) {
                                     throw IllegalStateException("SUBJECT_MISMATCH:$codeSub")
                                 }
                             }
@@ -2012,6 +2022,16 @@ class NativeFirebaseBridge(
                                 paperSet.addAll(allPaperKeys)
                                 addSubscriptionYear(paperSubs, "all", effectiveAcademicYear)
                                 allPaperKeys.forEach { addSubscriptionYear(paperSubs, it, effectiveAcademicYear) }
+                            } else if (unlockKey == "std10_all") {
+                                paperSet.addAll(std10PaperKeys)
+                                std10PaperKeys.forEach { addSubscriptionYear(paperSubs, it, effectiveAcademicYear) }
+                                if (allPaperKeys.all { paperSubs[it]?.contains(effectiveAcademicYear) == true }) {
+                                    paperSet.add("all")
+                                    addSubscriptionYear(paperSubs, "all", effectiveAcademicYear)
+                                }
+                                if (!hadAllStd10PapersBeforeForYear) {
+                                    bonusUnlockedStd10 = true
+                                }
                             } else {
                                 paperSet.add(unlockKey)
                                 addSubscriptionYear(paperSubs, unlockKey, effectiveAcademicYear)
@@ -2133,6 +2153,13 @@ class NativeFirebaseBridge(
                                 paperSet.addAll(allPaperKeys)
                                 addSubscriptionYearToJsonBackup(paperSubsJson, "all", redeemedYear)
                                 allPaperKeys.forEach { addSubscriptionYearToJsonBackup(paperSubsJson, it, redeemedYear) }
+                            } else if (unlockKey == "std10_all") {
+                                paperSet.addAll(std10PaperKeys)
+                                std10PaperKeys.forEach { addSubscriptionYearToJsonBackup(paperSubsJson, it, redeemedYear) }
+                                if (allPaperKeys.all { jsonSubHasYear(paperSubsJson, it, redeemedYear) }) {
+                                    paperSet.add("all")
+                                    addSubscriptionYearToJsonBackup(paperSubsJson, "all", redeemedYear)
+                                }
                             } else {
                                 paperSet.add(unlockKey)
                                 addSubscriptionYearToJsonBackup(paperSubsJson, unlockKey, redeemedYear)
@@ -3442,6 +3469,7 @@ class NativeFirebaseBridge(
             }
             val codeList = codes.toList()
             val defaultBulkAmount = when {
+                subjectId == "paper_std10_all" -> 149
                 subjectId == "paper_all" -> 125
                 subjectId == "paper_tst_9" || subjectId == "tst_quiz" -> 99
                 subjectId.startsWith("paper_") -> 49
@@ -3510,11 +3538,13 @@ class NativeFirebaseBridge(
                 val validScopes = listOf(
                     "maths", "science", "social_science", "english", "gujarati", "hindi", "sanskrit", "tst_quiz", "all",
                     "paper_maths", "paper_science", "paper_social_science",
-                    "paper_gujarati", "paper_english", "paper_hindi", "paper_sanskrit", "paper_tst_9", "paper_all"
+                    "paper_gujarati", "paper_english", "paper_hindi", "paper_sanskrit",
+                    "paper_std10_all", "paper_tst_9", "paper_all"
                 )
                 val subjectId = if (rawSub in validScopes) rawSub else "all"
                 val academicYear = normalizeAcademicYear(obj.optString("academicYear", ""))
                 val amountRupees = when {
+                    subjectId == "paper_std10_all" -> 149
                     subjectId == "paper_all" -> 125
                     subjectId == "paper_tst_9" || subjectId == "tst_quiz" -> 99
                     subjectId.startsWith("paper_") -> 49
@@ -3529,6 +3559,7 @@ class NativeFirebaseBridge(
                     "paper_english" -> "ધો.10 English પેપર"
                     "paper_hindi" -> "ધો.10 હિન્દી પેપર"
                     "paper_sanskrit" -> "ધો.10 સંસ્કૃત પેપર"
+                    "paper_std10_all" -> "ધો.10 ના બધા પેપર (7 વિષય)"
                     "paper_tst_9" -> "ધો.9 TST પેપર (1 અને 2)"
                     "paper_all" -> "બધા પેપર (ધો.10 + TST)"
                     "tst_quiz" -> "ધો.9 TST પ્રેક્ટિસ (1 & 2)"
@@ -5927,6 +5958,7 @@ class NativeFirebaseBridge(
             "paper_english" -> "PEN"
             "paper_hindi" -> "PHN"
             "paper_sanskrit" -> "PSK"
+            "paper_std10_all" -> "P10"
             "paper_tst_9" -> "TST"
             "paper_all" -> "PAL"
             "tst_quiz", "tst_paper_1", "tst_paper_2" -> "TQZ"

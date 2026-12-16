@@ -63,6 +63,7 @@ import {
 } from '../utils/paperPdfExporter';
 import {
   PRICE_PAPER_SINGLE,
+  PRICE_PAPER_STD10_ALL,
   PRICE_PAPER_TST_BUNDLE,
   getPaperCodeScopeForSubject,
   getPaperPriceInr,
@@ -330,7 +331,9 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
 
   // Unlock Modal State
   const [unlockModalTarget, setUnlockModalTarget] = useState<{
-    subjectId: PaperSubjectId | 'any';
+    subjectId: PaperSubjectId | 'std10_all' | 'any';
+    originSubjectId: PaperSubjectId | 'std10_all' | 'any';
+    planChoice: 'single' | 'std10_all' | 'tst_9';
     title: string;
     priceInr: number;
     expectedScope: string;
@@ -388,7 +391,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     ? PAPER_BLUEPRINTS[selectedSubject]
     : null;
 
-  const openUnlockModal = useCallback((subjectId: PaperSubjectId | 'any') => {
+  const openUnlockModal = useCallback((subjectId: PaperSubjectId | 'std10_all' | 'any') => {
     setUnlockCodeInput('');
     setUnlockAcademicYear(getCurrentAcademicYear());
     setUnlockError(null);
@@ -396,15 +399,31 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
     if (subjectId === 'any') {
       setUnlockModalTarget({
         subjectId: 'any',
-        title: 'પેપર જનરેટર કોડથી અનલૉક કરો',
-        priceInr: PRICE_PAPER_SINGLE,
+        originSubjectId: 'any',
+        planChoice: 'std10_all',
+        title: getPaperUnlockDisplayName('std10_all', 'gu'),
+        priceInr: PRICE_PAPER_STD10_ALL,
         expectedScope: 'paper_any',
       });
       return;
     }
+    if (subjectId === 'std10_all') {
+      setUnlockModalTarget({
+        subjectId: 'std10_all',
+        originSubjectId: 'std10_all',
+        planChoice: 'std10_all',
+        title: getPaperUnlockDisplayName('std10_all', 'gu'),
+        priceInr: PRICE_PAPER_STD10_ALL,
+        expectedScope: 'paper_std10_all',
+      });
+      return;
+    }
     const key = getPaperUnlockKeyForSubject(subjectId);
+    const isTst = key === 'tst_9';
     setUnlockModalTarget({
       subjectId,
+      originSubjectId: subjectId,
+      planChoice: isTst ? 'tst_9' : 'single',
       title: getPaperUnlockDisplayName(key, 'gu'),
       priceInr: getPaperPriceInr(subjectId),
       expectedScope: getPaperCodeScopeForSubject(subjectId),
@@ -957,8 +976,20 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   const renderUnlockModal = () => {
     if (!unlockModalTarget) return null;
     const isTstBundle =
+      unlockModalTarget.planChoice === 'tst_9' ||
       unlockModalTarget.subjectId === 'tst_paper_1' ||
       unlockModalTarget.subjectId === 'tst_paper_2';
+    const isStd10AllPlan = unlockModalTarget.planChoice === 'std10_all';
+    const isFromSingleStd10 =
+      unlockModalTarget.originSubjectId !== 'any' &&
+      unlockModalTarget.originSubjectId !== 'std10_all' &&
+      unlockModalTarget.originSubjectId !== 'tst_paper_1' &&
+      unlockModalTarget.originSubjectId !== 'tst_paper_2';
+    const isFromAny = unlockModalTarget.originSubjectId === 'any';
+    const originSingleKey = isFromSingleStd10
+      ? getPaperUnlockKeyForSubject(unlockModalTarget.originSubjectId)
+      : 'maths';
+
     const selectedBounds = getAcademicYearBounds(unlockAcademicYear);
     const whatsappHref = buildPaperUnlockRequestWhatsAppHref({
       studentName: studentName || student?.fullName || 'વિદ્યાર્થી',
@@ -986,8 +1017,8 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                 <p className="text-[11px] text-indigo-100">
                   {isTstBundle
                     ? `₹${PRICE_PAPER_TST_BUNDLE} માં TST PAPER 1 અને TST PAPER 2 (${selectedBounds.endLabelGu} સુધી)`
-                    : unlockModalTarget.subjectId === 'any'
-                      ? `ધો.10 (₹${PRICE_PAPER_SINGLE}/વિષય) • ધો.9 TST ₹${PRICE_PAPER_TST_BUNDLE} • સત્ર ${selectedBounds.id}`
+                    : isStd10AllPlan
+                      ? `₹${PRICE_PAPER_STD10_ALL} માં ધો.10 ના બધા 7 વિષય (${selectedBounds.endLabelGu} સુધી)`
                       : `કિંમત : ₹${unlockModalTarget.priceInr} (વાર્ષિક સત્ર ${selectedBounds.id} • ${selectedBounds.endLabelGu} સુધી)`}
                 </p>
               </div>
@@ -996,7 +1027,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               type="button"
               data-testid="paper_unlock_modal_close_btn"
               onClick={() => setUnlockModalTarget(null)}
-              className="min-h-[38px] min-w-[38px] rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0"
+              className="min-h-[44px] min-w-[44px] rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0"
               aria-label="બંધ કરો"
             >
               <X className="h-4 w-4" />
@@ -1012,10 +1043,170 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
               compact
             />
 
+            {/* Plan Selector inside Modal */}
+            {(isFromSingleStd10 || isFromAny) && (
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-extrabold text-[#475569] dark:text-[#94A3B8]">
+                  પ્લાન પસંદ કરો :
+                </span>
+                {isFromSingleStd10 ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="paper_modal_plan_single_btn"
+                      onClick={() =>
+                        setUnlockModalTarget((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                subjectId: prev.originSubjectId,
+                                planChoice: 'single',
+                                title: getPaperUnlockDisplayName(originSingleKey, 'gu'),
+                                priceInr: PRICE_PAPER_SINGLE,
+                                expectedScope: getPaperCodeScopeForSubject(prev.originSubjectId),
+                              }
+                            : null
+                        )
+                      }
+                      className={`min-h-[54px] rounded-xl p-2.5 border-2 text-left transition-colors cursor-pointer ${
+                        !isStd10AllPlan
+                          ? 'bg-[#DBEAFE]/70 dark:bg-[#1E3A5F] border-[#1E3A8A] text-[#1E3A8A] dark:text-white'
+                          : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-extrabold truncate">
+                        {getPaperUnlockDisplayName(originSingleKey, 'gu')}
+                      </div>
+                      <div className="text-sm font-extrabold tabular-nums">
+                        ₹{PRICE_PAPER_SINGLE}{' '}
+                        <span className="text-[10px] font-semibold opacity-80">(1 વિષય)</span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="paper_modal_plan_std10_all_btn"
+                      onClick={() =>
+                        setUnlockModalTarget((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                subjectId: 'std10_all',
+                                planChoice: 'std10_all',
+                                title: getPaperUnlockDisplayName('std10_all', 'gu'),
+                                priceInr: PRICE_PAPER_STD10_ALL,
+                                expectedScope: 'paper_std10_all',
+                              }
+                            : null
+                        )
+                      }
+                      className={`min-h-[54px] rounded-xl p-2.5 border-2 text-left transition-colors cursor-pointer ${
+                        isStd10AllPlan
+                          ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#D97706] text-[#92400E] dark:text-[#FDE68A]'
+                          : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-extrabold truncate">
+                        ધો.10 બધા પેપર (7)
+                      </div>
+                      <div className="text-sm font-extrabold tabular-nums">
+                        ₹{PRICE_PAPER_STD10_ALL}{' '}
+                        <span className="text-[10px] font-semibold opacity-80">માત્ર ₹149</span>
+                      </div>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="paper_modal_any_std10_all_btn"
+                      onClick={() =>
+                        setUnlockModalTarget((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                planChoice: 'std10_all',
+                                title: getPaperUnlockDisplayName('std10_all', 'gu'),
+                                priceInr: PRICE_PAPER_STD10_ALL,
+                                expectedScope: 'paper_any',
+                              }
+                            : null
+                        )
+                      }
+                      className={`min-h-[48px] rounded-xl px-2 py-1.5 border text-center transition-colors cursor-pointer ${
+                        unlockModalTarget.planChoice === 'std10_all'
+                          ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#D97706] text-[#92400E] dark:text-[#FDE68A]'
+                          : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
+                      }`}
+                    >
+                      <div className="text-[10px] font-extrabold leading-tight">ધો.10 બધા</div>
+                      <div className="text-xs font-extrabold tabular-nums">₹{PRICE_PAPER_STD10_ALL}</div>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="paper_modal_any_single_btn"
+                      onClick={() =>
+                        setUnlockModalTarget((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                planChoice: 'single',
+                                title: 'ધો.10 1 વિષય પેપર',
+                                priceInr: PRICE_PAPER_SINGLE,
+                                expectedScope: 'paper_any',
+                              }
+                            : null
+                        )
+                      }
+                      className={`min-h-[48px] rounded-xl px-2 py-1.5 border text-center transition-colors cursor-pointer ${
+                        unlockModalTarget.planChoice === 'single'
+                          ? 'bg-[#DBEAFE]/70 dark:bg-[#1E3A5F] border-[#1E3A8A] text-[#1E3A8A] dark:text-white'
+                          : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
+                      }`}
+                    >
+                      <div className="text-[10px] font-extrabold leading-tight">1 વિષય</div>
+                      <div className="text-xs font-extrabold tabular-nums">₹{PRICE_PAPER_SINGLE}</div>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="paper_modal_any_tst_btn"
+                      onClick={() =>
+                        setUnlockModalTarget((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                planChoice: 'tst_9',
+                                title: getPaperUnlockDisplayName('tst_9', 'gu'),
+                                priceInr: PRICE_PAPER_TST_BUNDLE,
+                                expectedScope: 'paper_any',
+                              }
+                            : null
+                        )
+                      }
+                      className={`min-h-[48px] rounded-xl px-2 py-1.5 border text-center transition-colors cursor-pointer ${
+                        unlockModalTarget.planChoice === 'tst_9'
+                          ? 'bg-[#CCFBF1] dark:bg-[#134E4A] border-[#0F766E] text-[#115E59] dark:text-[#CCFBF1]'
+                          : 'bg-[#FAF9F5] dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155]'
+                      }`}
+                    >
+                      <div className="text-[10px] font-extrabold leading-tight">ધો.9 TST</div>
+                      <div className="text-xs font-extrabold tabular-nums">₹{PRICE_PAPER_TST_BUNDLE}</div>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Price Highlights */}
             <div className="rounded-xl bg-[#FAF9F5] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] p-3 text-xs space-y-1">
               <div className="flex items-center justify-between font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                <span>{isTstBundle ? 'TST પેપર બંડલ (Paper 1 + Paper 2)' : 'વાર્ષિક અનલૉક ફી'}</span>
+                <span>
+                  {isTstBundle
+                    ? 'TST પેપર બંડલ (Paper 1 + Paper 2)'
+                    : isStd10AllPlan
+                      ? 'ધોરણ 10 ના બધા પેપર (7 વિષય)'
+                      : 'વાર્ષિક અનલૉક ફી'}
+                </span>
                 <span className="text-base text-[#047857] dark:text-[#34D399]">
                   ₹{unlockModalTarget.priceInr}
                 </span>
@@ -1040,7 +1231,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                     setUnlockCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
                   }
                   maxLength={16}
-                  placeholder="દા.ત. PMT4K9AB અથવા TST7X2MN"
+                  placeholder={isStd10AllPlan ? 'દા.ત. P104K9AB અથવા PAL7X2MN' : 'દા.ત. PMT4K9AB અથવા P104K9AB'}
                   className="flex-1 h-12 rounded-xl border-2 border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] px-3 text-sm font-extrabold tracking-wider uppercase outline-none focus:border-[#6D28D9]"
                 />
                 <button
@@ -1346,7 +1537,7 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold">
                               <Lock className="h-3 w-3" />
-                              <span>₹{PRICE_PAPER_SINGLE}</span>
+                              <span>₹{PRICE_PAPER_SINGLE} • બધા ₹{PRICE_PAPER_STD10_ALL}</span>
                             </span>
                           )}
                         </div>
@@ -1357,6 +1548,38 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
                         <ChevronRight className="h-5 w-5 text-slate-400 shrink-0" />
                       )}
                     </button>
+
+                    {std10UnlockedCount < STD10_PAPER_SUBJECTS.length && (
+                      <div
+                        data-testid="paper_std10_all_offer_strip"
+                        className="px-4 py-3 border-t border-amber-200/80 dark:border-amber-800/50 bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/75 to-[#EFF6FF]/60 dark:from-[#451A03]/55 dark:via-[#1E293B] dark:to-[#1E1B4B]/40 flex flex-wrap items-center justify-between gap-2.5"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#D97706] text-white px-2 py-0.5 text-[10px] font-extrabold">
+                              <Sparkles className="h-2.5 w-2.5" />
+                              <span>બંડલ ઓફર</span>
+                            </span>
+                            <span className="text-xs sm:text-sm font-extrabold text-[#92400E] dark:text-[#FDE68A]">
+                              ધોરણ 10 ના બધા પેપર માત્ર ₹{PRICE_PAPER_STD10_ALL} માં
+                            </span>
+                          </div>
+                          <p className="text-[11px] font-semibold text-[#78350F]/90 dark:text-[#FDE68A]/85 leading-snug">
+                            ગણિત, વિજ્ઞાન, સા.વિ., ગુજરાતી, English, હિન્દી અને સંસ્કૃત (7 વિષય)
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          data-testid="paper_std10_all_unlock_btn"
+                          onClick={() => openUnlockModal('std10_all')}
+                          className="min-h-[44px] px-3.5 rounded-xl bg-gradient-to-r from-[#D97706] to-[#B45309] hover:from-[#B45309] hover:to-[#92400E] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          <span>અનલૉક • ₹{PRICE_PAPER_STD10_ALL}</span>
+                        </button>
+                      </div>
+                    )}
 
                     {std10FolderOpen && (
                       <div className="p-3.5 sm:p-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-3.5">

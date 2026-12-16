@@ -12,7 +12,7 @@ const SUB_ALL_SUBJECT_IDS: SubjectId[] = [
 
 const SUB_CORE_STD10_IDS: SubjectId[] = ['maths', 'science', 'social_science'];
 
-const SUB_ALL_PAPER_KEYS: PaperUnlockKey[] = [
+const SUB_STD10_PAPER_KEYS: PaperUnlockKey[] = [
   'maths',
   'science',
   'social_science',
@@ -20,8 +20,9 @@ const SUB_ALL_PAPER_KEYS: PaperUnlockKey[] = [
   'english',
   'hindi',
   'sanskrit',
-  'tst_9',
 ];
+
+const SUB_ALL_PAPER_KEYS: PaperUnlockKey[] = [...SUB_STD10_PAPER_KEYS, 'tst_9'];
 
 function isTstPracticeId(id: string): boolean {
   return id === 'tst_paper_1' || id === 'tst_paper_2';
@@ -395,9 +396,21 @@ export function getPaperSubscriptionStatus(
     return resolveYearsToStatus(candidateYears, now);
   }
 
+  if (clean === 'std10_all' || clean === 'paper_std10_all') {
+    candidateYears.push(...(map.all ?? []), ...(map.std10_all ?? []));
+    const std10KeySets = SUB_STD10_PAPER_KEYS.map((k) => new Set(map[k] ?? []));
+    for (const yr of std10KeySets[0]) {
+      if (std10KeySets.every((set) => set.has(yr))) {
+        candidateYears.push(yr);
+      }
+    }
+    return resolveYearsToStatus(candidateYears, now);
+  }
+
   const key: PaperUnlockKey = toPaperKey(clean);
   candidateYears.push(...(map.all ?? []), ...(map[key] ?? []));
   if (key !== 'tst_9') {
+    candidateYears.push(...(map.std10_all ?? []));
     const coreSets = SUB_CORE_STD10_IDS.map((k) => new Set(map[k] ?? []));
     for (const yr of coreSets[0]) {
       if (coreSets.every((set) => set.has(yr))) {

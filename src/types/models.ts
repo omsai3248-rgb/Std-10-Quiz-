@@ -39,6 +39,7 @@ export type PaperCodeScopeId =
   | 'paper_english'
   | 'paper_hindi'
   | 'paper_sanskrit'
+  | 'paper_std10_all'
   | 'paper_tst_9'
   | 'paper_all';
 
@@ -467,6 +468,7 @@ export const ALL_PAPER_CODE_SCOPES: PaperCodeScopeId[] = [
   'paper_english',
   'paper_hindi',
   'paper_sanskrit',
+  'paper_std10_all',
   'paper_tst_9',
   'paper_all',
 ];
@@ -475,6 +477,7 @@ export const PRICE_SINGLE_SUBJECT = 49;
 export const PRICE_ALL_SUBJECTS = 99;
 export const PRICE_TST_QUIZ_BUNDLE = 99;
 export const PRICE_PAPER_SINGLE = 49;
+export const PRICE_PAPER_STD10_ALL = 149;
 export const PRICE_PAPER_TST_BUNDLE = 99;
 export const PRICE_PAPER_ALL = 125;
 
@@ -497,7 +500,9 @@ export function isValidAccessScope(scope: string): scope is AccessScopeId {
   );
 }
 
-export function paperCodeScopeToUnlockKey(scope: PaperCodeScopeId): PaperUnlockKey | 'all' {
+export function paperCodeScopeToUnlockKey(
+  scope: PaperCodeScopeId
+): PaperUnlockKey | 'std10_all' | 'all' {
   switch (scope) {
     case 'paper_maths':
       return 'maths';
@@ -513,6 +518,8 @@ export function paperCodeScopeToUnlockKey(scope: PaperCodeScopeId): PaperUnlockK
       return 'hindi';
     case 'paper_sanskrit':
       return 'sanskrit';
+    case 'paper_std10_all':
+      return 'std10_all';
     case 'paper_tst_9':
       return 'tst_9';
     case 'paper_all':
@@ -540,12 +547,15 @@ export function getPaperUnlockKeyForSubject(paperSubjectId: string): PaperUnlock
 }
 
 export function getPaperCodeScopeForSubject(paperSubjectId: string): PaperCodeScopeId {
-  const key = getPaperUnlockKeyForSubject(paperSubjectId);
+  const clean = paperSubjectId.trim().toLowerCase();
+  if (clean === 'std10_all' || clean === 'paper_std10_all') return 'paper_std10_all';
+  const key = getPaperUnlockKeyForSubject(clean);
   return `paper_${key}` as PaperCodeScopeId;
 }
 
 export function getPaperPriceInr(subjectOrKey: string): number {
   const clean = subjectOrKey.trim().toLowerCase();
+  if (clean === 'paper_std10_all' || clean === 'std10_all') return PRICE_PAPER_STD10_ALL;
   if (clean === 'paper_all' || clean === 'all') return PRICE_PAPER_ALL;
   if (clean === 'tst_9' || clean === 'paper_tst_9' || clean === 'tst_paper_1' || clean === 'tst_paper_2') {
     return PRICE_PAPER_TST_BUNDLE;
@@ -553,7 +563,10 @@ export function getPaperPriceInr(subjectOrKey: string): number {
   return PRICE_PAPER_SINGLE;
 }
 
-export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu' | 'en' = 'gu'): string {
+export function getPaperUnlockDisplayName(
+  key: PaperUnlockKey | 'std10_all' | 'all',
+  lang: 'gu' | 'en' = 'gu'
+): string {
   if (lang === 'en') {
     switch (key) {
       case 'maths':
@@ -570,6 +583,8 @@ export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu
         return 'Std 10 Hindi Paper';
       case 'sanskrit':
         return 'Std 10 Sanskrit Paper';
+      case 'std10_all':
+        return 'All Std 10 Papers (7 Subjects)';
       case 'tst_9':
         return 'Std 9 TST Papers (1 & 2)';
       case 'all':
@@ -591,6 +606,8 @@ export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu
       return 'ધો.10 હિન્દી પેપર';
     case 'sanskrit':
       return 'ધો.10 સંસ્કૃત પેપર';
+    case 'std10_all':
+      return 'ધો.10 ના બધા પેપર (7 વિષય)';
     case 'tst_9':
       return 'ધો.9 TST પેપર (1 અને 2)';
     case 'all':
@@ -600,6 +617,7 @@ export function getPaperUnlockDisplayName(key: PaperUnlockKey | 'all', lang: 'gu
 
 export function getFixedPlanPrice(subjectId: string): number {
   const clean = subjectId.trim().toLowerCase();
+  if (clean === 'paper_std10_all') return PRICE_PAPER_STD10_ALL;
   if (clean === 'paper_all') return PRICE_PAPER_ALL;
   if (clean === 'paper_tst_9') return PRICE_PAPER_TST_BUNDLE;
   if (isPaperCodeScope(clean)) return PRICE_PAPER_SINGLE;
@@ -618,6 +636,7 @@ export function getSubjectDisplayName(subjectId: string, lang: 'gu' | 'en' = 'gu
   if (clean === 'paper_english') return getPaperUnlockDisplayName('english', lang);
   if (clean === 'paper_hindi') return getPaperUnlockDisplayName('hindi', lang);
   if (clean === 'paper_sanskrit') return getPaperUnlockDisplayName('sanskrit', lang);
+  if (clean === 'paper_std10_all' || clean === 'std10_all') return getPaperUnlockDisplayName('std10_all', lang);
   if (clean === 'paper_tst_9' || clean === 'tst_9') return getPaperUnlockDisplayName('tst_9', lang);
   if (clean === 'paper_all') return getPaperUnlockDisplayName('all', lang);
   if (clean === 'tst_quiz') {
@@ -682,6 +701,8 @@ export function getDefaultPrefix(subjectId: string): string {
       return 'PHN';
     case 'paper_sanskrit':
       return 'PSK';
+    case 'paper_std10_all':
+      return 'P10';
     case 'paper_tst_9':
       return 'TST';
     case 'paper_all':
@@ -747,6 +768,7 @@ export function resolveCodeSubjectId(
   if (upperCode.startsWith('PEN')) return 'paper_english';
   if (upperCode.startsWith('PHN')) return 'paper_hindi';
   if (upperCode.startsWith('PSK')) return 'paper_sanskrit';
+  if (upperCode.startsWith('P10')) return 'paper_std10_all';
   if (upperCode.startsWith('TST')) return 'paper_tst_9';
   if (upperCode.startsWith('PAL')) return 'paper_all';
   if (upperCode.startsWith('TQZ')) return 'tst_quiz';
@@ -768,6 +790,12 @@ export function resolveCodeSubjectId(
     return 'tst_quiz';
   }
   if (cleanBatch.includes('tst')) return 'paper_tst_9';
+  if (
+    (cleanBatch.includes('ધો.10') || cleanBatch.includes('std 10')) &&
+    (cleanBatch.includes('બધા પેપર') || cleanBatch.includes('all std 10 papers'))
+  ) {
+    return 'paper_std10_all';
+  }
   if (cleanBatch.includes('ગણિત') || cleanBatch.includes('maths') || cleanBatch.includes('math')) {
     return 'maths';
   }

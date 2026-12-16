@@ -2605,6 +2605,13 @@ const AppContent: React.FC = () => {
             ALL_PAPER_UNLOCK_KEYS.forEach((k) => {
               nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, redeemedYear);
             });
+          } else if (unlockKey === 'std10_all') {
+            STD10_PAPER_UNLOCK_KEYS.forEach((k) => {
+              nextPaperSubs = addSubscriptionYear(nextPaperSubs, k, redeemedYear);
+            });
+            if (ALL_PAPER_UNLOCK_KEYS.every((k) => (nextPaperSubs[k] ?? []).includes(redeemedYear))) {
+              nextPaperSubs = addSubscriptionYear(nextPaperSubs, 'all', redeemedYear);
+            }
           } else {
             nextPaperSubs = addSubscriptionYear(nextPaperSubs, unlockKey, redeemedYear);
             const hasCoreForYear = CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) =>
@@ -2629,6 +2636,11 @@ const AppContent: React.FC = () => {
             if (unlockKey === 'all') {
               nextSet.add('all');
               ALL_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
+            } else if (unlockKey === 'std10_all') {
+              STD10_PAPER_UNLOCK_KEYS.forEach((k) => nextSet.add(k));
+              if (ALL_PAPER_UNLOCK_KEYS.every((k) => nextSet.has(k))) {
+                nextSet.add('all');
+              }
             } else {
               nextSet.add(unlockKey);
               if (CORE_STD10_BUNDLE_SUBJECT_IDS.every((k) => nextSet.has(k))) {

@@ -2457,4 +2457,131 @@ test("student daily streak self-update, display name edit, and own customer_book
   );
 });
 
+test("paper_std10_all (All Std 10 Papers ₹149) allows payment request, admin access code, and atomic student unlock while rejecting invalid scope", async () => {
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "omsai3248@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const now = new Date();
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("students").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      fullName: "Alice Std10",
+      mobileNumber: "9898112233",
+      email: "alice@example.com",
+      standard: "ધોરણ 10",
+      hasQuizAccess: false,
+      redeemedCode: "",
+      paymentStatus: "none",
+      totalQuizzesTaken: 0,
+      bestScorePercent: 0,
+      unlockedSubjects: [],
+      unlockedPaperSubjects: [],
+      quizSubscriptions: {},
+      paperSubscriptions: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  // 1. Payment request with subjectId: "paper_std10_all" succeeds; bogus scope fails
+  const okPayBatch = aliceDb.batch();
+  okPayBatch.set(aliceDb.collection("payment_requests").doc("pay_std10_all_ok"), {
+    ...makePaymentPayload(ALICE_UID, "UTRSTD10ALL01", {
+      amountRupees: 149,
+      subjectId: "paper_std10_all",
+      academicYear: "2026-27",
+      createdAt: now,
+      updatedAt: now,
+    }),
+  });
+  okPayBatch.set(aliceDb.collection("utr_locks").doc("UTRSTD10ALL01"), {
+    utrNormalized: "UTRSTD10ALL01",
+    requestId: "pay_std10_all_ok",
+    createdAt: now,
+  });
+  await assertSucceeds(okPayBatch.commit());
+
+  const badPayBatch = aliceDb.batch();
+  badPayBatch.set(aliceDb.collection("payment_requests").doc("pay_std10_all_bad"), {
+    ...makePaymentPayload(ALICE_UID, "UTRSTD10ALLBAD", {
+      amountRupees: 149,
+      subjectId: "paper_std10_invalid",
+      academicYear: "2026-27",
+      createdAt: now,
+      updatedAt: now,
+    }),
+  });
+  badPayBatch.set(aliceDb.collection("utr_locks").doc("UTRSTD10ALLBAD"), {
+    utrNormalized: "UTRSTD10ALLBAD",
+    requestId: "pay_std10_all_bad",
+    createdAt: now,
+  });
+  await assertFails(badPayBatch.commit());
+
+  // 2. Admin creates P10 access code for paper_std10_all
+  const code = "P10A2B3C";
+  await assertSucceeds(
+    adminDb.collection("access_codes").doc(code).set(
+      makeCodePayload(code, {
+        amountRupees: 149,
+        batchName: "ધો.10 ના બધા પેપર (7 વિષય) • ₹149",
+        subjectId: "paper_std10_all",
+        academicYear: "2026-27",
+        createdAt: now,
+        updatedAt: now,
+      })
+    )
+  );
+
+  // 3. Alice redeems P10 code atomically unlocking all 7 Std 10 paper subjects (without tst_9)
+  const redeemBatch = aliceDb.batch();
+  redeemBatch.update(aliceDb.collection("access_codes").doc(code), {
+    status: "used",
+    isUsed: true,
+    usedAt: now,
+    usedBy: {
+      uid: ALICE_UID,
+      name: "Alice Std10",
+      mobile: "9898112233",
+      deviceInfo: "Pixel 9",
+    },
+    usedByUserId: ALICE_UID,
+    usedByMobile: "9898112233",
+    usedByName: "Alice Std10",
+    updatedAt: now,
+  });
+  redeemBatch.update(aliceDb.collection("students").doc(ALICE_UID), {
+    paperGeneratorAccess: true,
+    unlockedPaperSubjects: [
+      "maths",
+      "science",
+      "social_science",
+      "gujarati",
+      "english",
+      "hindi",
+      "sanskrit",
+    ],
+    paperSubscriptions: {
+      std10_all: ["2026-27"],
+      maths: ["2026-27"],
+      science: ["2026-27"],
+      social_science: ["2026-27"],
+      gujarati: ["2026-27"],
+      english: ["2026-27"],
+      hindi: ["2026-27"],
+      sanskrit: ["2026-27"],
+    },
+    redeemedCode: code,
+    updatedAt: now,
+  });
+  await assertSucceeds(redeemBatch.commit());
+});
+
+
 
