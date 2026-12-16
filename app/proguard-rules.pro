@@ -6,6 +6,7 @@
 -keep class com.aistudio.std10quiz.kqxmtv.NativeFirebaseBridge { *; }
 -keep class com.aistudio.std10quiz.kqxmtv.AndroidTtsBridge { *; }
 -keep class com.aistudio.std10quiz.kqxmtv.AndroidExportBridge { *; }
+-keep class com.aistudio.std10quiz.kqxmtv.AndroidDisplayBridge { *; }
 -keep class com.aistudio.std10quiz.kqxmtv.ApkInspectionResult { *; }
 
 # Keep WorkManager worker, BroadcastReceiver, and Firebase Messaging service
@@ -13,7 +14,8 @@
 -keep class com.aistudio.std10quiz.kqxmtv.BootAndUpdateReceiver { *; }
 -keep class com.aistudio.std10quiz.kqxmtv.QuizFirebaseMessagingService { *; }
 
-# Keep Credential Manager / Google Identity reflection targets
+# Keep WindowManager, Credential Manager, and Google Identity reflection targets
+-keep class androidx.window.** { *; }
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
 

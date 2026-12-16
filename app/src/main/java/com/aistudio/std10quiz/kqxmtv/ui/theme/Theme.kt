@@ -8,11 +8,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,27 +17,27 @@ import androidx.compose.ui.unit.sp
 
 private val BaseTypography = Typography()
 
-private fun createAppTypography(fontFamily: FontFamily): Typography = Typography(
-    displayLarge = BaseTypography.displayLarge.copy(fontFamily = fontFamily),
-    displayMedium = BaseTypography.displayMedium.copy(fontFamily = fontFamily),
-    displaySmall = BaseTypography.displaySmall.copy(fontFamily = fontFamily),
-    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = fontFamily),
-    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = fontFamily),
-    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = fontFamily),
-    titleLarge = BaseTypography.titleLarge.copy(fontFamily = fontFamily),
-    titleMedium = BaseTypography.titleMedium.copy(fontFamily = fontFamily),
-    titleSmall = BaseTypography.titleSmall.copy(fontFamily = fontFamily),
+private val AppTypography = Typography(
+    displayLarge = BaseTypography.displayLarge.copy(fontFamily = FontFamily.SansSerif),
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = FontFamily.SansSerif),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = FontFamily.SansSerif),
+    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = FontFamily.SansSerif),
+    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = FontFamily.SansSerif),
+    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = FontFamily.SansSerif),
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = FontFamily.SansSerif),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = FontFamily.SansSerif),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = FontFamily.SansSerif),
     bodyLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
-    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = fontFamily),
-    bodySmall = BaseTypography.bodySmall.copy(fontFamily = fontFamily),
-    labelLarge = BaseTypography.labelLarge.copy(fontFamily = fontFamily),
-    labelMedium = BaseTypography.labelMedium.copy(fontFamily = fontFamily),
-    labelSmall = BaseTypography.labelSmall.copy(fontFamily = fontFamily)
+    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = FontFamily.SansSerif),
+    bodySmall = BaseTypography.bodySmall.copy(fontFamily = FontFamily.SansSerif),
+    labelLarge = BaseTypography.labelLarge.copy(fontFamily = FontFamily.SansSerif),
+    labelMedium = BaseTypography.labelMedium.copy(fontFamily = FontFamily.SansSerif),
+    labelSmall = BaseTypography.labelSmall.copy(fontFamily = FontFamily.SansSerif)
 )
 
 private val RoyalBlue = Color(0xFF1E3A8A)
@@ -86,21 +83,9 @@ fun Std10QuizTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val appTypography = remember(context) {
-        val family = runCatching {
-            val assets = context.assets
-            FontFamily(
-                Font(path = "www/fonts/anek_gujarati.ttf", assetManager = assets, weight = FontWeight.Normal),
-                Font(path = "www/fonts/anek_gujarati.ttf", assetManager = assets, weight = FontWeight.Medium),
-                Font(path = "www/fonts/anek_gujarati.ttf", assetManager = assets, weight = FontWeight.Bold)
-            )
-        }.getOrDefault(FontFamily.SansSerif)
-        createAppTypography(family)
-    }
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = appTypography,
+        typography = AppTypography,
         shapes = AppShapes,
         content = content
     )
