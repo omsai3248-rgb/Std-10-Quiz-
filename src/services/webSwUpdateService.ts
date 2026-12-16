@@ -15,6 +15,7 @@ export interface WebVersionManifest {
   commitSha?: string;
   releaseNotes?: string;
   builtAt?: string;
+  isMandatory?: boolean;
 }
 
 type SwUpdateListener = (release: GitHubReleaseInfo | null) => void;
@@ -59,7 +60,7 @@ function buildWebUpdateInfo(
     apkDownloadUrl: '',
     htmlUrl: typeof window !== 'undefined' ? window.location.origin : '',
     apkSizeBytes: 0,
-    isMandatory: false,
+    isMandatory: Boolean(manifest?.isMandatory),
     source: 'web_sw',
     isUpdateAvailable: true,
   };

@@ -64,6 +64,8 @@ import {
 } from '../utils/subscriptionUtils';
 import type { EffectiveStreakSnapshot } from '../utils/streakUtils';
 
+export type ThemeMode = 'system' | 'light' | 'dark';
+
 type ProfileTabId = 'subscriptions' | 'orders' | 'quizzes' | 'settings';
 
 interface UserProfileScreenProps {
@@ -75,8 +77,11 @@ interface UserProfileScreenProps {
   myAttempts: QuizAttempt[];
   myPayments: PaymentRequest[];
   streakSnapshot: EffectiveStreakSnapshot;
+  themeMode: ThemeMode;
   isDarkTheme: boolean;
   notificationPermissionStatus: 'granted' | 'denied' | 'default';
+  pushBroadcastCount?: number;
+  latestPushBroadcast?: { title: string; body: string } | null;
   currentVersionName: string;
   currentVersionCode: number;
   hasAvailableUpdate: boolean;
@@ -86,7 +91,7 @@ interface UserProfileScreenProps {
   onUpdateDisplayName: (newName: string) => Promise<void>;
   onOpenStreak: () => void;
   onOpenDisplaySettings: () => void;
-  onToggleTheme: () => void;
+  onChangeThemeMode: (mode: ThemeMode) => void;
   onRequestNotifications: () => void;
   onOpenQuickBookOrder: () => void;
   onCheckUpdate: () => void;
@@ -219,8 +224,11 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
   myAttempts,
   myPayments,
   streakSnapshot,
+  themeMode,
   isDarkTheme,
   notificationPermissionStatus,
+  pushBroadcastCount = 0,
+  latestPushBroadcast = null,
   currentVersionName,
   currentVersionCode,
   hasAvailableUpdate,
@@ -230,14 +238,14 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
   onUpdateDisplayName,
   onOpenStreak,
   onOpenDisplaySettings,
-  onToggleTheme,
+  onChangeThemeMode,
   onRequestNotifications,
   onOpenQuickBookOrder,
   onCheckUpdate,
   onOpenUpdateModal,
   onLogout,
 }) => {
-  const { lang, toggleLang } = useTranslation();
+  const { lang, setLang } = useTranslation();
   const { isLargeScreen, isCompactHeight } = useAdaptiveDisplay();
   const isEn = lang === 'en';
 
@@ -380,7 +388,7 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
     },
     {
       id: 'settings',
-      label: isEn ? 'Options' : 'વિકલ્પો',
+      label: isEn ? 'Settings' : 'સેટિંગ્સ',
       icon: <Settings className="h-4 w-4 shrink-0" />,
     },
   ];
@@ -1097,41 +1105,91 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
                 <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
               </button>
 
-              {/* Theme Toggle */}
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="w-full p-4 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
+              {/* Appearance Theme (System / Light / Dark) */}
+              <div
+                data-testid="profile_theme_settings"
+                className="p-4 space-y-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                    {isDarkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                    {themeMode === 'system' ? (
+                      <Smartphone className="h-5 w-5" />
+                    ) : isDarkTheme ? (
+                      <Moon className="h-5 w-5" />
+                    ) : (
+                      <Sun className="h-5 w-5" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-extrabold">
                       {isEn ? 'Appearance Theme' : 'એપ થીમ (Dark / Light)'}
                     </p>
                     <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                      {isDarkTheme
+                      {themeMode === 'system'
                         ? isEn
-                          ? 'Dark Mode Active'
-                          : 'ડાર્ક મોડ ચાલુ છે'
-                        : isEn
-                          ? 'Light Mode Active'
-                          : 'લાઇટ મોડ ચાલુ છે'}
+                          ? `System Default (${isDarkTheme ? 'Dark' : 'Light'})`
+                          : `સિસ્ટમ મુજબ (હાલ ${isDarkTheme ? 'ડાર્ક' : 'લાઇટ'})`
+                        : themeMode === 'dark'
+                          ? isEn
+                            ? 'Dark Mode Active'
+                            : 'ડાર્ક મોડ ચાલુ છે'
+                          : isEn
+                            ? 'Light Mode Active'
+                            : 'લાઇટ મોડ ચાલુ છે'}
                     </p>
                   </div>
                 </div>
-                <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-extrabold">
-                  {isDarkTheme ? (isEn ? 'Light' : 'લાઇટ') : isEn ? 'Dark' : 'ડાર્ક'}
-                </span>
-              </button>
+                <div
+                  role="radiogroup"
+                  aria-label={isEn ? 'Appearance Theme' : 'એપ થીમ'}
+                  className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 dark:bg-[#0F172A] p-1"
+                >
+                  {(
+                    [
+                      {
+                        id: 'system' as const,
+                        label: isEn ? 'System' : 'સિસ્ટમ',
+                        icon: <Smartphone className="h-3.5 w-3.5 shrink-0" />,
+                      },
+                      {
+                        id: 'light' as const,
+                        label: isEn ? 'Light' : 'લાઇટ',
+                        icon: <Sun className="h-3.5 w-3.5 shrink-0" />,
+                      },
+                      {
+                        id: 'dark' as const,
+                        label: isEn ? 'Dark' : 'ડાર્ક',
+                        icon: <Moon className="h-3.5 w-3.5 shrink-0" />,
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const active = themeMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        data-testid={`profile_theme_${opt.id}_btn`}
+                        onClick={() => onChangeThemeMode(opt.id)}
+                        className={`min-h-[40px] rounded-lg px-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#1E3A8A] text-white shadow-xs'
+                            : 'text-[#475569] dark:text-[#94A3B8] hover:bg-white/70 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {opt.icon}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-              {/* Language Toggle */}
-              <button
-                type="button"
-                onClick={toggleLang}
-                className="w-full p-4 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
+              {/* Language Selector */}
+              <div
+                data-testid="profile_language_settings"
+                className="p-4 space-y-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="h-10 w-10 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
@@ -1146,20 +1204,52 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
                     </p>
                   </div>
                 </div>
-                <span className="rounded-lg bg-[#EEF2FF] dark:bg-[#1E3A8A]/40 text-[#1E3A8A] dark:text-[#93C5FD] px-2.5 py-1 text-xs font-extrabold">
-                  {lang === 'gu' ? 'EN' : 'ગુજ'}
-                </span>
-              </button>
+                <div
+                  role="radiogroup"
+                  aria-label={isEn ? 'App Language' : 'એપની ભાષા'}
+                  className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 dark:bg-[#0F172A] p-1"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={lang === 'gu'}
+                    data-testid="profile_lang_gu_btn"
+                    onClick={() => setLang('gu')}
+                    className={`min-h-[40px] rounded-lg px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      lang === 'gu'
+                        ? 'bg-[#1E3A8A] text-white shadow-xs'
+                        : 'text-[#475569] dark:text-[#94A3B8] hover:bg-white/70 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>ગુજરાતી</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={lang === 'en'}
+                    data-testid="profile_lang_en_btn"
+                    onClick={() => setLang('en')}
+                    className={`min-h-[40px] rounded-lg px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      lang === 'en'
+                        ? 'bg-[#1E3A8A] text-white shadow-xs'
+                        : 'text-[#475569] dark:text-[#94A3B8] hover:bg-white/70 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>English</span>
+                  </button>
+                </div>
+              </div>
 
               {/* Notifications */}
               <button
                 type="button"
+                data-testid="profile_notifications_btn"
                 onClick={onRequestNotifications}
                 className="w-full p-4 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`relative h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
                       notificationPermissionStatus === 'granted'
                         ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                         : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
@@ -1170,23 +1260,46 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
                     ) : (
                       <BellOff className="h-5 w-5" />
                     )}
+                    {notificationPermissionStatus !== 'granted' ? (
+                      <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-[#1E293B]" />
+                    ) : pushBroadcastCount > 0 ? (
+                      <span className="absolute -top-1 -right-1 rounded-full bg-[#DC2626] text-white text-[9px] font-extrabold px-1 min-w-[16px] h-4 flex items-center justify-center leading-none tabular-nums">
+                        {pushBroadcastCount > 9 ? '9+' : pushBroadcastCount}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-extrabold">
                       {isEn ? 'Notifications' : 'નોટિફિકેશન'}
                     </p>
-                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
                       {notificationPermissionStatus === 'granted'
-                        ? isEn
-                          ? 'Enabled for exam notices & updates'
-                          : 'પરીક્ષા સૂચના અને અપડેટ માટે ચાલુ છે'
+                        ? latestPushBroadcast?.title
+                          ? latestPushBroadcast.title
+                          : isEn
+                            ? 'Enabled for exam notices & updates'
+                            : 'પરીક્ષા સૂચના અને અપડેટ માટે ચાલુ છે'
                         : isEn
                           ? 'Tap to enable push alerts'
                           : 'ચાલુ કરવા માટે ટેપ કરો'}
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                <span
+                  className={`rounded-lg px-2.5 py-1 text-xs font-extrabold shrink-0 ${
+                    notificationPermissionStatus === 'granted'
+                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  {notificationPermissionStatus === 'granted'
+                    ? isEn
+                      ? 'On'
+                      : 'ચાલુ'
+                    : isEn
+                      ? 'Enable'
+                      : 'ચાલુ કરો'}
+                </span>
               </button>
 
               {/* App Version & Update Check */}

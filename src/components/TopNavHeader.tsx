@@ -1,16 +1,11 @@
 import React from 'react';
 import {
-  Bell,
-  BellOff,
   ChevronRight,
   FileText,
   Flame,
-  Languages,
   LogOut,
-  Moon,
   ShieldCheck,
   Smartphone,
-  Sun,
 } from 'lucide-react';
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
 import { useTranslation } from '../i18n/translations';
@@ -30,16 +25,11 @@ interface TopNavHeaderProps {
   canUsePaperGenerator?: boolean;
   onOpenPaperGenerator?: () => void;
   adminBadgeCount: number;
-  isDarkTheme: boolean;
   onSelectTab: (tab: PublicTabId) => void;
   onStudentLogout: () => void;
   onOpenProfile?: () => void;
-  onToggleTheme: () => void;
   streakSnapshot?: EffectiveStreakSnapshot | null;
   onOpenStreak?: () => void;
-  notificationPermissionStatus?: 'granted' | 'denied' | 'default';
-  pushBroadcastCount?: number;
-  onOpenNotifications?: () => void;
 }
 
 export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
@@ -54,18 +44,13 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
   canUsePaperGenerator = false,
   onOpenPaperGenerator,
   adminBadgeCount,
-  isDarkTheme,
   onSelectTab,
   onStudentLogout,
   onOpenProfile,
-  onToggleTheme,
   streakSnapshot = null,
   onOpenStreak,
-  notificationPermissionStatus = 'default',
-  pushBroadcastCount = 0,
-  onOpenNotifications,
 }) => {
-  const { lang, toggleLang, t } = useTranslation();
+  const { lang, t } = useTranslation();
   const {
     isLargeScreen,
     isTvOrSmartBoard,
@@ -86,11 +71,6 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     : isCompactWidth
       ? 'min-h-[40px] px-2 text-xs'
       : 'min-h-[42px] px-2.5 text-xs';
-  const iconBtnCls = isTvOrSmartBoard
-    ? 'min-h-[48px] min-w-[48px]'
-    : isCompactWidth
-      ? 'min-h-[40px] min-w-[40px]'
-      : 'min-h-[42px] min-w-[42px]';
 
   const streakCount = streakSnapshot?.currentStreak ?? 0;
   const streakCompletedToday = Boolean(streakSnapshot?.completedToday);
@@ -155,31 +135,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
             </button>
           )}
 
-          {onOpenNotifications && (
-            <button
-              type="button"
-              data-testid="open_student_notifications_btn"
-              onClick={onOpenNotifications}
-              aria-label="Quick Quiz Notifications"
-              title="Quick Quiz Notifications"
-              className={`${iconBtnCls} relative rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer`}
-            >
-              {notificationPermissionStatus === 'granted' ? (
-                <Bell className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7] shrink-0" />
-              ) : (
-                <BellOff className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              )}
-              {notificationPermissionStatus !== 'granted' ? (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-[#1E293B]" />
-              ) : pushBroadcastCount > 0 ? (
-                <span className="absolute -top-1 -right-1 rounded-full bg-[#DC2626] text-white text-[9px] font-extrabold px-1 min-w-[16px] h-4 flex items-center justify-center leading-none tabular-nums">
-                  {pushBroadcastCount > 9 ? '9+' : pushBroadcastCount}
-                </span>
-              ) : null}
-            </button>
-          )}
-
-          {/* Daily Quiz Streak Button (replaces desktop/Android display menu in header) */}
+          {/* Daily Quiz Streak Button */}
           {isStudentLoggedIn && onOpenStreak && (
             <button
               type="button"
@@ -210,29 +166,10 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               )}
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={toggleLang}
-            aria-label="Toggle language"
-            className={`${controlHeightCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 font-bold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer`}
-          >
-            <Languages className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD] shrink-0" />
-            <span>{lang === 'gu' ? 'EN' : 'ગુજ'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
-            className={`${iconBtnCls} rounded-xl border border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer`}
-          >
-            {isDarkTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
         </div>
       </div>
 
-      {/* Logged-in Student Profile Strip */}
+      {/* Logged-in Student Profile & Settings Strip */}
       {isStudentLoggedIn && activeTab === 'quiz' && (
         <div
           className={`${containerWidthCls} mx-auto py-1.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 bg-[#FAF9F5]/80 dark:bg-[#0F172A]/60 text-xs`}
@@ -260,7 +197,7 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
               <div className="flex items-center gap-1.5 font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
                 <span className="truncate">{identityLabel}</span>
                 <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-[#EEF2FF] dark:bg-[#1E3A8A]/40 text-[#1E3A8A] dark:text-[#93C5FD] px-2 py-0.5 text-[10px] font-extrabold">
-                  <span>{lang === 'en' ? 'Profile' : 'પ્રોફાઇલ'}</span>
+                  <span>{lang === 'en' ? 'Profile & Settings' : 'પ્રોફાઇલ • સેટિંગ્સ'}</span>
                   <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
                 </span>
                 {!mobileVerified && (
@@ -285,4 +222,3 @@ export const TopNavHeader: React.FC<TopNavHeaderProps> = ({
     </header>
   );
 };
-

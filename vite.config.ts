@@ -22,6 +22,7 @@ function createAutoUpdateManifestPlugin(): Plugin {
   const commitSha = (process.env.VITE_BUILD_COMMIT_SHA || '').trim();
   const releaseNotes = (process.env.VITE_BUILD_RELEASE_NOTES || '').trim();
   const builtAt = process.env.VITE_BUILD_TIMESTAMP || new Date().toISOString();
+  const isMandatory = (process.env.IS_MANDATORY || '').trim().toLowerCase() === 'true';
   const stamp = `${versionName}-c${versionCode}-${commitSha.slice(0, 7) || 'local'}`;
 
   return {
@@ -37,6 +38,7 @@ function createAutoUpdateManifestPlugin(): Plugin {
         commitSha,
         releaseNotes,
         builtAt,
+        isMandatory,
       };
       this.emitFile({
         type: 'asset',

@@ -78,6 +78,16 @@
     <meta name="apple-mobile-web-app-title" content="Quick Quiz" />
     <link rel="apple-touch-icon" href="/images/ic_app_logo_192.png" />
     <link rel="icon" type="image/png" href="/images/ic_app_logo.png" />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('std10_theme_mode_v2') || 'system';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+          document.documentElement.classList.toggle('dark', Boolean(isDark));
+        } catch (_) {}
+      })();
+    </script>
   </head>
   <body class="bg-[#FAF9F5] text-[#0F172A] dark:bg-[#0B1120] dark:text-[#F8FAFC] antialiased">
     <div id="root">

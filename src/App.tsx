@@ -19,6 +19,7 @@ import { useTranslation } from './i18n/translations';
 import { StudentMobileLoginScreen } from './screens/StudentMobileLoginScreen';
 import { UseCodeScreen, type HomeFolderId } from './screens/UseCodeScreen';
 import type { AdminLiveAlert, AdminTabId } from './screens/AdminPanelScreen';
+import type { ThemeMode } from './screens/UserProfileScreen';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
 import {
   addSubscriptionYear,
@@ -660,11 +661,21 @@ const AppContent: React.FC = () => {
     [lang, t]
   );
 
-  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
+  const THEME_MODE_STORAGE_KEY = 'std10_theme_mode_v2';
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     try {
-      const saved = localStorage.getItem('std10_theme');
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
+      const saved = localStorage.getItem(THEME_MODE_STORAGE_KEY);
+      if (saved === 'system' || saved === 'light' || saved === 'dark') {
+        return saved;
+      }
+      return 'system';
+    } catch {
+      return 'system';
+    }
+  });
+
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+    try {
       return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
     } catch {
       return false;
@@ -672,13 +683,33 @@ const AppContent: React.FC = () => {
   });
 
   useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemPrefersDark(e.matches);
+    };
+    setSystemPrefersDark(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handleChange);
+      return () => mq.removeEventListener('change', handleChange);
+    }
+    if (typeof mq.addListener === 'function') {
+      mq.addListener(handleChange);
+      return () => mq.removeListener(handleChange);
+    }
+    return undefined;
+  }, []);
+
+  const isDarkTheme = themeMode === 'system' ? systemPrefersDark : themeMode === 'dark';
+
+  useEffect(() => {
     document.documentElement.classList.toggle('dark', isDarkTheme);
     try {
-      localStorage.setItem('std10_theme', isDarkTheme ? 'dark' : 'light');
+      localStorage.setItem(THEME_MODE_STORAGE_KEY, themeMode);
     } catch {
       // Ignore
     }
-  }, [isDarkTheme]);
+  }, [isDarkTheme, themeMode]);
 
   const [verifiedAdminUid, setVerifiedAdminUid] = useState<string>('');
   const adminCleanupTriggeredRef = useRef<boolean>(false);
@@ -3371,8 +3402,15 @@ const AppContent: React.FC = () => {
           myAttempts={myAttempts}
           myPayments={myPayments}
           streakSnapshot={streakSnapshot}
+          themeMode={themeMode}
           isDarkTheme={isDarkTheme}
           notificationPermissionStatus={notificationPermissionStatus}
+          pushBroadcastCount={pushBroadcasts.length}
+          latestPushBroadcast={
+            pushBroadcasts[0]
+              ? { title: pushBroadcasts[0].title, body: pushBroadcasts[0].body }
+              : null
+          }
           currentVersionName={currentVersionName}
           currentVersionCode={currentVersionCode}
           hasAvailableUpdate={Boolean(availableUpdate?.isUpdateAvailable)}
@@ -3382,9 +3420,28 @@ const AppContent: React.FC = () => {
           onUpdateDisplayName={handleUpdateDisplayName}
           onOpenStreak={() => setShowStreakModal(true)}
           onOpenDisplaySettings={() => setShowDisplaySettings(true)}
-          onToggleTheme={() => setIsDarkTheme((prev) => !prev)}
+          onChangeThemeMode={(mode) => setThemeMode(mode)}
           onRequestNotifications={() => {
-            if (notificationPermissionStatus === 'denied' && hasNativeFirebaseBridge()) {
+            if (notificationPermissionStatus === 'granted') {
+              if (pushBroadcasts[0]) {
+                setBanner({
+                  isError: false,
+                  message: [pushBroadcasts[0].title, pushBroadcasts[0].body]
+                    .filter(Boolean)
+                    .join('\n'),
+                });
+              } else if (hasNativeFirebaseBridge()) {
+                openAppNotificationSettings();
+              } else {
+                setBanner({
+                  isError: false,
+                  message:
+                    lang === 'en'
+                      ? 'Notifications are enabled for exam notices & updates.'
+                      : 'પરીક્ષા સૂચના અને અપડેટ માટે નોટિફિકેશન ચાલુ છે.',
+                });
+              }
+            } else if (notificationPermissionStatus === 'denied' && hasNativeFirebaseBridge()) {
               openAppNotificationSettings();
             } else {
               void handleRequestNotificationsWithFeedback();
@@ -3773,25 +3830,11 @@ const AppContent: React.FC = () => {
           mobileVerified={Boolean(userProfile?.mobileVerified)}
           isAdmin={isAdmin}
           adminBadgeCount={unreadNotifBadge + unreadChatBadge + pendingBadge || liveAlerts.length}
-          isDarkTheme={isDarkTheme}
           onSelectTab={(tab) => setRoute({ name: 'public', tab })}
           onStudentLogout={() => void handleStudentLogout()}
           onOpenProfile={() => setRoute({ name: 'profile' })}
-          onToggleTheme={() => setIsDarkTheme((prev) => !prev)}
           streakSnapshot={streakSnapshot}
           onOpenStreak={() => setShowStreakModal(true)}
-          notificationPermissionStatus={notificationPermissionStatus}
-          pushBroadcastCount={pushBroadcasts.length}
-          onOpenNotifications={() => {
-            if (notificationPermissionStatus !== 'granted') {
-              void handleRequestNotificationsWithFeedback();
-            } else if (pushBroadcasts[0]) {
-              setBanner({
-                isError: false,
-                message: [pushBroadcasts[0].title, pushBroadcasts[0].body].filter(Boolean).join('\n'),
-              });
-            }
-          }}
         />
 
         <main className="flex-1 pb-14">
@@ -3908,8 +3951,13 @@ const AppContent: React.FC = () => {
     );
   }
 
-  const isShowingFullScreenUpdate = Boolean(isUpdateModalOpen && availableUpdate);
+  const isShowingFullScreenUpdate = Boolean(
+    availableUpdate && (availableUpdate.isMandatory || isUpdateModalOpen)
+  );
   const dismissUpdateModalSafely = () => {
+    if (availableUpdate?.isMandatory) {
+      return;
+    }
     if (availableUpdate) {
       setDismissedOptionalVersionKey(
         `${availableUpdate.versionName}_${availableUpdate.versionCode ?? 0}`

@@ -8,43 +8,39 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aistudio.std10quiz.kqxmtv.R
-
-private val AnekGujaratiFontFamily = FontFamily(
-    Font(R.font.anek_gujarati, FontWeight.Normal),
-    Font(R.font.anek_gujarati, FontWeight.Medium),
-    Font(R.font.anek_gujarati, FontWeight.Bold)
-)
 
 private val BaseTypography = Typography()
-private val AppTypography = Typography(
-    displayLarge = BaseTypography.displayLarge.copy(fontFamily = AnekGujaratiFontFamily),
-    displayMedium = BaseTypography.displayMedium.copy(fontFamily = AnekGujaratiFontFamily),
-    displaySmall = BaseTypography.displaySmall.copy(fontFamily = AnekGujaratiFontFamily),
-    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = AnekGujaratiFontFamily),
-    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = AnekGujaratiFontFamily),
-    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = AnekGujaratiFontFamily),
-    titleLarge = BaseTypography.titleLarge.copy(fontFamily = AnekGujaratiFontFamily),
-    titleMedium = BaseTypography.titleMedium.copy(fontFamily = AnekGujaratiFontFamily),
-    titleSmall = BaseTypography.titleSmall.copy(fontFamily = AnekGujaratiFontFamily),
+
+private fun createAppTypography(fontFamily: FontFamily): Typography = Typography(
+    displayLarge = BaseTypography.displayLarge.copy(fontFamily = fontFamily),
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = fontFamily),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = fontFamily),
+    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = fontFamily),
+    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = fontFamily),
+    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = fontFamily),
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = fontFamily),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = fontFamily),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = fontFamily),
     bodyLarge = TextStyle(
-        fontFamily = AnekGujaratiFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
-    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = AnekGujaratiFontFamily),
-    bodySmall = BaseTypography.bodySmall.copy(fontFamily = AnekGujaratiFontFamily),
-    labelLarge = BaseTypography.labelLarge.copy(fontFamily = AnekGujaratiFontFamily),
-    labelMedium = BaseTypography.labelMedium.copy(fontFamily = AnekGujaratiFontFamily),
-    labelSmall = BaseTypography.labelSmall.copy(fontFamily = AnekGujaratiFontFamily)
+    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = fontFamily),
+    bodySmall = BaseTypography.bodySmall.copy(fontFamily = fontFamily),
+    labelLarge = BaseTypography.labelLarge.copy(fontFamily = fontFamily),
+    labelMedium = BaseTypography.labelMedium.copy(fontFamily = fontFamily),
+    labelSmall = BaseTypography.labelSmall.copy(fontFamily = fontFamily)
 )
 
 private val RoyalBlue = Color(0xFF1E3A8A)
@@ -90,9 +86,21 @@ fun Std10QuizTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    val appTypography = remember(context) {
+        val family = runCatching {
+            val assets = context.assets
+            FontFamily(
+                Font(path = "www/fonts/anek_gujarati.ttf", assetManager = assets, weight = FontWeight.Normal),
+                Font(path = "www/fonts/anek_gujarati.ttf", assetManager = assets, weight = FontWeight.Medium),
+                Font(path = "www/fonts/anek_gujarati.ttf", assetManager = assets, weight = FontWeight.Bold)
+            )
+        }.getOrDefault(FontFamily.SansSerif)
+        createAppTypography(family)
+    }
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
+        typography = appTypography,
         shapes = AppShapes,
         content = content
     )

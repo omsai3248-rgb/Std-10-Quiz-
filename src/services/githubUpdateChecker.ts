@@ -125,6 +125,11 @@ export function parseSha256FromReleaseNotes(releaseNotes: string): string {
   return match ? match[1].toLowerCase() : '';
 }
 
+export function parseMandatoryFromReleaseNotes(releaseNotes: string): boolean {
+  const match = releaseNotes.match(/<!--\s*isMandatory\s*:\s*(true|false)\s*-->/i);
+  return match ? match[1].toLowerCase() === 'true' : false;
+}
+
 export function stripReleaseMetadataComments(notes: string): string {
   return notes
     .replace(/<!--\s*[\s\S]*?\s*-->/g, '')
@@ -173,8 +178,10 @@ export function chooseNewestAvailableUpdate(
     return apkScoreB - apkScoreA;
   });
 
+  const anyMandatory = valid.some((item) => Boolean(item.isMandatory));
   return {
     ...valid[0],
+    isMandatory: Boolean(valid[0].isMandatory) || anyMandatory,
     isUpdateAvailable: true,
   };
 }
@@ -336,6 +343,7 @@ export async function fetchLatestRelease(
 
   const versionCode = parseVersionCodeFromRelease(tagName, releaseTitle, rawBody);
   const apkSha256 = parseSha256FromReleaseNotes(rawBody);
+  const isMandatory = parseMandatoryFromReleaseNotes(rawBody);
   const releaseNotes = stripReleaseMetadataComments(rawBody);
 
   return {
@@ -348,6 +356,7 @@ export async function fetchLatestRelease(
     htmlUrl,
     apkSizeBytes,
     apkSha256,
+    isMandatory,
     source: 'github',
     isUpdateAvailable: isReleaseVersionNewer(
       versionName,
