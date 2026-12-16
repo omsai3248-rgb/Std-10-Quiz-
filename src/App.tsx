@@ -674,31 +674,73 @@ const AppContent: React.FC = () => {
     }
   });
 
-  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+  const detectSystemPrefersDark = useCallback((): boolean => {
     try {
+      const w = window as Window & {
+        AndroidDisplayBridge?: { isSystemDarkMode?: () => boolean };
+      };
+      if (typeof w.AndroidDisplayBridge?.isSystemDarkMode === 'function') {
+        return Boolean(w.AndroidDisplayBridge.isSystemDarkMode());
+      }
       return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
     } catch {
       return false;
     }
-  });
+  }, []);
+
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => detectSystemPrefersDark());
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      setSystemPrefersDark(e.matches);
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const syncSystemTheme = () => {
+      setSystemPrefersDark(detectSystemPrefersDark());
     };
-    setSystemPrefersDark(mq.matches);
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', handleChange);
-      return () => mq.removeEventListener('change', handleChange);
+    const handleMediaChange = (e: MediaQueryListEvent) => {
+      const w = window as Window & {
+        AndroidDisplayBridge?: { isSystemDarkMode?: () => boolean };
+      };
+      if (typeof w.AndroidDisplayBridge?.isSystemDarkMode === 'function') {
+        setSystemPrefersDark(Boolean(w.AndroidDisplayBridge.isSystemDarkMode()));
+      } else {
+        setSystemPrefersDark(e.matches);
+      }
+    };
+    const handleNativeThemeEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ isDark?: boolean }>).detail;
+      if (typeof detail?.isDark === 'boolean') {
+        setSystemPrefersDark(detail.isDark);
+      } else {
+        syncSystemTheme();
+      }
+    };
+
+    syncSystemTheme();
+    window.addEventListener('quick-quiz:system-theme', handleNativeThemeEvent);
+    window.addEventListener('focus', syncSystemTheme);
+    document.addEventListener('visibilitychange', syncSystemTheme);
+
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', handleMediaChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(handleMediaChange);
+      }
     }
-    if (typeof mq.addListener === 'function') {
-      mq.addListener(handleChange);
-      return () => mq.removeListener(handleChange);
-    }
-    return undefined;
-  }, []);
+
+    return () => {
+      window.removeEventListener('quick-quiz:system-theme', handleNativeThemeEvent);
+      window.removeEventListener('focus', syncSystemTheme);
+      document.removeEventListener('visibilitychange', syncSystemTheme);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', handleMediaChange);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(handleMediaChange);
+        }
+      }
+    };
+  }, [detectSystemPrefersDark]);
 
   const isDarkTheme = themeMode === 'system' ? systemPrefersDark : themeMode === 'dark';
 

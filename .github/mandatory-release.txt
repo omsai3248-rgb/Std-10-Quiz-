@@ -2,4 +2,4 @@
 # CI marks a release as MANDATORY only when this file is modified in that release
 # (compared to the previous release tag). Leaving this file unchanged on future
 # pushes automatically keeps all subsequent updates OPTIONAL.
-mandatory-release-2026-12-15-size-ui-cleanup
+mandatory-release-2026-12-16-system-theme-mandatory

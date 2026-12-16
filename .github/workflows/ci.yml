@@ -68,8 +68,13 @@ jobs:
           if [ -f ".github/mandatory-release.txt" ]; then
             MARKER_VAL="$(grep -vE '^\s*(#|$)' .github/mandatory-release.txt | head -n 1 | tr -d '[:space:]' || true)"
             if [ -n "$MARKER_VAL" ] && [ "$MARKER_VAL" != "none" ]; then
+              BEFORE_SHA="${{ github.event.before }}"
               if [ -n "$PREV_TAG" ]; then
                 if git diff --name-only "${PREV_TAG}" HEAD -- .github/mandatory-release.txt | grep -q '.github/mandatory-release.txt'; then
+                  IS_MANDATORY="true"
+                fi
+              elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+                if git diff --name-only "${BEFORE_SHA}" HEAD -- .github/mandatory-release.txt | grep -q '.github/mandatory-release.txt'; then
                   IS_MANDATORY="true"
                 fi
               else

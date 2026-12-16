@@ -59,7 +59,8 @@ data class NativeDisplayTelemetry(
     val diagonalInches: Double,
     val aspectRatio: Double,
     val displayMode: String,
-    val isFullScreen: Boolean
+    val isFullScreen: Boolean,
+    val isSystemDark: Boolean
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("deviceType", deviceType)
@@ -81,6 +82,7 @@ data class NativeDisplayTelemetry(
         put("aspectRatio", aspectRatio)
         put("displayMode", displayMode)
         put("isFullScreen", isFullScreen)
+        put("isSystemDark", isSystemDark)
     }
 }
 
@@ -186,6 +188,9 @@ object AdaptiveDisplayManager {
             else -> "mobile_phone"
         }
 
+        val isSystemDark = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
         return NativeDisplayTelemetry(
             deviceType = deviceType,
             windowSizeClass = windowSizeClass,
@@ -205,7 +210,8 @@ object AdaptiveDisplayManager {
             diagonalInches = diagonalInches,
             aspectRatio = aspectRatio,
             displayMode = settings.displayMode,
-            isFullScreen = settings.isFullScreen
+            isFullScreen = settings.isFullScreen,
+            isSystemDark = isSystemDark
         )
     }
 
@@ -277,6 +283,12 @@ class AndroidDisplayBridge(
         val settings = AdaptiveDisplayManager.loadSettings(activity)
         val telemetry = AdaptiveDisplayManager.collectTelemetry(activity, getLayoutInfo(), settings)
         return telemetry.toJson().toString()
+    }
+
+    @JavascriptInterface
+    fun isSystemDarkMode(): Boolean {
+        return (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
     }
 
     @JavascriptInterface

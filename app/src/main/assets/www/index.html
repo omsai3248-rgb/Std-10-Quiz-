@@ -82,13 +82,18 @@
       (function () {
         try {
           var mode = localStorage.getItem('std10_theme_mode_v2') || 'system';
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var hasNativeDark =
+            window.AndroidDisplayBridge &&
+            typeof window.AndroidDisplayBridge.isSystemDarkMode === 'function';
+          var prefersDark = hasNativeDark
+            ? Boolean(window.AndroidDisplayBridge.isSystemDarkMode())
+            : Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
           document.documentElement.classList.toggle('dark', Boolean(isDark));
         } catch (_) {}
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-y3Rtbd5j.js"></script>
+    <script type="module" crossorigin src="/assets/index-C-zJivcD.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-CB2jDttw.js">
     <link rel="modulepreload" crossorigin href="/assets/lucide-vendor-DjpLZzlc.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-vendor-C721pWhF.js">

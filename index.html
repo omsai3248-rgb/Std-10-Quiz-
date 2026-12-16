@@ -82,7 +82,12 @@
       (function () {
         try {
           var mode = localStorage.getItem('std10_theme_mode_v2') || 'system';
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var hasNativeDark =
+            window.AndroidDisplayBridge &&
+            typeof window.AndroidDisplayBridge.isSystemDarkMode === 'function';
+          var prefersDark = hasNativeDark
+            ? Boolean(window.AndroidDisplayBridge.isSystemDarkMode())
+            : Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
           document.documentElement.classList.toggle('dark', Boolean(isDark));
         } catch (_) {}

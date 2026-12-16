@@ -73,6 +73,13 @@ export const AdaptiveDisplayProvider: React.FC<{ children: React.ReactNode }> = 
 
     w.__onNativeDisplayMetricsChanged = (payload: Record<string, unknown>) => {
       setNativePayload(payload);
+      if (typeof payload.isSystemDark === 'boolean') {
+        window.dispatchEvent(
+          new CustomEvent('quick-quiz:system-theme', {
+            detail: { isDark: payload.isSystemDark },
+          })
+        );
+      }
       if (
         payload.displayMode === 'auto_adaptive' ||
         payload.displayMode === 'portrait' ||

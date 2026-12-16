@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
         val settings = AdaptiveDisplayManager.loadSettings(this)
         val telemetry = AdaptiveDisplayManager.collectTelemetry(this, latestLayoutInfoRef, settings)
         AdaptiveDisplayManager.applyActivityDisplaySettings(this, settings, telemetry)
+        AdaptiveDisplayManager.pushTelemetryToWebView(activeWebViewRef, telemetry)
     }
 
     override fun onPause() {
