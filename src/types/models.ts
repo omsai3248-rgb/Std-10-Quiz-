@@ -1192,7 +1192,18 @@ export const DEFAULT_BOOK_STOCK: BookStockInventory = {
   social_science: 300,
 };
 
-export type CustomerBookOrderStatus = 'pending' | 'completed' | 'cancelled' | 'query';
+export type CustomerBookOrderStatus =
+  | 'pending'
+  | 'shipped'
+  | 'completed'
+  | 'cancelled'
+  | 'query';
+
+export interface CustomerBookOrderTrackingInput {
+  courierName?: string;
+  trackingId?: string;
+  trackingUrl?: string;
+}
 
 export interface CustomerBookOrder {
   id: string;
@@ -1215,6 +1226,10 @@ export interface CustomerBookOrder {
   totalAmount: number;
   status: CustomerBookOrderStatus;
   customStatus?: string;
+  courierName?: string;
+  trackingId?: string;
+  trackingUrl?: string;
+  shippedAt?: Timestamp | null;
   source?: 'app' | 'website';
   adminNote?: string;
   completedAt?: Timestamp | null;

@@ -67,6 +67,7 @@ interface AndroidBridgeApi {
   shareScreenshotOnWhatsApp?: (phoneDigits: string, message: string, dataUrl: string) => void;
   sharePdfOnWhatsApp?: (suggestedName: string, message: string, dataUrl: string) => void;
   printPdfDocument?: (jobName: string, dataUrl: string) => void;
+  copyToClipboard?: (label: string, text: string) => void;
 }
 
 declare global {
@@ -133,6 +134,13 @@ export function saveOrSharePngDataUrl(suggestedName: string, dataUrl: string): v
   document.body.removeChild(link);
 }
 
+export function sanitizeTrackingUrl(raw: string): string {
+  const trimmed = raw.trim().slice(0, 500);
+  if (!trimmed) return '';
+  if (/^https?:\/\/.+/i.test(trimmed)) return trimmed;
+  return '';
+}
+
 export function launchExternalUrl(url: string): void {
   if (typeof window === 'undefined' || !url) return;
   if (window.AndroidBridge?.openExternalUrl) {
@@ -142,6 +150,41 @@ export function launchExternalUrl(url: string): void {
   const opened = window.open(url, '_blank', 'noopener,noreferrer');
   if (!opened) {
     window.location.href = url;
+  }
+}
+
+export async function copyTextToClipboard(text: string, label = 'Tracking ID'): Promise<boolean> {
+  if (typeof window === 'undefined' || !text) return false;
+  if (window.AndroidBridge?.copyToClipboard) {
+    try {
+      window.AndroidBridge.copyToClipboard(label, text);
+      return true;
+    } catch {
+      // fall through to web clipboard APIs
+    }
+  }
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fall through to textarea fallback
+    }
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
   }
 }
 

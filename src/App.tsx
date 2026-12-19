@@ -3711,23 +3711,30 @@ const AppContent: React.FC = () => {
           onToggleCustomerOrderStatus={async (
             orderId,
             nextStatus: CustomerBookOrderStatus,
-            customStatus: string
+            customStatus: string,
+            tracking?: { courierName?: string; trackingId?: string; trackingUrl?: string }
           ) => {
             try {
-              await markCustomerBookOrderStatusAdmin(orderId, nextStatus, customStatus);
+              await markCustomerBookOrderStatusAdmin(orderId, nextStatus, customStatus, tracking);
               const statusLabel =
-                nextStatus === 'completed'
-                  ? 'Completed ✓'
-                  : nextStatus === 'cancelled'
-                    ? 'Cancelled'
-                    : nextStatus === 'query'
-                      ? 'Query'
-                      : 'Pending';
+                nextStatus === 'shipped'
+                  ? 'Shipped 🚚'
+                  : nextStatus === 'completed'
+                    ? 'Completed ✓'
+                    : nextStatus === 'cancelled'
+                      ? 'Cancelled'
+                      : nextStatus === 'query'
+                        ? 'Query'
+                        : 'Pending';
+              const detail =
+                nextStatus === 'shipped' && tracking?.trackingId?.trim()
+                  ? ` (${tracking.courierName?.trim() ? `${tracking.courierName.trim()} • ` : ''}${tracking.trackingId.trim()})`
+                  : customStatus.trim()
+                    ? ` (${customStatus.trim()})`
+                    : '';
               setBanner({
                 isError: false,
-                message: customStatus.trim()
-                  ? `ઓર્ડર સ્ટેટસ અપડેટ થયું: ${statusLabel} (${customStatus.trim()})`
-                  : `ઓર્ડર સ્ટેટસ ${statusLabel} તરીકે અપડેટ થયું.`,
+                message: `ઓર્ડર સ્ટેટસ અપડેટ થયું: ${statusLabel}${detail}`,
               });
             } catch (err) {
               setBanner({ isError: true, message: formatAppError(err, 'ઓર્ડર સ્થિતિ બદલવામાં ભૂલ આવી.') });

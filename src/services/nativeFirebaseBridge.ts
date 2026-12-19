@@ -16,6 +16,7 @@ import type {
   BookStockMap,
   CustomerBookOrder,
   CustomerBookOrderStatus,
+  CustomerBookOrderTrackingInput,
   InspectedApkMetadata,
   InstalledAppInfo,
   PaymentRequest,
@@ -1207,12 +1208,20 @@ export async function submitNativeCustomerBookOrder(payload: Record<string, unkn
 export async function markNativeCustomerBookOrderStatus(
   orderId: string,
   status: CustomerBookOrderStatus,
-  customStatus = ''
+  customStatus = '',
+  tracking?: CustomerBookOrderTrackingInput
 ): Promise<void> {
   await invokeNativeBridgeCall((callId) => {
     window.AndroidFirebaseBridge?.markCustomerBookOrderStatus?.(
       callId,
-      JSON.stringify({ orderId, status, customStatus })
+      JSON.stringify({
+        orderId,
+        status,
+        customStatus,
+        courierName: tracking?.courierName ?? '',
+        trackingId: tracking?.trackingId ?? '',
+        trackingUrl: tracking?.trackingUrl ?? '',
+      })
     );
   });
 }

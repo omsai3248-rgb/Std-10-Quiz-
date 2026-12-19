@@ -1265,6 +1265,7 @@ service cloud.firestore {
                'mathsQty', 'scienceQty', 'ssQty', 'gujaratiVyakaranQty', 'comboQty',
                'autoComboCount', 'totalCombos', 'remainingMaths', 'remainingScience',
                'remainingSs', 'totalBookUnits', 'totalAmount', 'status', 'customStatus',
+               'courierName', 'trackingId', 'trackingUrl', 'shippedAt',
                'source', 'adminNote', 'completedAt', 'createdAt', 'updatedAt'
              ]) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
@@ -1289,8 +1290,12 @@ service cloud.firestore {
              data.remainingSs is int && data.remainingSs == data.ssQty - data.autoComboCount &&
              data.totalBookUnits is int && data.totalBookUnits >= 1 && data.totalBookUnits <= 1000 &&
              data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 1000000 &&
-             data.status in ['pending', 'completed', 'cancelled', 'query'] &&
+             data.status in ['pending', 'shipped', 'completed', 'cancelled', 'query'] &&
              (!('customStatus' in data) || (data.customStatus is string && data.customStatus.size() <= 120)) &&
+             (!('courierName' in data) || (data.courierName is string && data.courierName.size() <= 80)) &&
+             (!('trackingId' in data) || (data.trackingId is string && data.trackingId.size() <= 80)) &&
+             (!('trackingUrl' in data) || (data.trackingUrl is string && data.trackingUrl.size() <= 500 && data.trackingUrl.matches('^($|https?://.+)$'))) &&
+             (!('shippedAt' in data) || data.shippedAt == null || (data.shippedAt is timestamp && data.shippedAt <= request.time)) &&
              (!('source' in data) || data.source in ['app', 'website']) &&
              (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
              (!('completedAt' in data) || data.completedAt == null || (data.completedAt is timestamp && data.completedAt <= request.time)) &&
@@ -1298,22 +1303,34 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    // Customer Quick Book Series Orders (signed-in app user or public website visitor creates pending order; Admin reads, updates status/customStatus, or deletes)
+    // Customer Quick Book Series Orders (signed-in app user or public website visitor creates pending order;
+    // static website supports unauthenticated get by ID and mobileNumber equality list for order tracking;
+    // Admin retains full read/write/delete access)
     match /customer_book_orders/{orderId} {
       allow get: if isAdmin() || (
                     isSignedIn() &&
                     isValidId(orderId) &&
                     resource != null &&
                     resource.data.userId == request.auth.uid
+                  ) || (
+                    request.auth == null &&
+                    isValidId(orderId)
                   );
       allow list: if isAdmin() || (
                      isSignedIn() &&
                      resource.data.userId == request.auth.uid
+                   ) || (
+                     request.auth == null &&
+                     resource.data.mobileNumber is string
                    );
       allow create: if isValidId(orderId) &&
                        isValidCustomerBookOrder(incoming()) &&
                        incoming().status == 'pending' &&
                        (!('customStatus' in incoming()) || incoming().customStatus == '') &&
+                       (!('courierName' in incoming()) || incoming().courierName == '') &&
+                       (!('trackingId' in incoming()) || incoming().trackingId == '') &&
+                       (!('trackingUrl' in incoming()) || incoming().trackingUrl == '') &&
+                       (!('shippedAt' in incoming()) || incoming().shippedAt == null) &&
                        (!('completedAt' in incoming()) || incoming().completedAt == null) &&
                        (!('adminNote' in incoming()) || incoming().adminNote == '') && (
                          (isSignedIn() && incoming().userId == request.auth.uid) ||
@@ -1330,7 +1347,8 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
-                         'status', 'customStatus', 'adminNote', 'completedAt', 'updatedAt'
+                         'status', 'customStatus', 'courierName', 'trackingId',
+                         'trackingUrl', 'shippedAt', 'adminNote', 'completedAt', 'updatedAt'
                        ]);
       allow delete: if isAdmin() && isValidId(orderId);
     }

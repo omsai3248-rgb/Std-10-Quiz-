@@ -1890,11 +1890,10 @@ test("/customer_book_orders enforces signed-in pending order creation, auto-comb
     updatedAt: now,
   };
 
-  // Unauthenticated blocked
+  // Unauthenticated cannot create an app-owned order with another user's uid
   await assertFails(
     unauthDb.collection("customer_book_orders").doc("custord_1").set(validCustomerOrder)
   );
-  await assertFails(unauthDb.collection("customer_book_orders").get());
 
   // Signed-in student cannot spoof completed status, another userId, or bad combo math
   await assertFails(
@@ -1996,9 +1995,13 @@ test("/customer_book_orders enforces signed-in pending order creation, auto-comb
     })
   );
 
-  // Unauthenticated website visitor CANNOT read back, list, update, delete, or spoof completed status
-  await assertFails(unauthDb.collection("customer_book_orders").doc(webOrderId).get());
-  await assertFails(unauthDb.collection("customer_book_orders").get());
+  // Static website (NO login) CAN get its order by ID and list via mobileNumber equality query
+  await assertSucceeds(unauthDb.collection("customer_book_orders").doc(webOrderId).get());
+  await assertSucceeds(
+    unauthDb.collection("customer_book_orders").where("mobileNumber", "==", validWebOrder.mobileNumber).get()
+  );
+
+  // Unauthenticated website visitor STILL CANNOT update, delete, or spoof completed/shipped status
   await assertFails(
     unauthDb.collection("customer_book_orders").doc(webOrderId).update({
       status: "completed",
@@ -2025,7 +2028,7 @@ test("/customer_book_orders enforces signed-in pending order creation, auto-comb
   await assertSucceeds(adminDb.collection("customer_book_orders").doc(webOrderId).delete());
 });
 
-test("customer_book_orders: 4-state status (pending/completed/cancelled/query) & customStatus validation", async () => {
+test("customer_book_orders: 5-state status (pending/shipped/completed/cancelled/query), courier tracking & customStatus validation", async () => {
   const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
     email: "omsai3248@gmail.com",
     email_verified: true,
@@ -2070,12 +2073,20 @@ test("customer_book_orders: 4-state status (pending/completed/cancelled/query) &
     })
   );
 
+  // Creating with spoofed tracking info must fail
+  await assertFails(
+    unauthDb.collection("customer_book_orders").doc("webord_1760000001235_bad2").set({
+      ...baseOrder,
+      trackingId: "FAKE123",
+    })
+  );
+
   // Valid creation succeeds
   await assertSucceeds(
     unauthDb.collection("customer_book_orders").doc(webOrderId).set(baseOrder)
   );
 
-  // Admin CAN update with status + customStatus + updatedAt (all 4 preset states, Gujarati & English)
+  // Admin CAN update with status + customStatus + updatedAt (including shipped)
   for (const [st, msg] of [
     ["query", "સરનામું કન્ફર્મ કરો — કૉલ કરશો"],
     ["cancelled", "Customer requested cancellation"],
@@ -2091,10 +2102,32 @@ test("customer_book_orders: 4-state status (pending/completed/cancelled/query) &
     );
   }
 
-  // Invalid status value must fail
+  // Admin CAN mark shipped with courierName, trackingId, trackingUrl, shippedAt
+  await assertSucceeds(
+    adminDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "shipped",
+      customStatus: "India Post થી મોકલાયું",
+      courierName: "India Post",
+      trackingId: "EG123456789IN",
+      trackingUrl: "https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx",
+      shippedAt: new Date(Date.now() - 1000),
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Invalid trackingUrl scheme (javascript:) must fail
   await assertFails(
     adminDb.collection("customer_book_orders").doc(webOrderId).update({
       status: "shipped",
+      trackingUrl: "javascript:alert(1)",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Invalid status value must fail
+  await assertFails(
+    adminDb.collection("customer_book_orders").doc(webOrderId).update({
+      status: "delivered_fake",
       customStatus: "",
       updatedAt: now,
     })

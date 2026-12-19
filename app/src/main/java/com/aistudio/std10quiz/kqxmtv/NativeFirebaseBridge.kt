@@ -3051,10 +3051,23 @@ class NativeFirebaseBridge(
                 val orderId = obj.optString("orderId").trim()
                 val rawStatus = obj.optString("status").trim().lowercase()
                 val nextStatus = when (rawStatus) {
-                    "pending", "completed", "cancelled", "query" -> rawStatus
+                    "pending", "shipped", "completed", "cancelled", "query" -> rawStatus
                     else -> "pending"
                 }
                 val customStatus = obj.optString("customStatus").trim().take(120)
+                val courierName = obj.optString("courierName").trim().take(80)
+                val trackingId = obj.optString("trackingId").trim().take(80)
+                val rawTrackingUrl = obj.optString("trackingUrl").trim().take(500)
+                val trackingUrl = if (rawTrackingUrl.isEmpty()) {
+                    ""
+                } else if (rawTrackingUrl.startsWith("https://", ignoreCase = true) ||
+                    rawTrackingUrl.startsWith("http://", ignoreCase = true)
+                ) {
+                    rawTrackingUrl
+                } else {
+                    resolveCallError(callId, "ટ્રેકિંગ લિંક http:// અથવા https:// થી શરૂ થવી જોઈએ.")
+                    return@launch
+                }
                 if (orderId.isEmpty()) {
                     resolveCallError(callId, "Invalid order ID.")
                     return@launch
@@ -3062,8 +3075,17 @@ class NativeFirebaseBridge(
                 val updates = hashMapOf<String, Any>(
                     "status" to nextStatus,
                     "customStatus" to customStatus,
+                    "courierName" to courierName,
+                    "trackingId" to trackingId,
+                    "trackingUrl" to trackingUrl,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
+                if (nextStatus == "shipped") {
+                    updates["shippedAt"] = FieldValue.serverTimestamp()
+                }
+                if (nextStatus == "completed") {
+                    updates["completedAt"] = FieldValue.serverTimestamp()
+                }
                 localDb.collection("customer_book_orders").document(orderId)
                     .update(updates)
                     .awaitResult()
@@ -6348,11 +6370,15 @@ class NativeFirebaseBridge(
         put(
             "status",
             when (rawStatus) {
-                "pending", "completed", "cancelled", "query" -> rawStatus
+                "pending", "shipped", "completed", "cancelled", "query" -> rawStatus
                 else -> "pending"
             }
         )
         put("customStatus", doc.getString("customStatus").orEmpty().trim().take(120))
+        put("courierName", doc.getString("courierName").orEmpty().trim().take(80))
+        put("trackingId", doc.getString("trackingId").orEmpty().trim().take(80))
+        put("trackingUrl", doc.getString("trackingUrl").orEmpty().trim().take(500))
+        put("shippedAt", serializeTimestamp(doc.getTimestamp("shippedAt")))
         put("source", doc.getString("source") ?: if (doc.id.startsWith("webord_")) "website" else "app")
         put("adminNote", doc.getString("adminNote").orEmpty())
         put("completedAt", serializeTimestamp(doc.getTimestamp("completedAt")))

@@ -14,6 +14,7 @@ import {
   Crown,
   Download,
   Edit3,
+  ExternalLink,
   FileText,
   Flame,
   History,
@@ -34,12 +35,18 @@ import {
   Smartphone,
   Sun,
   Trophy,
+  Truck,
   X,
   XCircle,
 } from 'lucide-react';
 import { useAdaptiveDisplay } from '../context/AdaptiveDisplayContext';
 import { useTranslation } from '../i18n/translations';
 import { fetchMyCustomerBookOrders } from '../services/quizRepository';
+import {
+  copyTextToClipboard,
+  launchExternalUrl,
+  sanitizeTrackingUrl,
+} from '../utils/imageUtils';
 import {
   ALL_PAPER_UNLOCK_KEYS,
   ALL_SUBJECT_IDS,
@@ -137,6 +144,13 @@ function getOrderStatusMeta(
   isEn: boolean
 ): { label: string; badgeCls: string; icon: React.ReactNode } {
   switch (status) {
+    case 'shipped':
+      return {
+        label: isEn ? 'Shipped' : 'શિપ્ડ (Shipped)',
+        badgeCls:
+          'bg-sky-100 dark:bg-sky-950/70 text-sky-900 dark:text-sky-200 border-sky-300 dark:border-sky-700',
+        icon: <Truck className="h-3.5 w-3.5 shrink-0" />,
+      };
     case 'completed':
       return {
         label: isEn ? 'Completed' : 'પૂર્ણ (Completed)',
@@ -259,6 +273,7 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
   const [ordersLoadedOnce, setOrdersLoadedOnce] = useState(false);
   const [ordersError, setOrdersError] = useState('');
+  const [copiedTrackingOrderId, setCopiedTrackingOrderId] = useState<string | null>(null);
 
   const displayName = (student?.fullName || userProfile?.name || 'Student').trim();
   const initials =
@@ -921,6 +936,74 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
                           <span>{statusMeta.label}</span>
                         </span>
                       </div>
+
+                      {/* Courier Tracking Panel (Shipped orders or whenever tracking info is present) */}
+                      {(order.status === 'shipped' ||
+                        order.trackingId ||
+                        order.trackingUrl) && (
+                        <div
+                          data-testid={`profile_order_tracking_${order.id}`}
+                          className="rounded-xl bg-sky-50 dark:bg-sky-950/45 border border-sky-200 dark:border-sky-800 px-3 py-2.5 flex items-center justify-between gap-2.5"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="text-[11px] font-extrabold text-sky-900 dark:text-sky-200 flex items-center gap-1.5">
+                              <Truck className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {order.courierName ||
+                                  (isEn ? 'Courier Shipped' : 'કુરિયર દ્વારા રવાના')}
+                              </span>
+                            </p>
+                            {order.trackingId && (
+                              <p
+                                data-testid={`profile_order_tracking_id_${order.id}`}
+                                className="text-xs font-mono font-extrabold text-[#0F172A] dark:text-[#F8FAFC] break-all"
+                              >
+                                {order.trackingId}
+                              </p>
+                            )}
+                            {copiedTrackingOrderId === order.id && (
+                              <p className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                                {isEn
+                                  ? 'Tracking ID copied!'
+                                  : 'Tracking ID કૉપી થઈ ગયો!'}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            data-testid={`profile_order_track_btn_${order.id}`}
+                            onClick={async () => {
+                              const tId = (order.trackingId ?? '').trim();
+                              const safeUrl = sanitizeTrackingUrl(order.trackingUrl ?? '');
+                              if (tId) {
+                                await copyTextToClipboard(tId, 'Tracking ID');
+                                setCopiedTrackingOrderId(order.id);
+                                window.setTimeout(() => {
+                                  setCopiedTrackingOrderId((curr) =>
+                                    curr === order.id ? null : curr
+                                  );
+                                }, 2500);
+                              }
+                              if (safeUrl) {
+                                launchExternalUrl(safeUrl);
+                              }
+                            }}
+                            className="min-h-[44px] px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs transition-all"
+                          >
+                            {copiedTrackingOrderId === order.id ? (
+                              <>
+                                <Check className="h-4 w-4 shrink-0" />
+                                <span>{isEn ? 'Copied' : 'કૉપી'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <ExternalLink className="h-4 w-4 shrink-0" />
+                                <span>{isEn ? 'Track' : 'Track કરો'}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
 
                       {/* Admin Custom Status Message (shown prominently when non-empty) */}
                       {order.customStatus && (

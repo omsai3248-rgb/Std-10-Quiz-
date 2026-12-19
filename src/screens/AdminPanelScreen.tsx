@@ -245,7 +245,8 @@ interface AdminPanelScreenProps {
   onToggleCustomerOrderStatus?: (
     orderId: string,
     nextStatus: CustomerBookOrderStatus,
-    customStatus: string
+    customStatus: string,
+    tracking?: { courierName?: string; trackingId?: string; trackingUrl?: string }
   ) => Promise<void>;
   onDeleteCustomerBookOrder?: (order: CustomerBookOrder) => Promise<void>;
 }
@@ -952,9 +953,9 @@ export const AdminPanelScreen: React.FC<AdminPanelScreenProps> = ({
             focusedTarget={focusedTarget?.tab === 'customer_orders' ? focusedTarget : null}
             onClearFocusedTarget={onClearFocusedTarget}
             isBusy={isBusy}
-            onToggleOrderStatus={(id, next, customStatus) =>
+            onToggleOrderStatus={(id, next, customStatus, tracking) =>
               onToggleCustomerOrderStatus
-                ? onToggleCustomerOrderStatus(id, next, customStatus)
+                ? onToggleCustomerOrderStatus(id, next, customStatus, tracking)
                 : Promise.resolve()
             }
             onDeleteOrder={(order) =>

@@ -415,6 +415,18 @@ private class AndroidExportBridge(
     }
 
     @JavascriptInterface
+    fun copyToClipboard(label: String, text: String) {
+        activity.runOnUiThread {
+            try {
+                val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText(label.ifBlank { "text" }, text))
+            } catch (_: Exception) {
+                // ignore clipboard failure gracefully
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun openExternalUrl(url: String) {
         activity.runOnUiThread {
             try {

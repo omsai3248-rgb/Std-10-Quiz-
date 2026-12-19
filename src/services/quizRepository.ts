@@ -5335,6 +5335,7 @@ function mapCustomerBookOrderDoc(
     ),
     totalAmount: Math.max(0, Math.round(Number(data.totalAmount ?? 0) || 0)),
     status:
+      data.status === 'shipped' ||
       data.status === 'completed' ||
       data.status === 'cancelled' ||
       data.status === 'query' ||
@@ -5342,6 +5343,10 @@ function mapCustomerBookOrderDoc(
         ? data.status
         : 'pending',
     customStatus: typeof data.customStatus === 'string' ? data.customStatus.trim().slice(0, 120) : '',
+    courierName: typeof data.courierName === 'string' ? data.courierName.trim().slice(0, 80) : '',
+    trackingId: typeof data.trackingId === 'string' ? data.trackingId.trim().slice(0, 80) : '',
+    trackingUrl: typeof data.trackingUrl === 'string' ? data.trackingUrl.trim().slice(0, 500) : '',
+    shippedAt: (data.shippedAt as Timestamp | null) ?? null,
     source: data.source === 'website' || id.startsWith('webord_') ? 'website' : 'app',
     adminNote: typeof data.adminNote === 'string' ? data.adminNote.trim() : '',
     completedAt: (data.completedAt as Timestamp | null) ?? null,
@@ -5495,11 +5500,13 @@ export async function submitCustomerBookOrder(
 export async function markCustomerBookOrderStatusAdmin(
   orderId: string,
   nextStatus: import('../types/models').CustomerBookOrderStatus,
-  customStatus = ''
+  customStatus = '',
+  tracking?: import('../types/models').CustomerBookOrderTrackingInput
 ): Promise<void> {
   const cleanId = orderId.trim();
   if (!cleanId) return;
   const status: import('../types/models').CustomerBookOrderStatus =
+    nextStatus === 'shipped' ||
     nextStatus === 'completed' ||
     nextStatus === 'cancelled' ||
     nextStatus === 'query' ||
@@ -5507,20 +5514,47 @@ export async function markCustomerBookOrderStatusAdmin(
       ? nextStatus
       : 'pending';
   const cleanCustomStatus = customStatus.trim().slice(0, 120);
+  const cleanCourierName = (tracking?.courierName ?? '').trim().slice(0, 80);
+  const cleanTrackingId = (tracking?.trackingId ?? '').trim().slice(0, 80);
+  const rawTrackingUrl = (tracking?.trackingUrl ?? '').trim().slice(0, 500);
+  if (rawTrackingUrl && !/^https?:\/\/.+/i.test(rawTrackingUrl)) {
+    throw new Error('ટ્રેકિંગ લિંક http:// અથવા https:// થી શરૂ થવી જોઈએ.');
+  }
+
+  const normalizedTracking = {
+    courierName: cleanCourierName,
+    trackingId: cleanTrackingId,
+    trackingUrl: rawTrackingUrl,
+  };
 
   if (hasNativeFirebaseBridge()) {
-    await markNativeCustomerBookOrderStatus(cleanId, status, cleanCustomStatus);
+    await markNativeCustomerBookOrderStatus(
+      cleanId,
+      status,
+      cleanCustomStatus,
+      normalizedTracking
+    );
     return;
   }
 
   requireUserId();
   const orderRef = doc(db, COLLECTION_CUSTOMER_BOOK_ORDERS, cleanId);
   try {
-    await updateDoc(orderRef, {
+    const payload: Record<string, string | ReturnType<typeof serverTimestamp>> = {
       status,
       customStatus: cleanCustomStatus,
+      courierName: cleanCourierName,
+      trackingId: cleanTrackingId,
+      trackingUrl: rawTrackingUrl,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (status === 'shipped') {
+      payload.shippedAt = serverTimestamp();
+    }
+    if (status === 'completed') {
+      payload.completedAt = serverTimestamp();
+    }
+    await updateDoc(orderRef, payload);
     markServerSyncSuccess();
   } catch (error) {
     markServerSyncError(error);
