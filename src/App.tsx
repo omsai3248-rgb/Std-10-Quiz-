@@ -21,6 +21,7 @@ import { UseCodeScreen, type HomeFolderId } from './screens/UseCodeScreen';
 import type { AdminLiveAlert, AdminTabId } from './screens/AdminPanelScreen';
 import type { ThemeMode } from './screens/UserProfileScreen';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
+import { runRegisteredBackHandlers } from './utils/androidBack';
 import {
   addSubscriptionYear,
   getAcademicYearBounds,
@@ -4026,6 +4027,82 @@ const AppContent: React.FC = () => {
     }
     setIsUpdateModalOpen(false);
   };
+
+  const backHandlerRef = useRef<() => boolean>(() => false);
+  backHandlerRef.current = () => {
+    // 1) Let any active child-screen modal / picker / sub-view consume back first
+    if (runRegisteredBackHandlers()) {
+      return true;
+    }
+
+    // 2) Close App-level modals/overlays
+    if (showDisplaySettings) {
+      setShowDisplaySettings(false);
+      return true;
+    }
+    if (showStreakModal) {
+      setShowStreakModal(false);
+      return true;
+    }
+    if (approvedConfirmation) {
+      setApprovedConfirmation(null);
+      return true;
+    }
+    if (isUpdateModalOpen && availableUpdate && !availableUpdate.isMandatory) {
+      dismissUpdateModalSafely();
+      return true;
+    }
+    if (availableUpdate?.isMandatory) {
+      // Do not dismiss mandatory update overlay via back
+      return true;
+    }
+
+    // 3) Step back through routes cleanly
+    if (route.name === 'quiz') {
+      flushPendingStreakToCloud();
+      setActiveMockChapter(null);
+      setRoute({ name: 'subject', subjectId: route.subjectId });
+      return true;
+    }
+    if (route.name === 'subject') {
+      setRoute({ name: 'public', tab: 'quiz' });
+      return true;
+    }
+    if (route.name === 'paper_generator') {
+      setRoute(
+        route.returnTo === 'admin' && isAdmin
+          ? { name: 'public', tab: 'admin' }
+          : { name: 'public', tab: 'quiz' }
+      );
+      return true;
+    }
+    if (route.name === 'quick_book_demo') {
+      setRoute({ name: 'public', tab: 'quiz' });
+      return true;
+    }
+    if (route.name === 'profile') {
+      setRoute({ name: 'public', tab: 'quiz' });
+      return true;
+    }
+    if (route.name === 'public' && route.tab === 'admin') {
+      setRoute({ name: 'public', tab: 'quiz' });
+      return true;
+    }
+    if (route.name === 'public' && route.tab === 'quiz' && homeFolder !== 'root') {
+      setHomeFolder('root');
+      return true;
+    }
+
+    // Root screen with no open modal/sub-folder: let Android show double-back exit toast
+    return false;
+  };
+
+  useEffect(() => {
+    window.__handleAndroidBackPress = () => backHandlerRef.current();
+    return () => {
+      delete window.__handleAndroidBackPress;
+    };
+  }, []);
 
   return (
     <>

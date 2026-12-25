@@ -2032,7 +2032,7 @@ class A4CanvasPager {
     if (answerFigureBox) {
       const figFirstLineH = Math.max(aLineH, firstBlock?.lines[0]?.heightPt ?? aLineH);
       const figRequiredH = orSepH + answerFigureBox.hPt + 10 + figFirstLineH;
-      if (this.y + figRequiredH > MAX_CONTENT_Y && this.y > MARGIN_TOP + 6) {
+      if (this.y + figRequiredH > MAX_CONTENT_Y && this.y > this.colTopY + 4) {
         this.nextColumnOrPage();
       }
     } else if (renderTableFirst && measuredAnswerTbl) {

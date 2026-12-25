@@ -27,6 +27,7 @@ import {
   type StudentProfile,
 } from '../types/models';
 import { buildInteractiveChapterQuestions } from '../utils/interactiveQuestionParser';
+import { useAndroidBackHandler } from '../utils/androidBack';
 import type { EffectiveStreakSnapshot } from '../utils/streakUtils';
 import { getQuizSubscriptionStatus } from '../utils/subscriptionUtils';
 
@@ -112,6 +113,22 @@ export const SubjectChaptersScreen: React.FC<SubjectChaptersScreenProps> = ({
     setSelectedFolderGroupId(null);
     setPendingPracticeChapter(null);
   }, [subject.id]);
+
+  useAndroidBackHandler(true, () => {
+    if (modalMode) {
+      setModalMode(null);
+      return true;
+    }
+    if (pendingPracticeChapter) {
+      setPendingPracticeChapter(null);
+      return true;
+    }
+    if (selectedFolderGroupId) {
+      setSelectedFolderGroupId(null);
+      return true;
+    }
+    return false;
+  });
 
   useEffect(() => {
     if (initialModalMode && !hasQuizAccess) {

@@ -848,8 +848,36 @@ private fun PortalWebContainer(
         firebaseBridgeRef?.onApkFilePickedResult(uri)
     }
 
-    BackHandler(enabled = canGoBack) {
-        webViewRef?.goBack()
+    var lastRootBackPressAt by remember { mutableStateOf(0L) }
+
+    BackHandler(enabled = true) {
+        val wv = webViewRef
+        if (wv == null || !isWebAppMounted) {
+            activity.finish()
+            return@BackHandler
+        }
+        wv.evaluateJavascript(
+            "(function(){try{return typeof window.__handleAndroidBackPress==='function'?Boolean(window.__handleAndroidBackPress()):false;}catch(e){return false;}})()"
+        ) { rawResult ->
+            if (rawResult?.trim() == "true") {
+                return@evaluateJavascript
+            }
+            if (wv.canGoBack()) {
+                wv.goBack()
+                return@evaluateJavascript
+            }
+            val now = System.currentTimeMillis()
+            if (now - lastRootBackPressAt < 2000L) {
+                activity.finish()
+            } else {
+                lastRootBackPressAt = now
+                Toast.makeText(
+                    activity,
+                    "બહાર નીકળવા ફરીથી Back દબાવો",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     DisposableEffect(Unit) {

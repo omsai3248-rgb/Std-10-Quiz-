@@ -61,6 +61,7 @@ import {
   shareGeneratedPaperPdfOnWhatsApp,
   type PaperBuildInput,
 } from '../utils/paperPdfExporter';
+import { useAndroidBackHandler } from '../utils/androidBack';
 import {
   PRICE_PAPER_SINGLE,
   PRICE_PAPER_STD10_ALL,
@@ -390,6 +391,41 @@ export const PaperGeneratorScreen: React.FC<PaperGeneratorScreenProps> = ({
   const blueprint: PaperBlueprint | null = selectedSubject
     ? PAPER_BLUEPRINTS[selectedSubject]
     : null;
+
+  useAndroidBackHandler(true, () => {
+    if (pickerSlot) {
+      setPickerSlot(null);
+      return true;
+    }
+    if (unlockModalTarget) {
+      setUnlockModalTarget(null);
+      return true;
+    }
+    if (selectedSubject) {
+      setSelectedSubject(null);
+      setActivePaperId(null);
+      setBank(null);
+      setHasUnsavedMetaChanges(false);
+      return true;
+    }
+    if (homeTab !== 'create') {
+      setHomeTab('create');
+      return true;
+    }
+    if (tstSubfolderOpen) {
+      setTstSubfolderOpen(false);
+      return true;
+    }
+    if (std9FolderOpen) {
+      setStd9FolderOpen(false);
+      return true;
+    }
+    if (std10FolderOpen) {
+      setStd10FolderOpen(false);
+      return true;
+    }
+    return false;
+  });
 
   const openUnlockModal = useCallback((subjectId: PaperSubjectId | 'std10_all' | 'any') => {
     setUnlockCodeInput('');

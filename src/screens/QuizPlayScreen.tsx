@@ -33,6 +33,7 @@ import {
 } from '../components/TapToFillQuizCard';
 import { quizAudioPlayer } from '../services/audioPlayer';
 import { buildInteractiveChapterQuestions } from '../utils/interactiveQuestionParser';
+import { useAndroidBackHandler } from '../utils/androidBack';
 import { computeQuizResponsiveMetrics } from '../utils/quizResponsive';
 import {
   PRICE_TST_QUIZ_BUNDLE,
@@ -179,6 +180,11 @@ export const QuizPlayScreen: React.FC<QuizPlayScreenProps> = ({
   const reportedAnsweredCountRef = useRef(0);
   const onQuestionsPracticedRef = useRef(onQuestionsPracticed);
   onQuestionsPracticedRef.current = onQuestionsPracticed;
+
+  useAndroidBackHandler(showNavigatorDialog, () => {
+    setShowNavigatorDialog(false);
+    return true;
+  });
 
   // Lock body scroll while in full-screen quiz viewport so there is never double-scrolling on Android
   useEffect(() => {

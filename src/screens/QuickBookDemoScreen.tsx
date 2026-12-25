@@ -31,6 +31,7 @@ import {
 import { launchExternalUrl } from '../utils/imageUtils';
 import { QuickBookMockup } from '../components/QuickBookMockup';
 import { QuickBookPdfModal } from '../components/QuickBookPdfModal';
+import { useAndroidBackHandler } from '../utils/androidBack';
 
 interface QuickBookDemoScreenProps {
   studentName: string;
@@ -94,6 +95,22 @@ export const QuickBookDemoScreen: React.FC<QuickBookDemoScreenProps> = ({
     totalAmount: number;
     totalBookUnits: number;
   } | null>(null);
+
+  useAndroidBackHandler(true, () => {
+    if (previewBook) {
+      setPreviewBook(null);
+      return true;
+    }
+    if (activeView === 'order' && checkoutStep === 'details') {
+      setCheckoutStep('quantities');
+      return true;
+    }
+    if (activeView === 'order' && initialView === 'demos') {
+      setActiveView('demos');
+      return true;
+    }
+    return false;
+  });
 
   const calc = useMemo(() => calculateCustomerBookOrder(quantities), [quantities]);
 
