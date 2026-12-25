@@ -577,6 +577,14 @@ const AppContent: React.FC = () => {
   const adminSelectedTabRef = useRef(adminSelectedTab);
   const routeRef = useRef(route);
   const isDocumentVisibleRef = useRef(isDocumentVisible);
+  const backHandlerRef = useRef<() => boolean>(() => false);
+
+  useEffect(() => {
+    window.__handleAndroidBackPress = () => backHandlerRef.current();
+    return () => {
+      delete window.__handleAndroidBackPress;
+    };
+  }, []);
 
   useEffect(() => {
     isSoundEnabledRef.current = isSoundEnabled;
@@ -4028,7 +4036,6 @@ const AppContent: React.FC = () => {
     setIsUpdateModalOpen(false);
   };
 
-  const backHandlerRef = useRef<() => boolean>(() => false);
   backHandlerRef.current = () => {
     // 1) Let any active child-screen modal / picker / sub-view consume back first
     if (runRegisteredBackHandlers()) {
@@ -4096,13 +4103,6 @@ const AppContent: React.FC = () => {
     // Root screen with no open modal/sub-folder: let Android show double-back exit toast
     return false;
   };
-
-  useEffect(() => {
-    window.__handleAndroidBackPress = () => backHandlerRef.current();
-    return () => {
-      delete window.__handleAndroidBackPress;
-    };
-  }, []);
 
   return (
     <>
