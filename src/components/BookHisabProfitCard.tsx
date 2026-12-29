@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator, ChevronDown, ChevronUp, RotateCcw, TrendingUp } from 'lucide-react';
+import { Calculator, ChevronDown, ChevronUp, List, RotateCcw, TrendingUp } from 'lucide-react';
 import type { BookOrder, BookStockInventory } from '../types/models';
+import { formatBookOrderDate, getBookSubjectLabel } from '../utils/bookOrderExport';
 
 type SubjectKey = 'maths' | 'science' | 'social_science';
 type SalesBasis = 'all' | 'done';
@@ -21,6 +22,8 @@ interface SubjectMeta {
   accentBorder: string;
   badgeBg: string;
 }
+
+const SUBJECT_KEYS: SubjectKey[] = ['maths', 'science', 'social_science'];
 
 const SUBJECTS: SubjectMeta[] = [
   {
@@ -44,7 +47,7 @@ const SUBJECTS: SubjectMeta[] = [
   {
     key: 'social_science',
     label: 'સામાજિક વિજ્ઞાન',
-    shortLabel: 'સામાજિક વિજ્ઞાન',
+    shortLabel: 'સા.વિ.',
     accentText: 'text-[#B45309] dark:text-[#FCD34D]',
     accentBg: 'bg-[#FFFBEB] dark:bg-[#78350F]/25',
     accentBorder: 'border-[#FDE68A] dark:border-[#B45309]/40',
@@ -69,7 +72,6 @@ function parseNonNegativeNumber(raw: string, max: number): number {
 }
 
 function sanitizeDecimalInput(raw: string): string {
-  // Keep digits and at most one decimal point, max 2 decimal places
   const filtered = raw.replace(/[^0-9.]/g, '');
   const dotIdx = filtered.indexOf('.');
   if (dotIdx === -1) return filtered;
@@ -108,15 +110,17 @@ function savePricingDrafts(scopeKey: string, drafts: PricingDraftMap): void {
 
 function formatInr(amount: number): string {
   if (!Number.isFinite(amount)) return '₹0';
-  const rounded = Math.round(amount * 100) / 100;
-  const hasDecimals = Math.abs(rounded - Math.round(rounded)) > 0.001;
+  const isNegative = amount < -0.004;
+  const abs = Math.abs(Math.round(amount * 100) / 100);
+  const hasDecimals = Math.abs(abs - Math.round(abs)) > 0.001;
+  const prefix = isNegative ? '-₹' : '₹';
   try {
-    return `₹${rounded.toLocaleString('en-IN', {
+    return `${prefix}${abs.toLocaleString('en-IN', {
       minimumFractionDigits: hasDecimals ? 2 : 0,
       maximumFractionDigits: hasDecimals ? 2 : 0,
     })}`;
   } catch {
-    return `₹${hasDecimals ? rounded.toFixed(2) : Math.round(rounded)}`;
+    return `${prefix}${hasDecimals ? abs.toFixed(2) : Math.round(abs)}`;
   }
 }
 
@@ -131,6 +135,15 @@ function formatQty(qty: number): string {
 function formatPercent(pct: number): string {
   const rounded = Math.round(pct * 100) / 100;
   return `${rounded}%`;
+}
+
+interface OrderProfitBreakdown {
+  order: BookOrder;
+  qty: number;
+  soldAmount: number;
+  costAmount: number;
+  netMargin: number;
+  subjectProfits: Record<SubjectKey, number>;
 }
 
 interface BookHisabProfitCardProps {
@@ -148,6 +161,7 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const [salesBasis, setSalesBasis] = useState<SalesBasis>('all');
+  const [showOrderBreakdown, setShowOrderBreakdown] = useState(false);
   const [drafts, setDrafts] = useState<PricingDraftMap>(() => loadPricingDrafts(scopeKey));
 
   // Reload saved pricing whenever admin scope switches
@@ -190,144 +204,226 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
     savePricingDrafts(scopeKey, reset);
   };
 
-  const hasAnyInput =
+  const hasAnyCost =
     drafts.maths.costPrice !== '' ||
-    drafts.maths.profitPercent !== '' ||
     drafts.science.costPrice !== '' ||
+    drafts.social_science.costPrice !== '';
+
+  const hasAnyPercent =
+    drafts.maths.profitPercent !== '' ||
     drafts.science.profitPercent !== '' ||
-    drafts.social_science.costPrice !== '' ||
     drafts.social_science.profitPercent !== '';
 
-  // Compute stock cost price + per-book profit estimates
+  const hasAnyInput = hasAnyCost || hasAnyPercent;
+
+  const costBySubject = useMemo<Record<SubjectKey, number>>(
+    () => ({
+      maths: parseNonNegativeNumber(drafts.maths.costPrice, 100000),
+      science: parseNonNegativeNumber(drafts.science.costPrice, 100000),
+      social_science: parseNonNegativeNumber(drafts.social_science.costPrice, 100000),
+    }),
+    [drafts]
+  );
+
+  const pctBySubject = useMemo<Record<SubjectKey, number>>(
+    () => ({
+      maths: parseNonNegativeNumber(drafts.maths.profitPercent, 100),
+      science: parseNonNegativeNumber(drafts.science.profitPercent, 100),
+      social_science: parseNonNegativeNumber(drafts.social_science.profitPercent, 100),
+    }),
+    [drafts]
+  );
+
+  const comboUnitCost =
+    costBySubject.maths + costBySubject.science + costBySubject.social_science;
+  const totalPctSum =
+    Math.round((pctBySubject.maths + pctBySubject.science + pctBySubject.social_science) * 100) /
+    100;
+
+  // Compute actual profit from the REAL sold orders list:
+  // For each order:
+  //   netMargin = soldAmount - actualCostPriceOfSoldBooks
+  //   - For 'combo' orders: cost = qty * (costMaths + costScience + costSocial)
+  //     and each subject's profit += netMargin * (subjectPct / 100)
+  //   - For single-subject orders: cost = qty * cost[subject]
+  //     and that subject's profit += FULL netMargin (100% of sold - cost)
+  const salesProfit = useMemo(() => {
+    const basisOrders =
+      salesBasis === 'done' ? orders.filter((o) => o.paymentStatus === 'done') : orders;
+
+    const directQty: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+    const directSold: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+    const directCost: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+    const directNet: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+    const directProfit: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+
+    const comboProfit: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+    const doneProfit: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+    const pendingProfit: Record<SubjectKey, number> = { maths: 0, science: 0, social_science: 0 };
+
+    let totalSoldRevenue = 0;
+    let totalSoldCost = 0;
+    let totalNetMargin = 0;
+    let totalDoneNetMargin = 0;
+    let totalPendingNetMargin = 0;
+
+    let comboOrderCount = 0;
+    let comboQty = 0;
+    let comboSold = 0;
+    let comboCost = 0;
+    let comboNet = 0;
+
+    const orderBreakdowns: OrderProfitBreakdown[] = [];
+
+    for (const order of basisOrders) {
+      const qty = Math.max(0, Math.round(Number(order.quantity) || 0));
+      const unitPrice = Math.max(0, Math.round(Number(order.unitPrice) || 0));
+      const soldAmount = Number.isFinite(order.totalAmount)
+        ? Math.max(0, order.totalAmount)
+        : unitPrice * qty;
+      const isDone = order.paymentStatus === 'done';
+
+      const subjectProfits: Record<SubjectKey, number> = {
+        maths: 0,
+        science: 0,
+        social_science: 0,
+      };
+      let costAmount = 0;
+
+      if (order.subject === 'combo') {
+        costAmount = qty * comboUnitCost;
+        const netMargin = soldAmount - costAmount;
+
+        comboOrderCount += 1;
+        comboQty += qty;
+        comboSold += soldAmount;
+        comboCost += costAmount;
+        comboNet += netMargin;
+
+        for (const k of SUBJECT_KEYS) {
+          const share = netMargin * (pctBySubject[k] / 100);
+          subjectProfits[k] = share;
+          comboProfit[k] += share;
+          if (isDone) doneProfit[k] += share;
+          else pendingProfit[k] += share;
+        }
+
+        totalSoldRevenue += soldAmount;
+        totalSoldCost += costAmount;
+        totalNetMargin += netMargin;
+        if (isDone) totalDoneNetMargin += netMargin;
+        else totalPendingNetMargin += netMargin;
+
+        orderBreakdowns.push({ order, qty, soldAmount, costAmount, netMargin, subjectProfits });
+      } else {
+        const key = order.subject;
+        costAmount = qty * costBySubject[key];
+        const netMargin = soldAmount - costAmount;
+        // Single-subject sale: 100% of (soldAmount - costAmount) goes to that subject's profit
+        const share = netMargin;
+
+        directQty[key] += qty;
+        directSold[key] += soldAmount;
+        directCost[key] += costAmount;
+        directNet[key] += netMargin;
+        directProfit[key] += share;
+        subjectProfits[key] = share;
+
+        if (isDone) doneProfit[key] += share;
+        else pendingProfit[key] += share;
+
+        totalSoldRevenue += soldAmount;
+        totalSoldCost += costAmount;
+        totalNetMargin += netMargin;
+        if (isDone) totalDoneNetMargin += netMargin;
+        else totalPendingNetMargin += netMargin;
+
+        orderBreakdowns.push({ order, qty, soldAmount, costAmount, netMargin, subjectProfits });
+      }
+    }
+
+    const subjectRows = SUBJECTS.map((meta) => {
+      const k = meta.key;
+      const totalProfit = directProfit[k] + comboProfit[k];
+      return {
+        meta,
+        pct: pctBySubject[k],
+        unitCost: costBySubject[k],
+        directQty: directQty[k],
+        comboQty,
+        totalSoldQty: directQty[k] + comboQty,
+        directSold: directSold[k],
+        directCost: directCost[k],
+        directNet: directNet[k],
+        directProfit: directProfit[k],
+        comboProfit: comboProfit[k],
+        totalProfit,
+        doneProfit: doneProfit[k],
+        pendingProfit: pendingProfit[k],
+      };
+    });
+
+    const totalAllocatedProfit = subjectRows.reduce((sum, r) => sum + r.totalProfit, 0);
+    const totalDoneProfit = subjectRows.reduce((sum, r) => sum + r.doneProfit, 0);
+    const totalPendingProfit = subjectRows.reduce((sum, r) => sum + r.pendingProfit, 0);
+    const unallocatedNetMargin = totalNetMargin - totalAllocatedProfit;
+
+    return {
+      basisOrderCount: basisOrders.length,
+      totalSoldRevenue,
+      totalSoldCost,
+      totalNetMargin,
+      totalDoneNetMargin,
+      totalPendingNetMargin,
+      comboOrderCount,
+      comboQty,
+      comboSold,
+      comboCost,
+      comboNet,
+      subjectRows,
+      totalAllocatedProfit,
+      totalDoneProfit,
+      totalPendingProfit,
+      unallocatedNetMargin,
+      orderBreakdowns,
+    };
+  }, [orders, salesBasis, costBySubject, pctBySubject, comboUnitCost]);
+
+  // Stock cost price summary (total stock books * per-book cost price)
   const costRows = useMemo(() => {
     return SUBJECTS.map((meta) => {
       const totalBooks = Math.max(0, Math.round(stock[meta.key] || 0));
-      const costPrice = parseNonNegativeNumber(drafts[meta.key].costPrice, 100000);
-      const profitPercent = parseNonNegativeNumber(drafts[meta.key].profitPercent, 100);
+      const costPrice = costBySubject[meta.key];
+      const profitPercent = pctBySubject[meta.key];
       const totalCostPrice = totalBooks * costPrice;
-      const profitPerBook = costPrice * (profitPercent / 100);
-      const estimatedStockProfit = totalBooks * profitPerBook;
+      const soldRow = salesProfit.subjectRows.find((r) => r.meta.key === meta.key);
       return {
         meta,
         totalBooks,
         costPrice,
         profitPercent,
         totalCostPrice,
-        profitPerBook,
-        estimatedStockProfit,
+        actualSoldProfit: soldRow?.totalProfit ?? 0,
       };
     });
-  }, [drafts, stock]);
+  }, [stock, costBySubject, pctBySubject, salesProfit.subjectRows]);
 
   const totalsCost = useMemo(() => {
     let totalBooks = 0;
     let totalCostPrice = 0;
-    let estimatedStockProfit = 0;
     for (const r of costRows) {
       totalBooks += r.totalBooks;
       totalCostPrice += r.totalCostPrice;
-      estimatedStockProfit += r.estimatedStockProfit;
     }
-    return { totalBooks, totalCostPrice, estimatedStockProfit };
+    return { totalBooks, totalCostPrice };
   }, [costRows]);
 
-  // Compute actual sold revenue & profit per subject from real orders
-  const salesProfit = useMemo(() => {
-    const basisOrders =
-      salesBasis === 'done' ? orders.filter((o) => o.paymentStatus === 'done') : orders;
-
-    const directQty: Record<SubjectKey, number> = {
-      maths: 0,
-      science: 0,
-      social_science: 0,
-    };
-    const directRev: Record<SubjectKey, number> = {
-      maths: 0,
-      science: 0,
-      social_science: 0,
-    };
-    const doneRev: Record<SubjectKey, number> = {
-      maths: 0,
-      science: 0,
-      social_science: 0,
-    };
-    const pendingRev: Record<SubjectKey, number> = {
-      maths: 0,
-      science: 0,
-      social_science: 0,
-    };
-
-    let comboQty = 0;
-    let comboOrderCount = 0;
-    let comboRev = 0;
-
-    for (const order of basisOrders) {
-      const qty = Math.max(0, Math.round(Number(order.quantity) || 0));
-      const unitPrice = Math.max(0, Math.round(Number(order.unitPrice) || 0));
-      const amount = Number.isFinite(order.totalAmount)
-        ? Math.max(0, order.totalAmount)
-        : unitPrice * qty;
-      const isDone = order.paymentStatus === 'done';
-
-      if (order.subject === 'combo') {
-        comboOrderCount += 1;
-        comboQty += qty;
-        comboRev += amount;
-        const share = amount / 3;
-        (['maths', 'science', 'social_science'] as SubjectKey[]).forEach((k) => {
-          if (isDone) doneRev[k] += share;
-          else pendingRev[k] += share;
-        });
-      } else {
-        const key = order.subject;
-        directQty[key] += qty;
-        directRev[key] += amount;
-        if (isDone) doneRev[key] += amount;
-        else pendingRev[key] += amount;
-      }
-    }
-
-    const comboSharePerSubject = comboRev / 3;
-
-    const subjectRows = SUBJECTS.map((meta) => {
-      const pct = parseNonNegativeNumber(drafts[meta.key].profitPercent, 100);
-      const totalSoldQty = directQty[meta.key] + comboQty;
-      const totalRevenue = directRev[meta.key] + comboSharePerSubject;
-      const profit = totalRevenue * (pct / 100);
-      const doneProfit = doneRev[meta.key] * (pct / 100);
-      const pendingProfit = pendingRev[meta.key] * (pct / 100);
-      return {
-        meta,
-        pct,
-        directQty: directQty[meta.key],
-        comboQty,
-        totalSoldQty,
-        directRev: directRev[meta.key],
-        comboShareRev: comboSharePerSubject,
-        totalRevenue,
-        profit,
-        doneProfit,
-        pendingProfit,
-      };
-    });
-
-    const totalRevenue = subjectRows.reduce((sum, r) => sum + r.totalRevenue, 0);
-    const totalProfit = subjectRows.reduce((sum, r) => sum + r.profit, 0);
-    const totalDoneProfit = subjectRows.reduce((sum, r) => sum + r.doneProfit, 0);
-    const totalPendingProfit = subjectRows.reduce((sum, r) => sum + r.pendingProfit, 0);
-
-    return {
-      basisOrderCount: basisOrders.length,
-      comboOrderCount,
-      comboQty,
-      comboRev,
-      subjectRows,
-      totalRevenue,
-      totalProfit,
-      totalDoneProfit,
-      totalPendingProfit,
-    };
-  }, [orders, salesBasis, drafts]);
+  const hasAnySingleOrder =
+    salesProfit.subjectRows.some((r) => r.directQty > 0);
+  const headerProfitPreview =
+    hasAnyPercent || hasAnySingleOrder
+      ? salesProfit.totalAllocatedProfit
+      : salesProfit.totalNetMargin;
 
   return (
     <div
@@ -351,9 +447,15 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
               પડતર કિંમત અને નફાનો હિસાબ
             </h3>
             <p className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] truncate tabular-nums">
-              {scopeLabel} · કુલ પડતર {formatInr(totalsCost.totalCostPrice)} · નફો{' '}
-              <span className="text-[#047857] dark:text-[#34D399]">
-                {formatInr(salesProfit.totalProfit)}
+              {scopeLabel} · સ્ટોક પડતર {formatInr(totalsCost.totalCostPrice)} · નફો{' '}
+              <span
+                className={
+                  headerProfitPreview < 0
+                    ? 'text-[#DC2626] dark:text-[#FCA5A5]'
+                    : 'text-[#047857] dark:text-[#34D399]'
+                }
+              >
+                {formatInr(headerProfitPreview)}
               </span>
             </p>
           </div>
@@ -387,9 +489,9 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
         <div className="space-y-4 pt-3 border-t border-[#F1F5F9] dark:border-[#334155]">
           {/* Section 1: Cost Price & Profit % Inputs for all 3 books */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <p className="text-xs font-extrabold text-[#334155] dark:text-[#CBD5E1]">
-                ૧. ત્રણેય બુકનો ભાવ (પડતર) અને નફાની ટકાવારી (%)
+                ૧. ત્રણેય બુકની પડતર કિંમત અને નફાના ટકા (%)
               </p>
               <span className="text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
                 ઓટો સેવ થાય છે
@@ -420,7 +522,7 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
                         htmlFor={`book-cost-${row.meta.key}`}
                         className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1"
                       >
-                        એક બુકનો ભાવ (₹)
+                        એક બુકનો પડતર ભાવ (₹)
                       </label>
                       <input
                         id={`book-cost-${row.meta.key}`}
@@ -441,7 +543,7 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
                         htmlFor={`book-pct-${row.meta.key}`}
                         className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1"
                       >
-                        નફાની ટકાવારી (%)
+                        કોમ્બો નફાના ટકા (%)
                       </label>
                       <input
                         id={`book-pct-${row.meta.key}`}
@@ -452,17 +554,17 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
                         onChange={(e) =>
                           handleFieldChange(row.meta.key, 'profitPercent', e.target.value)
                         }
-                        placeholder="દા.ત. 15"
+                        placeholder="દા.ત. 30"
                         className="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-3 text-sm font-extrabold text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] tabular-nums outline-none focus:border-[#047857]"
                       />
                     </div>
                   </div>
 
-                  {/* Per-subject calculated cost price & per-book profit */}
+                  {/* Per-subject stock cost price & actual sold profit preview */}
                   <div className="grid grid-cols-2 gap-2 pt-0.5 text-[11px] tabular-nums">
                     <div className="rounded-lg bg-white/85 dark:bg-[#0F172A]/75 border border-[#E2E8F0]/80 dark:border-[#334155]/80 px-2.5 py-2">
                       <p className="text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
-                        પડતર કિંમત (કુલ × ભાવ)
+                        કુલ સ્ટોક પડતર (કુલ × ભાવ)
                       </p>
                       <p
                         data-testid={`book_total_cost_${row.meta.key}`}
@@ -477,16 +579,20 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
 
                     <div className="rounded-lg bg-white/85 dark:bg-[#0F172A]/75 border border-[#E2E8F0]/80 dark:border-[#334155]/80 px-2.5 py-2">
                       <p className="text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
-                        ભાવ મુજબ નફો ({formatPercent(row.profitPercent)})
+                        આ વિષયનો કુલ નફો
                       </p>
                       <p
                         data-testid={`book_est_profit_${row.meta.key}`}
-                        className="text-sm font-extrabold text-[#047857] dark:text-[#34D399] mt-0.5"
+                        className={`text-sm font-extrabold mt-0.5 ${
+                          row.actualSoldProfit < 0
+                            ? 'text-[#DC2626] dark:text-[#FCA5A5]'
+                            : 'text-[#047857] dark:text-[#34D399]'
+                        }`}
                       >
-                        {formatInr(row.estimatedStockProfit)}
+                        {formatInr(row.actualSoldProfit)}
                       </p>
                       <p className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                        1 બુક: {formatInr(row.profitPerBook)}
+                        સિંગલ સંપૂર્ણ + કોમ્બો {formatPercent(row.profitPercent)}
                       </p>
                     </div>
                   </div>
@@ -494,14 +600,14 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
               ))}
             </div>
 
-            {/* Combined Cost Summary Row */}
+            {/* Combined Stock Cost Summary Row */}
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <div
                 data-testid="book_grand_cost_price"
                 className="rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] px-3 py-2.5 text-center tabular-nums"
               >
                 <p className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8]">
-                  કુલ પડતર કિંમત (3 વિષય)
+                  કુલ સ્ટોક પડતર (3 વિષય)
                 </p>
                 <p className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC] mt-0.5">
                   {formatInr(totalsCost.totalCostPrice)}
@@ -512,23 +618,24 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
               </div>
 
               <div
-                data-testid="book_grand_est_profit"
-                className="rounded-xl bg-[#ECFDF5] dark:bg-[#064E3B]/35 border border-[#A7F3D0] dark:border-[#047857]/50 px-3 py-2.5 text-center tabular-nums"
+                data-testid="book_combo_unit_cost"
+                className="rounded-xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/25 border border-[#BFDBFE] dark:border-[#1D4ED8]/50 px-3 py-2.5 text-center tabular-nums"
               >
-                <p className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
-                  અંદાજિત કુલ નફો (સ્ટોક)
+                <p className="text-[11px] font-bold text-[#1E3A8A] dark:text-[#93C5FD]">
+                  1 કોમ્બોની પડતર કિંમત
                 </p>
-                <p className="text-base sm:text-lg font-extrabold text-[#047857] dark:text-[#34D399] mt-0.5">
-                  {formatInr(totalsCost.estimatedStockProfit)}
+                <p className="text-base sm:text-lg font-extrabold text-[#1E3A8A] dark:text-[#BFDBFE] mt-0.5">
+                  {formatInr(comboUnitCost)}
                 </p>
-                <p className="text-[10px] font-semibold text-[#047857]/80 dark:text-[#6EE7B7]/80">
-                  પડતર ભાવ × ટકાવારી
+                <p className="text-[10px] font-semibold text-[#1E3A8A]/80 dark:text-[#93C5FD]/80">
+                  {formatInr(costBySubject.maths)} + {formatInr(costBySubject.science)} +{' '}
+                  {formatInr(costBySubject.social_science)}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Section 2: Actual Sales Profit per Subject */}
+          {/* Section 2: Real Sold Orders Profit (Selling Price − Cost Price → Subject %) */}
           <div
             data-testid="book_profit_summary_card"
             className="space-y-3 pt-3.5 border-t border-[#E2E8F0] dark:border-[#334155]"
@@ -537,7 +644,7 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
               <div className="flex items-center gap-1.5">
                 <TrendingUp className="h-4 w-4 text-[#047857] dark:text-[#34D399] shrink-0" />
                 <p className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-                  ૨. વેચાણમાંથી વિષય મુજબ અલગ પ્રોફિટ
+                  ૨. વેચાણ લિસ્ટ પરથી નફો (વેચાણ − પડતર → %)
                 </p>
               </div>
 
@@ -569,12 +676,100 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
               </div>
             </div>
 
-            {!hasAnyInput && (
+            {/* Formula Summary Strip: Total Sold − Total Sold Cost = Net Margin */}
+            <div
+              data-testid="book_net_margin_strip"
+              className="grid grid-cols-3 gap-2 tabular-nums text-center"
+            >
+              <div className="rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] px-2 py-2.5">
+                <p className="text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                  કુલ વેચાણ
+                </p>
+                <p className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC] mt-0.5">
+                  {formatInr(salesProfit.totalSoldRevenue)}
+                </p>
+                <p className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                  {salesProfit.basisOrderCount} ઓર્ડર
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#FEF2F2] dark:bg-[#450A0A]/40 border border-[#FECACA] dark:border-[#991B1B]/50 px-2 py-2.5">
+                <p className="text-[10px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                  પડતર બાદ
+                </p>
+                <p className="text-sm sm:text-base font-extrabold text-[#DC2626] dark:text-[#FCA5A5] mt-0.5">
+                  -{formatInr(salesProfit.totalSoldCost)}
+                </p>
+                <p className="text-[10px] font-semibold text-[#B91C1C]/80 dark:text-[#FCA5A5]/80">
+                  વેચાયેલ બુક
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#ECFDF5] dark:bg-[#064E3B]/40 border border-[#A7F3D0] dark:border-[#047857]/60 px-2 py-2.5">
+                <p className="text-[10px] font-bold text-[#047857] dark:text-[#6EE7B7]">
+                  ચોખ્ખી વધેલી રકમ
+                </p>
+                <p
+                  data-testid="book_net_margin_value"
+                  className={`text-sm sm:text-base font-extrabold mt-0.5 ${
+                    salesProfit.totalNetMargin < 0
+                      ? 'text-[#DC2626] dark:text-[#FCA5A5]'
+                      : 'text-[#047857] dark:text-[#34D399]'
+                  }`}
+                >
+                  {formatInr(salesProfit.totalNetMargin)}
+                </p>
+                <p className="text-[10px] font-semibold text-[#047857]/80 dark:text-[#6EE7B7]/80">
+                  વેચાણ − પડતર
+                </p>
+              </div>
+            </div>
+
+            {!hasAnyCost && (
               <p className="rounded-xl bg-[#FEF3C7]/80 dark:bg-[#451A03]/60 border border-[#F59E0B]/30 px-3 py-2 text-[11px] font-bold text-[#92400E] dark:text-[#FDE68A]">
-                ઉપર દરેક વિષયનો ભાવ (₹) અને નફાની ટકાવારી (%) નાખો — નીચે વેચાણ રકમમાંથી વિષય મુજબ અલગ પ્રોફિટ તરત દેખાશે.
+                ઉપર ત્રણેય બુકની પડતર કિંમત (₹) નાખો — જેટલામાં બુક વેચાઈ છે તેમાંથી પડતર બાદ થઈને ચોખ્ખો નફો મળશે.
               </p>
             )}
 
+            {hasAnyPercent && (
+              <div
+                className={`rounded-xl px-3 py-1.5 text-[11px] font-bold flex items-center justify-between gap-2 tabular-nums ${
+                  totalPctSum > 100
+                    ? 'bg-[#FEF3C7] dark:bg-[#451A03]/70 border border-[#F59E0B]/40 text-[#92400E] dark:text-[#FDE68A]'
+                    : Math.abs(totalPctSum - 100) < 0.01
+                      ? 'bg-[#ECFDF5] dark:bg-[#064E3B]/40 border border-[#A7F3D0] dark:border-[#047857]/50 text-[#047857] dark:text-[#6EE7B7]'
+                      : 'bg-[#F1F5F9] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                }`}
+              >
+                <span>કોમ્બોના ત્રણેય ટકાનો સરવાળો: {formatPercent(totalPctSum)}</span>
+                {totalPctSum > 100 && <span>⚠ 100% થી વધુ</span>}
+                {Math.abs(totalPctSum - 100) < 0.01 && <span>✓ પૂર્ણ 100%</span>}
+                {totalPctSum < 100 && (
+                  <span>બાકી: {formatPercent(100 - totalPctSum)}</span>
+                )}
+              </div>
+            )}
+
+            {/* Combo Margin Transparency Box */}
+            {salesProfit.comboOrderCount > 0 && (
+              <div
+                data-testid="book_combo_margin_box"
+                className="rounded-xl bg-[#EFF6FF]/70 dark:bg-[#1E3A8A]/20 border border-[#BFDBFE] dark:border-[#1D4ED8]/40 px-3 py-2 text-[11px] font-semibold text-[#1E3A8A] dark:text-[#BFDBFE] tabular-nums space-y-0.5"
+              >
+                <p className="font-extrabold">
+                  કોમ્બો હિસાબ ({formatQty(salesProfit.comboOrderCount)} ઓર્ડર ·{' '}
+                  {formatQty(salesProfit.comboQty)} કોમ્બો):
+                </p>
+                <p>
+                  વેચાણ {formatInr(salesProfit.comboSold)} − પડતર{' '}
+                  {formatInr(salesProfit.comboCost)} = વધેલી રકમ{' '}
+                  <strong className="font-extrabold">{formatInr(salesProfit.comboNet)}</strong> → આ
+                  રકમ પરથી ત્રણેય વિષયના ટકા મુજબ નફો ગણેલ છે.
+                </p>
+              </div>
+            )}
+
+            {/* Per-Subject Separate Actual Profit Cards */}
             <div className="space-y-2">
               {salesProfit.subjectRows.map((sr) => (
                 <div
@@ -591,19 +786,39 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
                         {formatPercent(sr.pct)}
                       </span>
                     </div>
-                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                      વેચાણ: {formatQty(sr.totalSoldQty)} બુક
-                      {sr.comboQty > 0 ? ` (${formatQty(sr.directQty)} + ${formatQty(sr.comboQty)} કોમ્બો)` : ''}
-                    </p>
-                    <p className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1] tabular-nums">
-                      વેચાણ રકમ: {formatInr(sr.totalRevenue)}
-                      {salesBasis === 'all' && sr.pendingProfit > 0.009 && (
-                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                          {' '}
-                          · Done {formatInr(sr.doneProfit)} / બાકી {formatInr(sr.pendingProfit)}
+
+                    {sr.directQty > 0 && (
+                      <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                        સિંગલ ({formatQty(sr.directQty)} બુક): {formatInr(sr.directSold)} −{' '}
+                        {formatInr(sr.directCost)} ={' '}
+                        <span className="text-[#047857] dark:text-[#34D399] font-bold">
+                          {formatInr(sr.directProfit)}
+                        </span>{' '}
+                        <span className="text-[10px] text-[#94A3B8]">(સંપૂર્ણ નફો)</span>
+                      </p>
+                    )}
+
+                    {salesProfit.comboQty > 0 && (
+                      <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                        કોમ્બો ({formatQty(salesProfit.comboQty)}): {formatInr(salesProfit.comboNet)}{' '}
+                        ના {formatPercent(sr.pct)} ={' '}
+                        <span className="text-[#047857] dark:text-[#34D399] font-bold">
+                          {formatInr(sr.comboProfit)}
                         </span>
-                      )}
-                    </p>
+                      </p>
+                    )}
+
+                    {sr.directQty === 0 && salesProfit.comboQty === 0 && (
+                      <p className="text-[11px] font-semibold text-[#94A3B8]">
+                        આ ફિલ્ટરમાં કોઈ વેચાણ નથી
+                      </p>
+                    )}
+
+                    {salesBasis === 'all' && Math.abs(sr.pendingProfit) > 0.009 && (
+                      <p className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                        Done: {formatInr(sr.doneProfit)} · બાકી: {formatInr(sr.pendingProfit)}
+                      </p>
+                    )}
                   </div>
 
                   <div className="text-right shrink-0 tabular-nums">
@@ -612,49 +827,166 @@ export const BookHisabProfitCard: React.FC<BookHisabProfitCardProps> = ({
                     </p>
                     <p
                       data-testid={`book_sold_profit_value_${sr.meta.key}`}
-                      className="text-base sm:text-lg font-extrabold text-[#047857] dark:text-[#34D399]"
+                      className={`text-base sm:text-lg font-extrabold ${
+                        sr.totalProfit < 0
+                          ? 'text-[#DC2626] dark:text-[#FCA5A5]'
+                          : 'text-[#047857] dark:text-[#34D399]'
+                      }`}
                     >
-                      {formatInr(sr.profit)}
+                      {formatInr(sr.totalProfit)}
                     </p>
                   </div>
                 </div>
               ))}
             </div>
 
-            {salesProfit.comboOrderCount > 0 && (
-              <p className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] leading-relaxed px-1">
-                * નોંધ: કોમ્બો ઓર્ડર ({formatQty(salesProfit.comboOrderCount)} ઓર્ડર,{' '}
-                {formatInr(salesProfit.comboRev)}) ની રકમ ત્રણેય વિષયમાં સરખે ભાગે (1/3) ઉમેરેલ છે, જેથી કુલ વેચાણ પૂરેપૂરું મેળ ખાય.
-              </p>
-            )}
-
             {/* Total Actual Profit Highlight Banner */}
             <div
               data-testid="book_sold_total_profit_banner"
-              className="rounded-2xl bg-gradient-to-r from-[#047857] to-[#059669] dark:from-[#065F46] dark:to-[#047857] text-white p-3.5 flex items-center justify-between gap-3 shadow-sm"
+              className="rounded-2xl bg-gradient-to-r from-[#047857] to-[#059669] dark:from-[#065F46] dark:to-[#047857] text-white p-3.5 space-y-1.5 shadow-sm"
             >
-              <div className="min-w-0 tabular-nums">
-                <p className="text-[11px] font-bold text-emerald-100">
-                  કુલ પ્રોફિટ ({salesBasis === 'done' ? 'Done ઓર્ડર' : 'બધા વેચાણ'})
-                </p>
-                <p className="text-xs font-semibold text-emerald-50/90 mt-0.5">
-                  કુલ વેચાણ: {formatInr(salesProfit.totalRevenue)} ({salesProfit.basisOrderCount}{' '}
-                  ઓર્ડર)
-                </p>
-                {salesBasis === 'all' && salesProfit.totalPendingProfit > 0.009 && (
-                  <p className="text-[10px] font-semibold text-emerald-100/90 mt-0.5">
-                    Done નફો: {formatInr(salesProfit.totalDoneProfit)} · બાકી નફો:{' '}
-                    {formatInr(salesProfit.totalPendingProfit)}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 tabular-nums">
+                  <p className="text-[11px] font-bold text-emerald-100">
+                    {hasAnyPercent || hasAnySingleOrder
+                      ? `ત્રણેય વિષયનો કુલ પ્રોફિટ (${salesBasis === 'done' ? 'Done ઓર્ડર' : 'બધા વેચાણ'})`
+                      : `કુલ ચોખ્ખો નફો (${salesBasis === 'done' ? 'Done ઓર્ડર' : 'બધા વેચાણ'})`}
                   </p>
+                  <p className="text-xs font-semibold text-emerald-50/90 mt-0.5">
+                    વેચાણ {formatInr(salesProfit.totalSoldRevenue)} − પડતર{' '}
+                    {formatInr(salesProfit.totalSoldCost)} ={' '}
+                    {formatInr(salesProfit.totalNetMargin)}
+                  </p>
+                </div>
+                <p
+                  data-testid="book_sold_total_profit_value"
+                  className="text-xl sm:text-2xl font-extrabold tabular-nums shrink-0"
+                >
+                  {formatInr(
+                    hasAnyPercent || hasAnySingleOrder
+                      ? salesProfit.totalAllocatedProfit
+                      : salesProfit.totalNetMargin
+                  )}
+                </p>
+              </div>
+
+              {(hasAnyPercent || hasAnySingleOrder) &&
+                Math.abs(salesProfit.unallocatedNetMargin) > 0.01 && (
+                <div className="pt-1.5 border-t border-white/20 flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-50 tabular-nums">
+                  <span>
+                    {salesProfit.unallocatedNetMargin > 0
+                      ? 'કોમ્બોમાંથી બાકી રહેલો નફો (ટકાવારી સિવાય):'
+                      : 'કોમ્બો ટકાવારી 100% થી વધુ હોવાથી તફાવત:'}
+                  </span>
+                  <span>{formatInr(salesProfit.unallocatedNetMargin)}</span>
+                </div>
+              )}
+
+              {salesBasis === 'all' && Math.abs(salesProfit.totalPendingNetMargin) > 0.009 && (
+                <p className="text-[10px] font-semibold text-emerald-100/90 tabular-nums">
+                  Done:{' '}
+                  {formatInr(
+                    hasAnyPercent || hasAnySingleOrder
+                      ? salesProfit.totalDoneProfit
+                      : salesProfit.totalDoneNetMargin
+                  )}{' '}
+                  · બાકી:{' '}
+                  {formatInr(
+                    hasAnyPercent || hasAnySingleOrder
+                      ? salesProfit.totalPendingProfit
+                      : salesProfit.totalPendingNetMargin
+                  )}
+                </p>
+              )}
+            </div>
+
+            {/* Expandable Per-Order Calculation Verification List */}
+            {salesProfit.orderBreakdowns.length > 0 && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  data-testid="book_order_profit_breakdown_toggle"
+                  onClick={() => setShowOrderBreakdown((v) => !v)}
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-[#F1F5F9] dark:bg-[#0F172A] hover:bg-[#E2E8F0]/70 dark:hover:bg-slate-800 border border-[#E2E8F0] dark:border-[#334155] text-xs font-extrabold text-[#334155] dark:text-[#CBD5E1] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <List className="h-3.5 w-3.5" />
+                    <span>
+                      દરેક ઓર્ડર મુજબ ગણતરી જુઓ ({salesProfit.orderBreakdowns.length} ઓર્ડર)
+                    </span>
+                  </span>
+                  {showOrderBreakdown ? (
+                    <ChevronUp className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 shrink-0" />
+                  )}
+                </button>
+
+                {showOrderBreakdown && (
+                  <div
+                    data-testid="book_order_profit_breakdown_list"
+                    className="max-h-72 overflow-y-auto space-y-1.5 pr-0.5"
+                  >
+                    {salesProfit.orderBreakdowns.map((b) => (
+                      <div
+                        key={b.order.id}
+                        className="rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] px-3 py-2 text-[11px] tabular-nums space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                            {b.order.customerName}
+                            <span className="font-bold text-[#64748B] dark:text-[#94A3B8]">
+                              {' '}
+                              · {getBookSubjectLabel(b.order.subject)} × {formatQty(b.qty)}
+                            </span>
+                          </span>
+                          <span className="text-[10px] font-semibold text-[#94A3B8] shrink-0">
+                            {formatBookOrderDate(b.order)}
+                          </span>
+                        </div>
+                        <p className="font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          વેચાણ {formatInr(b.soldAmount)} − પડતર {formatInr(b.costAmount)} ={' '}
+                          <strong
+                            className={
+                              b.netMargin < 0
+                                ? 'text-[#DC2626] dark:text-[#FCA5A5]'
+                                : 'text-[#047857] dark:text-[#34D399]'
+                            }
+                          >
+                            {formatInr(b.netMargin)}
+                          </strong>
+                        </p>
+                        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px] font-bold">
+                          {b.order.subject === 'combo' ? (
+                            hasAnyPercent ? (
+                              SUBJECTS.map((meta) => (
+                                <span key={meta.key} className={meta.accentText}>
+                                  {meta.shortLabel} ({formatPercent(pctBySubject[meta.key])}):{' '}
+                                  {formatInr(b.subjectProfits[meta.key])}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-[#64748B] dark:text-[#94A3B8]">
+                                કોમ્બો ટકા (%) નાખો તો વિષય મુજબ વહેંચાશે
+                              </span>
+                            )
+                          ) : (
+                            <span
+                              className={
+                                SUBJECTS.find((s) => s.key === b.order.subject)?.accentText ?? ''
+                              }
+                            >
+                              {getBookSubjectLabel(b.order.subject)} (સંપૂર્ણ નફો):{' '}
+                              {formatInr(b.subjectProfits[b.order.subject])}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-              <p
-                data-testid="book_sold_total_profit_value"
-                className="text-xl sm:text-2xl font-extrabold tabular-nums shrink-0"
-              >
-                {formatInr(salesProfit.totalProfit)}
-              </p>
-            </div>
+            )}
           </div>
         </div>
       )}
