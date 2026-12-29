@@ -30,6 +30,7 @@ import {
   getBookSubjectLabel,
   type AdminBookAccountSummary,
 } from '../utils/bookOrderExport';
+import { BookHisabProfitCard } from '../components/BookHisabProfitCard';
 
 type OrderFilter = 'all' | 'pending' | 'done';
 type EditableStockSubject = 'maths' | 'science' | 'social_science';
@@ -782,6 +783,14 @@ export const AdminBookOrdersTab: React.FC<AdminBookOrdersTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Cost Price & Subject-wise Profit Calculator Card */}
+      <BookHisabProfitCard
+        orders={scopedOrders}
+        stock={activeStock}
+        scopeKey={effectiveAdminScope}
+        scopeLabel={activeScopeLabel}
+      />
 
       {/* Add / Edit Book Order Form Card (hidden when viewing another admin's read-only ledger unless editing) */}
       {(!isViewingOtherAdmin || editingOrderId) && (
